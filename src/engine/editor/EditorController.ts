@@ -74,7 +74,7 @@ export class EditorController {
     if (sel.length === 1) {
       const obj = this.model.get(sel[0]);
       if (obj?.kind === 'building') {
-        const hit = hitHandle(obj, p, cam, vp, touch ? 18 : 9);
+        const hit = hitHandle(obj, p, cam, vp, touch ? 24 : 18);
         if (hit?.type === 'rotate') return this.beginRotate(obj.id);
         if (hit?.type === 'corner') return this.beginResize(obj.id, hit.index);
       } else if (obj && hasPoints(obj)) {
