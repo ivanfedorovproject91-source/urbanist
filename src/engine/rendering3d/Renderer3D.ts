@@ -1,0 +1,276 @@
+import * as THREE from 'three';
+import { gridLines, gridSpec } from '@/engine/grid/grid';
+import { cameraPose, FOV_DEG } from '@/engine/camera/orbit';
+import type { Camera } from '@/engine/camera/camera';
+import { rayBoxDistance, rayGround } from '@/engine/geometry/ray';
+import { InstancedBuildings } from '@/engine/rendering3d/InstancedBuildings';
+import { LinearMeshes3D } from '@/engine/rendering3d/LinearMeshes3D';
+import { centerline } from '@/modules/linear/linear';
+import { totalHeight } from '@/modules/buildings/building';
+import type { CityModel } from '@/modules/city/model';
+import type { BuildingObject } from '@/types/objects';
+import type { Vec2 } from '@/types/project';
+
+export interface Render3DState {
+  camera: Camera;
+  azimuth: number;
+  tilt: number;
+  showGrid: boolean;
+  selection: string[];
+}
+
+const SKY = 0x1a1e22;
+const MAX_OUTLINES = 400;
+const GRID_CAPACITY = 12000; // отрезков на каждую группу линий
+
+class DynamicLines {
+  readonly object: THREE.LineSegments;
+  private attr: THREE.BufferAttribute;
+  private geometry = new THREE.BufferGeometry();
+  private material: THREE.LineBasicMaterial;
+
+  constructor(color: number, opacity: number) {
+    this.attr = new THREE.BufferAttribute(new Float32Array(GRID_CAPACITY * 6), 3);
+    this.attr.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute('position', this.attr);
+    this.geometry.setDrawRange(0, 0);
+    this.material = new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+    this.object = new THREE.LineSegments(this.geometry, this.material);
+    this.object.frustumCulled = false;
+  }
+
+  set(xs: number[], ys: number[], cx: number, cy: number, r: number, z: number): void {
+    const a = this.attr.array as Float32Array;
+    let n = 0;
+    for (const x of xs) { if (n >= GRID_CAPACITY) break; a.set([x, cy - r, z, x, cy + r, z], n * 6); n++; }
+    for (const y of ys) { if (n >= GRID_CAPACITY) break; a.set([cx - r, y, z, cx + r, y, z], n * 6); n++; }
+    this.geometry.setDrawRange(0, n * 2);
+    this.attr.needsUpdate = true;
+  }
+
+  dispose(): void { this.geometry.dispose(); this.material.dispose(); }
+}
+
+/**
+ * 3D-вид на Three.js. Читает ту же модель города, что и 2D: этажность и размеры зданий
+ * превращаются в геометрию процедурно. Система координат: X — восток, Y — север, Z — вверх (метры).
+ * Отрисовка по требованию: кадр рисуется только после изменения камеры, модели или выделения.
+ */
+export class Renderer3D {
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 1, 1000);
+  private buildings: InstancedBuildings | null = null;
+  private linear: LinearMeshes3D | null = null;
+  private lineOutlines = new THREE.Group();
+  private ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x2a2f35 }));
+  private minor = new DynamicLines(0x8b95a1, 0.16);
+  private major = new DynamicLines(0xa9b3bf, 0.3);
+  private axes = new THREE.Group();
+  private outlineGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5));
+  private outlineMaterial = new THREE.LineBasicMaterial({ color: 0x5b9bd5, depthTest: false });
+  private outlines: THREE.LineSegments[] = [];
+  private state: Render3DState = { camera: { center: { x: 0, y: 0 }, zoom: 1 }, azimuth: 0, tilt: 50, showGrid: true, selection: [] };
+  private width = 1;
+  private height = 1;
+  private dirty = true;
+  private raf = 0;
+  private destroyed = false;
+  private observer: ResizeObserver | null = null;
+  private host: HTMLElement | null = null;
+
+  constructor(private model: CityModel) {}
+
+  /** false — WebGL недоступен. */
+  init(host: HTMLElement): boolean {
+    try {
+      this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      return false;
+    }
+    const r = this.renderer;
+    this.host = host;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.setClearColor(SKY);
+    host.appendChild(r.domElement);
+    r.domElement.style.display = 'block';
+
+    this.scene.background = new THREE.Color(SKY);
+    this.scene.add(new THREE.HemisphereLight(0xdfe6ee, 0x3a3f45, 1.05));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.15);
+    sun.position.set(-0.6, -0.9, 1.1);
+    this.scene.add(sun);
+
+    this.ground.position.z = -0.05;
+    this.scene.add(this.ground);
+    this.minor.object.position.z = 0.02;
+    this.major.object.position.z = 0.03;
+    this.scene.add(this.minor.object, this.major.object);
+    this.addAxis(0xb5655f, [-1e6, 0, 0.05, 1e6, 0, 0.05]);
+    this.addAxis(0x6fa56f, [0, -1e6, 0.05, 0, 1e6, 0.05]);
+    this.scene.add(this.axes);
+
+    this.linear = new LinearMeshes3D(this.model);
+    this.linear.onChange = () => { this.dirty = true; this.refreshOutlines(); };
+    this.scene.add(this.linear.group, this.lineOutlines);
+    this.buildings = new InstancedBuildings(this.model);
+    this.buildings.onChange = () => { this.dirty = true; this.refreshOutlines(); };
+    this.scene.add(this.buildings.group);
+
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(host);
+    this.resize();
+    const loop = (): void => {
+      if (this.destroyed) return;
+      if (this.dirty) { this.dirty = false; this.render(); }
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+    return true;
+  }
+
+  private addAxis(color: number, pts: number[]): void {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }));
+    line.frustumCulled = false;
+    this.axes.add(line);
+  }
+
+  private resize(): void {
+    if (!this.host || !this.renderer) return;
+    this.width = Math.max(1, this.host.clientWidth);
+    this.height = Math.max(1, this.host.clientHeight);
+    this.renderer.setSize(this.width, this.height);
+    this.camera.aspect = this.width / this.height;
+    this.camera.updateProjectionMatrix();
+    this.applyPose();
+    this.dirty = true;
+  }
+
+  setState(s: Render3DState): void {
+    this.state = s;
+    this.applyPose();
+    this.refreshOutlines();
+    this.dirty = true;
+  }
+
+  private applyPose(): void {
+    const { camera, azimuth, tilt, showGrid } = this.state;
+    const pose = cameraPose(camera, azimuth, tilt, this.height);
+    const d = pose.distance;
+    this.camera.up.set(pose.up.x, pose.up.y, pose.up.z);
+    this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    this.camera.near = Math.max(0.3, d * 0.02);
+    this.camera.far = d * 40 + 500;
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(pose.target.x, pose.target.y, 0);
+    this.camera.updateMatrixWorld(true);
+    this.linear?.setRailDetail(d < 1500);
+
+    const far = this.camera.far;
+    this.ground.position.x = camera.center.x;
+    this.ground.position.y = camera.center.y;
+    this.ground.scale.set(far * 2, far * 2, 1);
+    const fog = this.scene.fog as THREE.Fog | null;
+    if (fog) { fog.near = d * 3; fog.far = d * 22; } else this.scene.fog = new THREE.Fog(SKY, d * 3, d * 22);
+
+    this.minor.object.visible = showGrid;
+    this.major.object.visible = showGrid;
+    if (showGrid) {
+      const { minor, major } = gridSpec(camera.zoom);
+      const r = d * 3;
+      const cx = camera.center.x;
+      const cy = camera.center.y;
+      const notMajor = (v: number): boolean => Math.round(v / minor) % 10 !== 0;
+      this.minor.set(gridLines(cx - r, cx + r, minor).filter(notMajor), gridLines(cy - r, cy + r, minor).filter(notMajor), cx, cy, r, 0.02);
+      this.major.set(gridLines(cx - r, cx + r, major), gridLines(cy - r, cy + r, major), cx, cy, r, 0.03);
+    }
+  }
+
+  private refreshOutlines(): void {
+    const ids = this.state.selection.slice(0, MAX_OUTLINES);
+    const objs = ids.map((id) => this.model.getBuilding(id)).filter((o): o is BuildingObject => !!o);
+    while (this.outlines.length < objs.length) {
+      const l = new THREE.LineSegments(this.outlineGeometry, this.outlineMaterial);
+      l.renderOrder = 10;
+      this.outlines.push(l);
+      this.scene.add(l);
+    }
+    // контуры выбранных дорог и путей: осевая линия поверх всего
+    for (const child of [...this.lineOutlines.children]) {
+      this.lineOutlines.remove(child);
+      if (child instanceof THREE.Line) child.geometry.dispose();
+    }
+    for (const id of this.state.selection.slice(0, 100)) {
+      const o = this.model.get(id);
+      if (!o || o.kind === 'building') continue;
+      const pts = o.kind === 'district' || o.kind === 'enterprise' ? [...o.points, o.points[0]] : centerline(o);
+      if (pts.length < 2) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts.flatMap((p) => [p.x, p.y, 7])), 3));
+      const line = new THREE.Line(g, this.outlineMaterial);
+      line.renderOrder = 10;
+      line.frustumCulled = false;
+      this.lineOutlines.add(line);
+    }
+    this.outlines.forEach((l, i) => {
+      const o = objs[i];
+      l.visible = !!o;
+      if (!o) return;
+      l.position.set(o.center.x, o.center.y, 0);
+      l.rotation.set(0, 0, (o.rotation * Math.PI) / 180);
+      l.scale.set(o.length, o.width, totalHeight(o));
+    });
+  }
+
+  private render(): void {
+    this.renderer?.render(this.scene, this.camera);
+  }
+
+  /** Луч через точку экрана (пиксели элемента). */
+  private ray(p: Vec2): { origin: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } } {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2((p.x / this.width) * 2 - 1, -(p.y / this.height) * 2 + 1), this.camera);
+    return { origin: { x: rc.ray.origin.x, y: rc.ray.origin.y, z: rc.ray.origin.z }, dir: { x: rc.ray.direction.x, y: rc.ray.direction.y, z: rc.ray.direction.z } };
+  }
+
+  /** Точка земли под курсором (метры) или null (выше горизонта). */
+  groundPoint(p: Vec2): Vec2 | null {
+    const r = this.ray(p);
+    return rayGround(r.origin, r.dir);
+  }
+
+  /** Ближайшее здание под точкой экрана. Точная проверка по параллелепипедам модели. */
+  pickBuilding(p: Vec2): BuildingObject | null {
+    const r = this.ray(p);
+    let best: BuildingObject | null = null;
+    let bestD = Infinity;
+    for (const o of this.model.list()) {
+      if (o.kind !== 'building') continue;
+      const d = rayBoxDistance(r.origin, r.dir, { center: o.center, length: o.length, width: o.width, rotation: o.rotation, height: totalHeight(o) });
+      if (d !== null && d < bestD) { bestD = d; best = o; }
+    }
+    return best;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    cancelAnimationFrame(this.raf);
+    this.observer?.disconnect();
+    this.buildings?.destroy();
+    this.linear?.destroy();
+    for (const child of this.lineOutlines.children) if (child instanceof THREE.Line) child.geometry.dispose();
+    this.minor.dispose();
+    this.major.dispose();
+    this.outlineGeometry.dispose();
+    this.outlineMaterial.dispose();
+    this.ground.geometry.dispose();
+    (this.ground.material as THREE.Material).dispose();
+    if (this.renderer) {
+      this.renderer.dispose();
+      this.renderer.domElement.remove();
+      this.renderer = null;
+    }
+  }
+}

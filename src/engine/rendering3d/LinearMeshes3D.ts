@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+import { bandTriangles, offsetPolyline } from '@/engine/geometry/polyline';
+import type { CityModel } from '@/modules/city/model';
+import { BALLAST_WIDTH, centerline, railBundleWidth, roadWidth, trackCenterlines } from '@/modules/linear/linear';
+import { DISTRICT_COLORS, ENTERPRISE_COLOR } from '@/modules/areas/areas';
+import type { PointsObject, RoadSurface } from '@/types/objects';
+
+const SURFACE: Record<RoadSurface, number> = { asphalt: 0x3b3f44, concrete: 0x6a6d70, cobble: 0x57534e, gravel: 0x77736b, dirt: 0x5d5143 };
+const COLORS = { sidewalk: 0x5b6067, median: 0x4a5a46, ballast: 0x6c6a66, rail: 0xb9bec3, bridge: 0x9aa0a6 };
+const BRIDGE_HEIGHT = 6; // м над землёй
+const RAIL_WIDTH = 0.14; // м
+
+/**
+ * Дороги и пути в 3D: плоские поверхности из тех же осей и ширин, что и в 2D (покрытие, тротуары,
+ * разделительная полоса, балласт и рельсы). Мосты и эстакады приподняты; подземные участки не рисуются.
+ * Рельсы показываются только при небольшом расстоянии до камеры (оптимизация дальности).
+ */
+export class LinearMeshes3D {
+  readonly group = new THREE.Group();
+  private items = new Map<string, { root: THREE.Group; rails: THREE.Group }>();
+  private materials = new Map<string, THREE.MeshLambertMaterial>();
+  private railDetail = true;
+  private unsubscribe: () => void;
+  onChange: () => void = () => {};
+
+  constructor(private model: CityModel) {
+    this.rebuildAll();
+    this.unsubscribe = model.subscribe((e) => {
+      if (e.type === 'reset' || e.type === 'filter') this.rebuildAll();
+      else for (const id of e.ids) this.rebuild(id);
+      this.onChange();
+    });
+  }
+
+  setRailDetail(on: boolean): void {
+    if (on === this.railDetail) return;
+    this.railDetail = on;
+    for (const it of this.items.values()) it.rails.visible = on;
+  }
+
+  private material(color: number, layer: number): THREE.MeshLambertMaterial {
+    const key = `${color}:${layer}`;
+    let m = this.materials.get(key);
+    if (!m) {
+      // слои различаются смещением полигонов: без него поверхности на разной «высоте» мерцали бы вдали
+      m = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer });
+      this.materials.set(key, m);
+    }
+    return m;
+  }
+
+  private mesh(tris: number[], z: number, color: number, layer: number): THREE.Mesh | null {
+    if (tris.length === 0) return null;
+    const n = tris.length / 2;
+    const pos = new Float32Array(n * 3);
+    const nor = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = tris[i * 2];
+      pos[i * 3 + 1] = tris[i * 2 + 1];
+      pos[i * 3 + 2] = z;
+      nor[i * 3 + 2] = 1;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    const m = new THREE.Mesh(g, this.material(color, layer));
+    m.frustumCulled = false;
+    return m;
+  }
+
+  private dispose(id: string): void {
+    const it = this.items.get(id);
+    if (!it) return;
+    it.root.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Line) o.geometry.dispose(); });
+    this.group.remove(it.root);
+    this.items.delete(id);
+  }
+
+  private rebuildAll(): void {
+    for (const id of [...this.items.keys()]) this.dispose(id);
+    for (const kind of ['road', 'railway', 'district', 'enterprise'] as const) for (const o of this.model.visibleKind(kind)) this.rebuild(o.id);
+  }
+
+  private rebuild(id: string): void {
+    this.dispose(id);
+    const o = this.model.get(id);
+    if (!o || o.kind === 'building' || !this.model.isVisible(o)) return;
+    const root = new THREE.Group();
+    const rails = new THREE.Group();
+    rails.visible = this.railDetail;
+    root.add(rails);
+    const add = (parent: THREE.Group, m: THREE.Mesh | null): void => { if (m) parent.add(m); };
+    this.build(o, root, rails, add);
+    this.group.add(root);
+    this.items.set(id, { root, rails });
+  }
+
+  private areaMaterial = new Map<number, THREE.MeshBasicMaterial>();
+  private lineMaterial = new Map<number, THREE.LineBasicMaterial>();
+
+  /** Район или территория: полупрозрачная заливка у земли и контур. */
+  private buildArea(o: PointsObject, root: THREE.Group): void {
+    const color = o.kind === 'district' ? DISTRICT_COLORS[o.districtType] : ENTERPRISE_COLOR;
+    let fill = this.areaMaterial.get(color);
+    if (!fill) {
+      fill = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
+      this.areaMaterial.set(color, fill);
+    }
+    let line = this.lineMaterial.get(color);
+    if (!line) { line = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }); this.lineMaterial.set(color, line); }
+    const shape = new THREE.Shape(o.points.map((p) => new THREE.Vector2(p.x, p.y)));
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), fill);
+    mesh.position.z = 0.01;
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.points.flatMap((p) => [p.x, p.y, 0.12])), 3));
+    const loop = new THREE.LineLoop(g, line);
+    loop.frustumCulled = false;
+    root.add(loop);
+  }
+
+  private build(o: PointsObject, root: THREE.Group, rails: THREE.Group, add: (p: THREE.Group, m: THREE.Mesh | null) => void): void {
+    if (o.kind === 'district' || o.kind === 'enterprise') { this.buildArea(o, root); return; }
+    if (o.kind === 'road') {
+      if (o.level === 'tunnel') return;
+      const pts = centerline(o);
+      const w = roadWidth(o);
+      const z0 = o.level === 'bridge' ? BRIDGE_HEIGHT : 0;
+      if (o.level === 'ground' && o.sidewalk > 0) add(root, this.mesh(bandTriangles(pts, w + 2 * o.sidewalk, o.closed), 0.06, COLORS.sidewalk, 1));
+      if (o.level === 'bridge') add(root, this.mesh(bandTriangles(pts, w + 1.2, o.closed), z0 - 0.02, COLORS.bridge, 1));
+      add(root, this.mesh(bandTriangles(pts, w, o.closed), z0 + 0.04, SURFACE[o.surface], 2));
+      if (o.median > 0 && o.lanes >= 2) add(root, this.mesh(bandTriangles(pts, o.median, o.closed), z0 + 0.08, COLORS.median, 3));
+      return;
+    }
+    const half = o.gauge / 2000;
+    for (const tr of trackCenterlines(o)) {
+      add(root, this.mesh(bandTriangles(tr, BALLAST_WIDTH), 0.08, COLORS.ballast, 1));
+      for (const s of [1, -1]) add(rails, this.mesh(bandTriangles(offsetPolyline(tr, s * half), RAIL_WIDTH, false, 4), 0.14, COLORS.rail, 3));
+    }
+    void railBundleWidth;
+  }
+
+  destroy(): void {
+    this.unsubscribe();
+    for (const id of [...this.items.keys()]) this.dispose(id);
+    for (const m of this.materials.values()) m.dispose();
+    this.materials.clear();
+    for (const m of this.areaMaterial.values()) m.dispose();
+    for (const m of this.lineMaterial.values()) m.dispose();
+  }
+}

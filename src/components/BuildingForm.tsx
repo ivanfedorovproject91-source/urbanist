@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { Field, inputClass } from '@/components/Field';
+import { fmtNum, NumberField, ReadOnly, TextField } from '@/components/fields';
+import { LifecycleSection } from '@/components/LifecycleSection';
+import { buildingResidents, DEFAULT_POPULATION } from '@/modules/city/stats';
+import { useProjectStore } from '@/stores/projectStore';
+import { useT } from '@/i18n/ru';
+import { CATEGORIES, footprintArea, MATERIALS, sanitizePatch, totalHeight } from '@/modules/buildings/building';
+import { cityModel } from '@/modules/city/model';
+import { useCityStore } from '@/stores/cityStore';
+import { useLibraryStore } from '@/stores/libraryStore';
+import type { BuildingObject, BuildingMaterial, ObjectCategory } from '@/types/objects';
+
+function commit(id: string, patch: Partial<BuildingObject>, label: string): void {
+  cityModel.update([[id, sanitizePatch(patch)]], label);
+}
+
+function SaveAsTemplate({ b }: { b: BuildingObject }) {
+  const t = useT();
+  const [name, setName] = useState(b.name);
+  const [msg, setMsg] = useState<string | null>(null);
+  const save = async () => {
+    const tpl = await useLibraryStore.getState().saveFromBuilding(b, name);
+    setMsg(tpl ? t.library.saved : useLibraryStore.getState().error);
+  };
+  return (
+    <div className="space-y-2 rounded border border-ink-700 p-2">
+      <Field label={t.library.templateName}>
+        <input className={inputClass} value={name} onChange={(e) => { setName(e.target.value); setMsg(null); }} />
+      </Field>
+      <button className="w-full rounded border border-ink-600 px-2.5 py-1.5 hover:bg-ink-700" onClick={() => void save()}>{t.library.saveAsTemplate}</button>
+      {msg && <p className="text-[12px] text-ink-300">{msg}</p>}
+    </div>
+  );
+}
+
+export function BuildingForm({ id }: { id: string }) {
+  const t = useT();
+  useCityStore((s) => s.revision);
+  const passport = useProjectStore((s) => s.project?.passport);
+  const b = cityModel.getBuilding(id);
+  if (!b) return null;
+  const set = (patch: Partial<BuildingObject>, label: string) => commit(id, patch, label);
+
+  return (
+    <div className="space-y-3">
+      <TextField label={t.b.name} value={b.name} onCommit={(v) => set({ name: v || b.name }, 'Название')} />
+      <Field label={t.b.category}>
+        <select className={inputClass} value={b.category} onChange={(e) => set({ category: e.target.value as ObjectCategory }, 'Категория')}>
+          {CATEGORIES.map((c) => <option key={c} value={c}>{t.b.categories[c]}</option>)}
+        </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <NumberField label={t.b.x} value={b.center.x} onCommit={(v) => v !== null && set({ center: { x: v, y: b.center.y } }, 'Положение')} />
+        <NumberField label={t.b.y} value={b.center.y} onCommit={(v) => v !== null && set({ center: { x: b.center.x, y: v } }, 'Положение')} />
+        <NumberField label={t.b.length} value={b.length} onCommit={(v) => v !== null && set({ length: v }, 'Размеры')} />
+        <NumberField label={t.b.width} value={b.width} onCommit={(v) => v !== null && set({ width: v }, 'Размеры')} />
+        <NumberField label={t.b.rotation} value={b.rotation} onCommit={(v) => v !== null && set({ rotation: v }, 'Поворот')} />
+        <NumberField label={t.b.floors} value={b.floors} onCommit={(v) => v !== null && set({ floors: v }, 'Этажность')} />
+        <NumberField label={t.b.floorHeight} value={b.floorHeight} onCommit={(v) => v !== null && set({ floorHeight: v }, 'Высота этажа')} />
+        <NumberField label={t.b.residents} value={b.residents} nullable onCommit={(v) => set({ residents: v }, 'Жители')} />
+        <NumberField label={t.b.sections} value={b.sections} onCommit={(v) => v !== null && set({ sections: v }, 'Секции')} />
+        <NumberField label={t.b.entrances} value={b.entrances} onCommit={(v) => v !== null && set({ entrances: v }, 'Подъезды')} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 rounded border border-ink-700 bg-ink-800 p-2 text-ink-100">
+        <div><div className="text-[11px] uppercase tracking-wide text-ink-400">{t.b.totalHeight}</div>{fmtNum(totalHeight(b))}</div>
+        <div><div className="text-[11px] uppercase tracking-wide text-ink-400">{t.b.area}</div>{fmtNum(footprintArea(b))}</div>
+        <ReadOnly label={t.b.residentsCalc} value={String(buildingResidents({ ...b, residents: null }, passport ?? DEFAULT_POPULATION))} />
+      </div>
+      <p className="text-[12px] text-ink-400">{t.b.derivedNote}</p>
+      <Field label={t.b.material}>
+        <select className={inputClass} value={b.material} onChange={(e) => set({ material: e.target.value as BuildingMaterial }, 'Материал')}>
+          {MATERIALS.map((m) => <option key={m} value={m}>{t.b.materials[m]}</option>)}
+        </select>
+      </Field>
+      <TextField type="color" label={t.b.facade} value={b.facadeColor} onCommit={(v) => set({ facadeColor: v }, 'Цвет фасада')} />
+      <LifecycleSection id={id} />
+      <SaveAsTemplate b={b} />
+    </div>
+  );
+}
