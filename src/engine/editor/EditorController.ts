@@ -65,7 +65,7 @@ export class EditorController {
   }
 
   beginPointer(p: Vec2, e: PointerEvent): DragHandler | null {
-    if (this.hooks.getTool() !== 'select') return null;
+    const tool = this.hooks.getTool();
     const cam = this.hooks.getCamera();
     const vp = this.hooks.getViewport();
     const touch = e.pointerType === 'touch';
@@ -88,6 +88,11 @@ export class EditorController {
         }
       }
     }
+
+    // Ручки уже выделенного объекта должны работать и после размещения,
+    // пока инструмент «Размещение» остаётся активным. Само размещение при этом
+    // по-прежнему выполняется кликом по свободному месту.
+    if (tool !== 'select') return null;
 
     const w = this.world(p);
     const target = this.model.pickAt(w, (touch ? 8 : 3) / cam.zoom);
