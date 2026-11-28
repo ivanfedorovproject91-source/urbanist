@@ -1,3 +1,4 @@
+import type { FacadeStyle } from '@/modules/buildings/facade';
 import type { BuildingMaterial, ObjectCategory } from '@/types/objects';
 
 export interface BuildingTemplate {
@@ -12,6 +13,8 @@ export interface BuildingTemplate {
   entrances: number;
   material: BuildingMaterial;
   facadeColor: string;
+  /** Тип фасада (у пользовательских шаблонов сохраняет внешний вид исходного здания). */
+  facadeStyle?: FacadeStyle;
   yearBuilt: number | null;
   /** Пояснение (например, о приближении формы). */
   note?: string;
@@ -28,7 +31,7 @@ const tpl = (
   sections: number, entrances: number, material: BuildingMaterial, facadeColor: string, yearBuilt: number | null, note?: string,
 ): BuildingTemplate => ({ id, name, category, length, width, floors, floorHeight, sections, entrances, material, facadeColor, yearBuilt, ...(note ? { note } : {}) });
 
-const SHAPE_NOTE = 'Круглая в плане форма пока представлена прямоугольником.';
+const SHAPE_NOTE = 'Выделение и изменение размеров — по описанному прямоугольнику.';
 const HEIGHT_NOTE = 'Высота задана как этажи × высота этажа (условно).';
 
 /**
@@ -38,52 +41,52 @@ const HEIGHT_NOTE = 'Высота задана как этажи × высота
  */
 export const BUILDING_TEMPLATES: BuildingTemplate[] = [
   // ---- жилые ----
-  tpl('khrushchevka-4', 'Хрущёвка, 4 этажа', 'residential', 60, 12, 4, 2.8, 4, 4, 'brick', '#a39a8c', 1960),
-  tpl('khrushchevka-5', 'Хрущёвка, 5 этажей', 'residential', 60, 12, 5, 2.8, 4, 4, 'panel', '#aeb1b3', 1962),
-  tpl('panel-5', 'Панельный дом, 5 этажей', 'residential', 64, 12, 5, 2.8, 4, 4, 'panel', '#b1b3b0', 1968),
-  tpl('panel-9', 'Панельный дом, 9 этажей', 'residential', 70, 12, 9, 2.8, 4, 4, 'panel', '#a9acaf', 1975),
-  tpl('panel-12', 'Панельный дом, 12 этажей', 'residential', 60, 12, 12, 2.8, 3, 3, 'panel', '#a4a8ac', 1980),
-  tpl('panel-16', 'Панельный дом, 16 этажей', 'residential', 48, 12, 16, 2.8, 3, 3, 'panel', '#9fa4a9', 1985),
-  tpl('panel-17', 'Панельный дом, 17 этажей', 'residential', 48, 12, 17, 2.8, 3, 3, 'panel', '#9ba1a6', 1990),
-  tpl('brick-residential', 'Кирпичный жилой дом', 'residential', 70, 14, 5, 3, 4, 5, 'brick', '#a0705f', 1955),
-  tpl('brezhnevka', 'Брежневка', 'residential', 66, 13, 9, 2.8, 4, 4, 'brick', '#b0a08a', 1972),
-  tpl('modern-apartment', 'Современный многоквартирный дом', 'residential', 80, 18, 12, 3, 4, 4, 'monolith', '#c2c0b8', 2015),
-  tpl('highrise', 'Высотное здание', 'residential', 45, 25, 25, 3, 1, 4, 'monolith', '#b4b8bb', 2010),
-  tpl('skyscraper', 'Небоскрёб', 'residential', 50, 50, 60, 3.6, 1, 6, 'monolith', '#8a9aa8', 2015),
-  tpl('custom-rect', 'Произвольное здание (прямоугольник)', 'residential', 20, 10, 3, 3, 1, 1, 'brick', '#a89f94', null),
+  tpl('khrushchevka-4', 'Хрущёвка, 4 этажа', 'residential', 60, 12, 4, 2.8, 4, 4, 'brick', '#b9a278', 1960),
+  tpl('khrushchevka-5', 'Хрущёвка, 5 этажей', 'residential', 60, 12, 5, 2.8, 4, 4, 'panel', '#bdbcb4', 1962),
+  tpl('panel-5', 'Панельный дом, 5 этажей', 'residential', 64, 12, 5, 2.8, 4, 4, 'panel', '#c3beb0', 1968),
+  tpl('panel-9', 'Панельный дом, 9 этажей', 'residential', 70, 12, 9, 2.8, 4, 4, 'panel', '#b9bab6', 1975),
+  tpl('panel-12', 'Панельный дом, 12 этажей', 'residential', 60, 12, 12, 2.8, 3, 3, 'panel', '#c2bcae', 1980),
+  tpl('panel-16', 'Панельный дом, 16 этажей', 'residential', 48, 12, 16, 2.8, 3, 3, 'panel', '#b4b9bb', 1985),
+  tpl('panel-17', 'Панельный дом, 17 этажей', 'residential', 48, 12, 17, 2.8, 3, 3, 'panel', '#bfbdb4', 1990),
+  tpl('brick-residential', 'Кирпичный жилой дом', 'residential', 70, 14, 5, 3, 4, 5, 'brick', '#a8705a', 1955),
+  tpl('brezhnevka', 'Брежневка', 'residential', 66, 13, 9, 2.8, 4, 4, 'brick', '#c9a165', 1972),
+  tpl('modern-apartment', 'Современный многоквартирный дом', 'residential', 80, 18, 12, 3, 4, 4, 'monolith', '#d3cfc4', 2015),
+  tpl('highrise', 'Высотное здание', 'residential', 45, 25, 25, 3, 1, 4, 'monolith', '#c5c8c9', 2010),
+  tpl('skyscraper', 'Небоскрёб', 'residential', 50, 50, 60, 3.6, 1, 6, 'monolith', '#7f99ad', 2015),
+  tpl('custom-rect', 'Произвольное здание (прямоугольник)', 'residential', 20, 10, 3, 3, 1, 1, 'brick', '#b4a695', null),
   // ---- общественные ----
-  tpl('school', 'Школа', 'public', 70, 20, 3, 3.6, 1, 2, 'brick', '#b0a58f', 1975),
-  tpl('kindergarten', 'Детский сад', 'public', 40, 14, 2, 3.3, 1, 2, 'panel', '#b9b4a4', 1978),
-  tpl('hospital', 'Больница', 'public', 90, 20, 5, 3.6, 1, 2, 'brick', '#b6b0a2', 1970),
-  tpl('polyclinic', 'Поликлиника', 'public', 60, 18, 4, 3.6, 1, 2, 'brick', '#b2ad9f', 1975),
-  tpl('culture-house', 'Дом культуры', 'public', 50, 30, 2, 5, 1, 3, 'brick', '#c0b8a6', 1965),
-  tpl('cinema', 'Кинотеатр', 'public', 45, 30, 2, 5.5, 1, 2, 'brick', '#b9b1a0', 1968),
-  tpl('mall', 'Торговый центр', 'public', 120, 80, 3, 5, 1, 6, 'monolith', '#bdbfc0', 2005),
-  tpl('administration', 'Здание администрации', 'public', 50, 18, 4, 3.6, 1, 2, 'brick', '#b5ad9c', 1962),
-  tpl('sports-complex', 'Спортивный комплекс', 'public', 80, 50, 1, 10, 1, 4, 'metal', '#a9afb3', 1985),
-  tpl('fire-station', 'Пожарное депо', 'public', 40, 20, 2, 4, 1, 1, 'brick', '#a8786a', 1960),
+  tpl('school', 'Школа', 'public', 70, 20, 3, 3.6, 1, 2, 'brick', '#c9ae86', 1975),
+  tpl('kindergarten', 'Детский сад', 'public', 40, 14, 2, 3.3, 1, 2, 'panel', '#cfc3a0', 1978),
+  tpl('hospital', 'Больница', 'public', 90, 20, 5, 3.6, 1, 2, 'brick', '#cfc8b6', 1970),
+  tpl('polyclinic', 'Поликлиника', 'public', 60, 18, 4, 3.6, 1, 2, 'brick', '#c6bda9', 1975),
+  tpl('culture-house', 'Дом культуры', 'public', 50, 30, 2, 5, 1, 3, 'other', '#d2bd8e', 1965),
+  tpl('cinema', 'Кинотеатр', 'public', 45, 30, 2, 5.5, 1, 2, 'other', '#c9bfa9', 1968),
+  tpl('mall', 'Торговый центр', 'public', 120, 80, 3, 5, 1, 6, 'monolith', '#c4c5c3', 2005),
+  tpl('administration', 'Здание администрации', 'public', 50, 18, 4, 3.6, 1, 2, 'other', '#cdb98f', 1962),
+  tpl('sports-complex', 'Спортивный комплекс', 'public', 80, 50, 1, 10, 1, 4, 'metal', '#b4bcc1', 1985),
+  tpl('fire-station', 'Пожарное депо', 'public', 40, 20, 2, 4, 1, 1, 'brick', '#a5604f', 1960),
   // ---- промышленные ----
-  tpl('factory-building', 'Заводской корпус', 'industrial', 120, 40, 3, 6, 1, 2, 'brick', '#8f8579', 1955),
-  tpl('workshop', 'Производственный цех', 'industrial', 90, 30, 1, 10, 1, 2, 'metal', '#8c9094', 1970),
-  tpl('warehouse', 'Склад', 'industrial', 80, 30, 1, 8, 1, 1, 'metal', '#9a9d9f', 1980),
-  tpl('hangar', 'Ангар', 'industrial', 60, 40, 1, 10, 1, 1, 'metal', '#9ea2a5', 1985),
-  tpl('boiler-house', 'Котельная', 'industrial', 24, 16, 1, 8, 1, 1, 'brick', '#8e7f74', 1968),
-  tpl('chp', 'ТЭЦ', 'industrial', 150, 60, 4, 10, 1, 2, 'brick', '#857d74', 1960),
-  tpl('substation', 'Трансформаторная подстанция', 'industrial', 8, 6, 1, 4, 1, 1, 'brick', '#8a857e', 1975),
-  tpl('chimney', 'Заводская труба', 'industrial', 6, 6, 12, 5, 1, 1, 'brick', '#8d6f63', 1960, `${HEIGHT_NOTE} ${SHAPE_NOTE}`),
-  tpl('tank', 'Резервуар', 'industrial', 20, 20, 2, 6, 1, 1, 'metal', '#a3a8ab', 1975, `${HEIGHT_NOTE} ${SHAPE_NOTE}`),
-  tpl('pump-station', 'Насосная станция', 'industrial', 15, 10, 1, 5, 1, 1, 'brick', '#8f8a82', 1970),
-  tpl('rail-warehouse', 'Железнодорожный склад', 'industrial', 100, 25, 1, 8, 1, 2, 'brick', '#8d857b', 1950),
-  tpl('logistics-complex', 'Логистический комплекс', 'industrial', 200, 100, 2, 6, 1, 4, 'metal', '#a0a4a7', 2012),
+  tpl('factory-building', 'Заводской корпус', 'industrial', 120, 40, 3, 6, 1, 2, 'brick', '#98705c', 1955),
+  tpl('workshop', 'Производственный цех', 'industrial', 90, 30, 1, 10, 1, 2, 'metal', '#9aa0a3', 1970),
+  tpl('warehouse', 'Склад', 'industrial', 80, 30, 1, 8, 1, 1, 'metal', '#a6a8a6', 1980),
+  tpl('hangar', 'Ангар', 'industrial', 60, 40, 1, 10, 1, 1, 'metal', '#9ea4a8', 1985),
+  tpl('boiler-house', 'Котельная', 'industrial', 24, 16, 1, 8, 1, 1, 'brick', '#9c7a66', 1968),
+  tpl('chp', 'ТЭЦ', 'industrial', 150, 60, 4, 10, 1, 2, 'brick', '#99897a', 1960),
+  tpl('substation', 'Трансформаторная подстанция', 'industrial', 8, 6, 1, 4, 1, 1, 'brick', '#a98a70', 1975),
+  tpl('chimney', 'Заводская труба', 'industrial', 6, 6, 12, 5, 1, 1, 'brick', '#9a6553', 1960, `${HEIGHT_NOTE} ${SHAPE_NOTE}`),
+  tpl('tank', 'Резервуар', 'industrial', 20, 20, 2, 6, 1, 1, 'metal', '#b2b6b6', 1975, `${HEIGHT_NOTE} ${SHAPE_NOTE}`),
+  tpl('pump-station', 'Насосная станция', 'industrial', 15, 10, 1, 5, 1, 1, 'brick', '#a2907c', 1970),
+  tpl('rail-warehouse', 'Железнодорожный склад', 'industrial', 100, 25, 1, 8, 1, 2, 'brick', '#94604e', 1950),
+  tpl('logistics-complex', 'Логистический комплекс', 'industrial', 200, 100, 2, 6, 1, 4, 'metal', '#c2c5c6', 2012),
   // ---- транспортные (здания) ----
-  tpl('railway-station', 'Железнодорожный вокзал', 'transport', 100, 30, 3, 6, 1, 4, 'brick', '#b3a893', 1955),
-  tpl('passenger-station', 'Станция (пассажирская)', 'transport', 40, 14, 2, 4, 1, 2, 'brick', '#b0a690', 1960),
-  tpl('depot', 'Депо', 'transport', 120, 30, 1, 10, 1, 2, 'brick', '#8b8277', 1958),
-  tpl('bus-stop', 'Автобусная остановка', 'transport', 6, 2.5, 1, 3, 1, 1, 'metal', '#9aa0a5', 1980),
-  tpl('platform-passenger', 'Пассажирская платформа', 'transport', 200, 5, 1, 1.1, 1, 1, 'monolith', '#8f9396', null, 'Высота платформы 1,1 м. Ставьте рядом с путями; поворот — кнопкой или клавишей R.'),
-  tpl('platform-island', 'Островная платформа', 'transport', 200, 9, 1, 1.1, 1, 1, 'monolith', '#8a8e91', null, 'Между двумя путями; поворот — кнопкой или клавишей R.'),
-  tpl('platform-cargo', 'Грузовая платформа', 'transport', 100, 12, 1, 1.2, 1, 1, 'monolith', '#85898c', null),
-  tpl('bus-station', 'Автовокзал', 'transport', 60, 25, 2, 4.5, 1, 3, 'brick', '#b4ab9a', 1972),
+  tpl('railway-station', 'Железнодорожный вокзал', 'transport', 100, 30, 3, 6, 1, 4, 'other', '#cdb384', 1955),
+  tpl('passenger-station', 'Станция (пассажирская)', 'transport', 40, 14, 2, 4, 1, 2, 'other', '#c9b795', 1960),
+  tpl('depot', 'Депо', 'transport', 120, 30, 1, 10, 1, 2, 'brick', '#9b6f5b', 1958),
+  tpl('bus-stop', 'Автобусная остановка', 'transport', 6, 2.5, 1, 3, 1, 1, 'metal', '#5f7686', 1980),
+  tpl('platform-passenger', 'Пассажирская платформа', 'transport', 200, 5, 1, 1.1, 1, 1, 'monolith', '#9a9b99', null, 'Высота платформы 1,1 м. Ставьте рядом с путями; поворот — кнопкой или клавишей R.'),
+  tpl('platform-island', 'Островная платформа', 'transport', 200, 9, 1, 1.1, 1, 1, 'monolith', '#949593', null, 'Между двумя путями; поворот — кнопкой или клавишей R.'),
+  tpl('platform-cargo', 'Грузовая платформа', 'transport', 100, 12, 1, 1.2, 1, 1, 'monolith', '#8f908e', null),
+  tpl('bus-station', 'Автовокзал', 'transport', 60, 25, 2, 4.5, 1, 3, 'other', '#c7bda8', 1972),
 ];
 
 let userTemplates: BuildingTemplate[] = [];

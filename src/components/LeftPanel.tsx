@@ -10,6 +10,8 @@ export function LeftPanel() {
   const t = useT();
   const showGrid = useEditorStore((s) => s.showGrid);
   const setShowGrid = useEditorStore((s) => s.setShowGrid);
+  const greenGround = useEditorStore((s) => s.greenGround);
+  const setGreenGround = useEditorStore((s) => s.setGreenGround);
   const recenter = useEditorStore((s) => s.recenter);
   const tool = useEditorStore((s) => s.tool);
   const setTool = useEditorStore((s) => s.setTool);
@@ -62,6 +64,10 @@ export function LeftPanel() {
           <label className="flex cursor-pointer items-center gap-2">
             <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
             {t.layers.grid}
+          </label>
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" checked={greenGround} onChange={(e) => setGreenGround(e.target.checked)} />
+            {t.layers.green}
           </label>
           {LAYER_KEYS.map((k) => (
             <label key={k} className="flex cursor-pointer items-center gap-2">

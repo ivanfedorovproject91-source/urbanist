@@ -99,6 +99,7 @@ function validate(doc: Doc): CityProject {
       center: { x: center.x, y: center.y },
       zoom: v.zoom,
       showGrid: v.showGrid !== false,
+      greenGround: v.greenGround !== false,
       mode: v.mode === '3d' ? '3d' : '2d',
       azimuth: isFiniteNum(v.azimuth) ? normalizeAzimuth(v.azimuth) : 0,
       tilt: isFiniteNum(v.tilt) ? clampTilt(v.tilt) : DEFAULT_TILT,

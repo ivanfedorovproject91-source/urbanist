@@ -26,6 +26,8 @@ export class InstancedBuildings {
   private tmpQ = new THREE.Quaternion();
   private tmpC = new THREE.Color();
   private readonly zAxis = new THREE.Vector3(0, 0, 1);
+  /** Здания, показанные подробными фасадами: их простой объём скрыт. */
+  private hidden = new Set<string>();
   /** Вызывается после любого изменения экземпляров (для перерисовки по требованию). */
   onChange: () => void = () => {};
 
@@ -69,10 +71,21 @@ export class InstancedBuildings {
     const h = totalHeight(o);
     this.tmpP.set(o.center.x, o.center.y, 0);
     this.tmpQ.setFromAxisAngle(this.zAxis, (o.rotation * Math.PI) / 180);
-    this.tmpS.set(o.length, o.width, h);
+    if (this.hidden.has(o.id)) this.tmpS.set(0, 0, 0);
+    else this.tmpS.set(o.length, o.width, h);
     this.tmpM.compose(this.tmpP, this.tmpQ, this.tmpS);
     this.mesh.setMatrixAt(i, this.tmpM);
     this.mesh.setColorAt(i, this.tmpC.set(o.facadeColor));
+  }
+
+  setHidden(id: string, hidden: boolean): void {
+    if (hidden === this.hidden.has(id)) return;
+    if (hidden) this.hidden.add(id); else this.hidden.delete(id);
+    const i = this.slot.get(id);
+    const o = this.model.getBuilding(id);
+    if (i === undefined || !o) return;
+    this.write(i, o);
+    this.touch();
   }
 
   private touch(): void {

@@ -7,7 +7,7 @@ import { useEditorStore } from '@/stores/editorStore';
 
 const state3d = (): Render3DState => {
   const s = useEditorStore.getState();
-  return { camera: s.camera, azimuth: s.azimuth, tilt: s.tilt, showGrid: s.showGrid, selection: s.selection };
+  return { camera: s.camera, azimuth: s.azimuth, tilt: s.tilt, showGrid: s.showGrid, greenGround: s.greenGround, selection: s.selection };
 };
 
 export function Map3DView() {
@@ -22,7 +22,7 @@ export function Map3DView() {
     renderer.setState(state3d());
 
     const unsubscribe = store.subscribe((s, prev) => {
-      if (s.camera !== prev.camera || s.azimuth !== prev.azimuth || s.tilt !== prev.tilt || s.showGrid !== prev.showGrid || s.selection !== prev.selection) {
+      if (s.camera !== prev.camera || s.azimuth !== prev.azimuth || s.tilt !== prev.tilt || s.showGrid !== prev.showGrid || s.greenGround !== prev.greenGround || s.selection !== prev.selection) {
         renderer.setState(state3d());
       }
     });

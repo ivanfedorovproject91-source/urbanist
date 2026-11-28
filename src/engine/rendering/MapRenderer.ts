@@ -1,4 +1,5 @@
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, Texture, TilingSprite } from 'pixi.js';
+import { createGroundCanvas, GROUND_COLORS, GROUND_TILE_M } from '@/engine/rendering/ground';
 import { gridLines, gridSpec } from '@/engine/grid/grid';
 import { visibleBounds, worldToScreen, type Camera, type Viewport } from '@/engine/camera/camera';
 import { rectCorners, type RectGeom } from '@/engine/geometry/rect';
@@ -26,6 +27,7 @@ const COLORS = {
 export interface RenderState {
   camera: Camera;
   showGrid: boolean;
+  greenGround: boolean;
   selection: string[];
   ghost: RectGeom | null;
   /** Рисуемая линия: точки, положение курсора, плавность и ширина предпросмотра (м). */
@@ -46,13 +48,15 @@ export interface RenderState {
 export class MapRenderer {
   private app = new Application();
   private grid = new Graphics();
+  private grass: TilingSprite | null = null;
+  private grassBase = new Graphics();
   private world = new Container();
   private overlay = new Graphics();
   private buildings: BuildingLayer | null = null;
   private linear: LinearLayer | null = null;
   private areas: AreaLayer | null = null;
   private labelLayer: LabelLayer | null = null;
-  private state: RenderState = { camera: { center: { x: 0, y: 0 }, zoom: 1 }, showGrid: true, selection: [], ghost: null, draft: [], draftCursor: null, draftCurved: false, draftWidth: 0, draftClosed: false, labels: true };
+  private state: RenderState = { camera: { center: { x: 0, y: 0 }, zoom: 1 }, showGrid: true, greenGround: false, selection: [], ghost: null, draft: [], draftCursor: null, draftCurved: false, draftWidth: 0, draftClosed: false, labels: true };
   private dirty = true;
   private destroyed = false;
   private ready = false;
@@ -81,7 +85,11 @@ export class MapRenderer {
     this.buildings = new BuildingLayer(this.model);
     this.world.addChild(this.areas.container, this.linear.bed, this.linear.main, this.linear.marks, this.buildings.container);
     this.labelLayer = new LabelLayer(this.model);
-    this.app.stage.addChild(this.grid, this.world, this.overlay, this.labelLayer.container);
+    const tile = Texture.from(createGroundCanvas());
+    tile.source.addressMode = 'repeat';
+    tile.source.autoGenerateMipmaps = true;
+    this.grass = new TilingSprite({ texture: tile, width: 1, height: 1 });
+    this.app.stage.addChild(this.grassBase, this.grass, this.grid, this.world, this.overlay, this.labelLayer.container);
     this.unsubscribe = this.model.subscribe(() => { this.dirty = true; });
     this.observer = new ResizeObserver(() => {
       this.app.renderer.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight));
@@ -129,11 +137,28 @@ export class MapRenderer {
     const visible = visibleBounds(cam, vp);
     this.areas?.update(visible);
     this.linear?.update(visible, cam.zoom);
-    this.buildings?.update(visible);
+    this.buildings?.update(visible, cam.zoom);
+    this.drawGround(cam, vp, this.state.greenGround);
 
     this.drawGrid(cam, vp, showGrid);
     this.drawOverlay(cam, vp, selection, this.state);
     this.labelLayer?.update(cam, vp, this.state.labels);
+  }
+
+  /** Зелёное поле под всеми слоями; на дальнем масштабе фактура плавно переходит в ровный цвет. */
+  private drawGround(cam: Camera, vp: Viewport, on: boolean): void {
+    this.grassBase.clear();
+    if (!this.grass) return;
+    this.grass.visible = on;
+    if (!on) return;
+    this.grassBase.rect(0, 0, vp.width, vp.height).fill(GROUND_COLORS.grass);
+    const origin = worldToScreen(cam, vp, { x: 0, y: 0 });
+    const k = (GROUND_TILE_M * cam.zoom) / this.grass.texture.width;
+    this.grass.width = vp.width;
+    this.grass.height = vp.height;
+    this.grass.tileScale.set(k, k);
+    this.grass.tilePosition.set(origin.x, origin.y);
+    this.grass.alpha = Math.min(1, Math.max(0, (cam.zoom - 0.25) / 1.25));
   }
 
   private drawGrid(cam: Camera, vp: Viewport, showGrid: boolean): void {
@@ -160,10 +185,10 @@ export class MapRenderer {
       strokeLines(
         gridLines(b.minX, b.maxX, minor).filter(notMajor),
         gridLines(b.minY, b.maxY, minor).filter(notMajor),
-        COLORS.minor,
+        this.state.greenGround ? GROUND_COLORS.gridMinor : COLORS.minor,
         0.12,
       );
-      strokeLines(gridLines(b.minX, b.maxX, major), gridLines(b.minY, b.maxY, major), COLORS.major, 0.24);
+      strokeLines(gridLines(b.minX, b.maxX, major), gridLines(b.minY, b.maxY, major), this.state.greenGround ? GROUND_COLORS.gridMajor : COLORS.major, 0.24);
     }
     // Оси мировых координат: X — на восток (красная), Y — на север (зелёная).
     strokeLines([], [0], COLORS.axisX, 0.7);

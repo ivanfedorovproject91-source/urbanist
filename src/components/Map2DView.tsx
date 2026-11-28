@@ -11,7 +11,7 @@ import { useEditorStore } from '@/stores/editorStore';
 const renderState = (): RenderState => {
   const s = useEditorStore.getState();
   return {
-    camera: s.camera, showGrid: s.showGrid, selection: s.selection, ghost: s.ghost,
+    camera: s.camera, showGrid: s.showGrid, greenGround: s.greenGround, selection: s.selection, ghost: s.ghost,
     draft: s.draft, draftCursor: s.draftCursor, draftCurved: s.drawCurved, draftWidth: presetWidth(s.drawPresetId),
     draftClosed: isAreaPreset(s.drawPresetId), labels: s.layers.labels,
   };
@@ -28,7 +28,7 @@ export function Map2DView() {
     const renderer = new MapRenderer(cityModel);
     void renderer.init(host).then(() => renderer.setState(renderState()));
     const unsubscribe = store.subscribe((s, prev) => {
-      if (s.camera !== prev.camera || s.showGrid !== prev.showGrid || s.selection !== prev.selection || s.ghost !== prev.ghost ||
+      if (s.camera !== prev.camera || s.showGrid !== prev.showGrid || s.greenGround !== prev.greenGround || s.selection !== prev.selection || s.ghost !== prev.ghost ||
         s.draft !== prev.draft || s.draftCursor !== prev.draftCursor || s.drawCurved !== prev.drawCurved || s.drawPresetId !== prev.drawPresetId || s.layers !== prev.layers) {
         renderer.setState(renderState());
       }

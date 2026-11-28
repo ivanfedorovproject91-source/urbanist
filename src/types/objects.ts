@@ -1,3 +1,4 @@
+import type { FacadeStyle } from '@/modules/buildings/facade';
 import type { Vec2 } from './project';
 
 /**
@@ -36,6 +37,8 @@ export interface BuildingObject extends Lifecycle {
   yearBuilt: number | null;
   material: BuildingMaterial;
   facadeColor: string;
+  /** Тип фасада, выбранный вручную; нет или null — определяется по шаблону. */
+  facadeStyle?: FacadeStyle | null;
   sections: number;
   entrances: number;
   /** Число жителей вручную; null — расчёт по площади и плотности заселения. */

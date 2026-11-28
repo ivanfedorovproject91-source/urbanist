@@ -13,7 +13,7 @@ describe('схема проекта', () => {
     const p = createProject(passport);
     expect(p.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(p.passport.name).toBe('Северореченск');
-    expect(p.view).toEqual({ center: { x: 0, y: 0 }, zoom: 1, showGrid: true, mode: '2d', azimuth: 0, tilt: 50 });
+    expect(p.view).toEqual({ center: { x: 0, y: 0 }, zoom: 1, showGrid: true, greenGround: true, mode: '2d', azimuth: 0, tilt: 50 });
   });
 
   it('корректный проект проходит проверку без потерь', () => {
@@ -53,7 +53,7 @@ describe('схема проекта', () => {
     v2.view = { center: { x: 7, y: 8 }, zoom: 0.5, showGrid: false };
     const m = migrateProject(v2);
     expect(m.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(m.view).toEqual({ center: { x: 7, y: 8 }, zoom: 0.5, showGrid: false, mode: '2d', azimuth: 0, tilt: 50 });
+    expect(m.view).toEqual({ center: { x: 7, y: 8 }, zoom: 0.5, showGrid: false, greenGround: true, mode: '2d', azimuth: 0, tilt: 50 });
   });
 
   it('мигрирует проект версии 3 в версию 4: добавляет параметры расчёта населения', () => {

@@ -4,9 +4,10 @@ import { fmtNum, NumberField, ReadOnly, TextField } from '@/components/fields';
 import { LifecycleSection } from '@/components/LifecycleSection';
 import { buildingResidents, DEFAULT_POPULATION } from '@/modules/city/stats';
 import { useProjectStore } from '@/stores/projectStore';
-import { useT } from '@/i18n/ru';
+import { fmt, useT } from '@/i18n/ru';
 import { CATEGORIES, footprintArea, MATERIALS, sanitizePatch, totalHeight } from '@/modules/buildings/building';
 import { cityModel } from '@/modules/city/model';
+import { FACADE_STYLE_NAMES, FACADE_STYLES, facadeEntrances, isFacadeStyle, resolveStyle, STYLE_SPECS } from '@/modules/buildings/facade';
 import { useCityStore } from '@/stores/cityStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 import type { BuildingObject, BuildingMaterial, ObjectCategory } from '@/types/objects';
@@ -68,6 +69,15 @@ export function BuildingForm({ id }: { id: string }) {
         <ReadOnly label={t.b.residentsCalc} value={String(buildingResidents({ ...b, residents: null }, passport ?? DEFAULT_POPULATION))} />
       </div>
       <p className="text-[12px] text-ink-400">{t.b.derivedNote}</p>
+      <Field label={t.b.facadeStyle}>
+        <select className={inputClass} value={b.facadeStyle ?? ''} onChange={(e) => set({ facadeStyle: isFacadeStyle(e.target.value) ? e.target.value : null }, 'Тип фасада')}>
+          <option value="">{`${t.b.facadeAuto}: ${FACADE_STYLE_NAMES[resolveStyle({ ...b, facadeStyle: null })]}`}</option>
+          {FACADE_STYLES.map((s) => <option key={s} value={s}>{FACADE_STYLE_NAMES[s]}</option>)}
+        </select>
+      </Field>
+      {STYLE_SPECS[resolveStyle(b)].residential && (
+        <p className="text-[12px] text-ink-400">{fmt(t.b.facadeEntrances, { n: facadeEntrances(b) })}</p>
+      )}
       <Field label={t.b.material}>
         <select className={inputClass} value={b.material} onChange={(e) => set({ material: e.target.value as BuildingMaterial }, 'Материал')}>
           {MATERIALS.map((m) => <option key={m} value={m}>{t.b.materials[m]}</option>)}

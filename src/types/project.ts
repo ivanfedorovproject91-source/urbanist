@@ -25,6 +25,8 @@ export interface ProjectView {
   /** пикселей экрана на метр */
   zoom: number;
   showGrid: boolean;
+  /** «Зелёное поле» вместо тёмного рабочего фона. */
+  greenGround: boolean;
   mode: ViewMode;
   /** направление взгляда в 3D, градусы по часовой стрелке от севера */
   azimuth: number;

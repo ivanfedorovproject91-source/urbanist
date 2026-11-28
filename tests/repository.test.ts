@@ -24,7 +24,7 @@ describe('локальное хранилище', () => {
 
   it('сохранённый проект восстанавливается без потерь', async () => {
     const p = createProject(passport);
-    p.view = { center: { x: 1500.5, y: -320 }, zoom: 0.25, showGrid: false, mode: '3d', azimuth: 135, tilt: 62 };
+    p.view = { center: { x: 1500.5, y: -320 }, zoom: 0.25, showGrid: false, greenGround: false, mode: '3d', azimuth: 135, tilt: 62 };
     await projectRepository.put(p);
     expect(migrateProject(await projectRepository.get(p.id))).toEqual(p);
   });

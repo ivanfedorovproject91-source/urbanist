@@ -1,14 +1,15 @@
 import { Container, Graphics } from 'pixi.js';
-import { rectCorners } from '@/engine/geometry/rect';
+import { drawBuildingPlan, drawShadow } from '@/engine/rendering/roofPlan';
 import type { Bounds } from '@/engine/camera/camera';
 import type { CityModel } from '@/modules/city/model';
+import type { BuildingObject } from '@/types/objects';
 
 const CHUNK = 256; // м
 const CULL_MARGIN = 600; // м: запас на здания, центр которых в соседнем чанке
 
 interface Chunk { g: Graphics; ids: Set<string>; dirty: boolean; cx: number; cy: number }
-
-const hex = (c: string): number => parseInt(c.slice(1), 16);
+/** пикс/м, начиная с которого видны детали крыш */
+const DETAIL_ZOOM = 0.9;
 
 /**
  * Слой зданий 2D. Контуры рисуются в мировых координатах (метры) в контейнере с масштабом камеры,
@@ -20,6 +21,7 @@ export class BuildingLayer {
   private chunks = new Map<string, Chunk>();
   private where = new Map<string, string>();
   private unsubscribe: () => void;
+  private detailed = true;
 
   constructor(private model: CityModel) {
     this.unsubscribe = model.subscribe((e) => {
@@ -77,15 +79,19 @@ export class BuildingLayer {
     c.g.clear();
     const objs = [...c.ids].map((id) => this.model.getBuilding(id)).filter((o) => !!o);
     objs.sort((a, b) => (a!.createdAt < b!.createdAt ? -1 : 1));
-    for (const o of objs) {
-      if (!o) continue;
-      const pts = rectCorners(o).flatMap((p) => [p.x, p.y]);
-      c.g.poly(pts).fill({ color: hex(o.facadeColor), alpha: 0.92 }).stroke({ width: 1, color: 0x0d0f11, alpha: 0.85, pixelLine: true });
-    }
+    const list = objs as BuildingObject[];
+    // сначала все тени чанка, чтобы они не ложились на соседние крыши
+    if (this.detailed) for (const o of list) drawShadow(c.g, o);
+    for (const o of list) drawBuildingPlan(c.g, o, this.detailed);
   }
 
   /** Перерисовывает изменённые чанки и скрывает те, что вне видимой области. */
-  update(visible: Bounds): void {
+  update(visible: Bounds, zoom: number): void {
+    const detailed = zoom >= DETAIL_ZOOM;
+    if (detailed !== this.detailed) {
+      this.detailed = detailed;
+      for (const c of this.chunks.values()) c.dirty = true;
+    }
     for (const [key, c] of this.chunks) {
       if (c.ids.size === 0) { c.g.destroy(); this.chunks.delete(key); continue; }
       const vis =

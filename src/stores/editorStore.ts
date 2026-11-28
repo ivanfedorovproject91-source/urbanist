@@ -31,6 +31,7 @@ interface EditorState {
   /** Позиция курсора в мировых координатах (метры) или null. */
   cursor: Vec2 | null;
   showGrid: boolean;
+  greenGround: boolean;
   tool: Tool;
   /** 2D — вид сверху (основной режим строительства); 3D — наклонный вид той же модели. */
   mode: ViewMode;
@@ -65,6 +66,7 @@ interface EditorState {
   recenter: () => void;
   setCursor: (p: Vec2 | null) => void;
   setShowGrid: (v: boolean) => void;
+  setGreenGround: (v: boolean) => void;
   setLayer: (key: LayerKey, on: boolean) => void;
   setTimelineYear: (year: number | null) => void;
   setMode: (m: ViewMode) => void;
@@ -88,6 +90,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   camera: { center: { x: 0, y: 0 }, zoom: 1 },
   cursor: null,
   showGrid: true,
+  greenGround: true,
   tool: 'select',
   layers: { buildings: true, roads: true, railways: true, districts: true, enterprises: true, labels: true },
   timelineYear: null,
@@ -111,6 +114,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   recenter: () => set((s) => ({ camera: { center: { x: 0, y: 0 }, zoom: s.camera.zoom } })),
   setCursor: (cursor) => set({ cursor }),
   setShowGrid: (showGrid) => set({ showGrid }),
+  setGreenGround: (greenGround) => set({ greenGround }),
   setLayer: (key, on) => set((s) => ({ layers: { ...s.layers, [key]: on } })),
   setTimelineYear: (timelineYear) => set({ timelineYear }),
   setMode: (mode) => set({ mode, ghost: null, draft: [], draftCursor: null }),

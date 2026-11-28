@@ -4,6 +4,8 @@ import { cameraPose, FOV_DEG } from '@/engine/camera/orbit';
 import type { Camera } from '@/engine/camera/camera';
 import { rayBoxDistance, rayGround } from '@/engine/geometry/ray';
 import { InstancedBuildings } from '@/engine/rendering3d/InstancedBuildings';
+import { DetailedBuildings } from '@/engine/rendering3d/DetailedBuildings';
+import { createGroundTexture, GROUND_COLORS, GROUND_TILE_M } from '@/engine/rendering/ground';
 import { LinearMeshes3D } from '@/engine/rendering3d/LinearMeshes3D';
 import { centerline } from '@/modules/linear/linear';
 import { totalHeight } from '@/modules/buildings/building';
@@ -16,6 +18,7 @@ export interface Render3DState {
   azimuth: number;
   tilt: number;
   showGrid: boolean;
+  greenGround: boolean;
   selection: string[];
 }
 
@@ -48,6 +51,8 @@ class DynamicLines {
     this.attr.needsUpdate = true;
   }
 
+  setColor(color: number): void { this.material.color.set(color); }
+
   dispose(): void { this.geometry.dispose(); this.material.dispose(); }
 }
 
@@ -62,6 +67,10 @@ export class Renderer3D {
   private camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 1, 1000);
   private buildings: InstancedBuildings | null = null;
   private linear: LinearMeshes3D | null = null;
+  private detailed: DetailedBuildings | null = null;
+  private unsubscribeDetail: (() => void) | null = null;
+  private grass: THREE.Texture | null = null;
+  private green: boolean | null = null;
   private lineOutlines = new THREE.Group();
   private ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x2a2f35 }));
   private minor = new DynamicLines(0x8b95a1, 0.16);
@@ -70,7 +79,7 @@ export class Renderer3D {
   private outlineGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5));
   private outlineMaterial = new THREE.LineBasicMaterial({ color: 0x5b9bd5, depthTest: false });
   private outlines: THREE.LineSegments[] = [];
-  private state: Render3DState = { camera: { center: { x: 0, y: 0 }, zoom: 1 }, azimuth: 0, tilt: 50, showGrid: true, selection: [] };
+  private state: Render3DState = { camera: { center: { x: 0, y: 0 }, zoom: 1 }, azimuth: 0, tilt: 50, showGrid: true, greenGround: false, selection: [] };
   private width = 1;
   private height = 1;
   private dirty = true;
@@ -96,8 +105,8 @@ export class Renderer3D {
     r.domElement.style.display = 'block';
 
     this.scene.background = new THREE.Color(SKY);
-    this.scene.add(new THREE.HemisphereLight(0xdfe6ee, 0x3a3f45, 1.05));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.15);
+    this.scene.add(new THREE.HemisphereLight(0xe6edf5, 0x6a665e, 2.4));
+    const sun = new THREE.DirectionalLight(0xfff4e4, 2.3);
     sun.position.set(-0.6, -0.9, 1.1);
     this.scene.add(sun);
 
@@ -116,12 +125,22 @@ export class Renderer3D {
     this.buildings = new InstancedBuildings(this.model);
     this.buildings.onChange = () => { this.dirty = true; this.refreshOutlines(); };
     this.scene.add(this.buildings.group);
+    this.detailed = new DetailedBuildings(this.model, Math.min(8, r.capabilities.getMaxAnisotropy()), (id, on) => this.buildings?.setHidden(id, on));
+    this.scene.add(this.detailed.group);
+    // подписка после простых объёмов: сначала обновляются они, затем подробные фасады
+    this.unsubscribeDetail = this.model.subscribe((e) => {
+      if (e.type === 'changed') this.detailed?.sync(e.ids);
+      else this.detailed?.reset();
+      this.dirty = true;
+    });
+    this.grass = createGroundTexture();
 
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
     const loop = (): void => {
       if (this.destroyed) return;
+      if (this.detailed?.step()) this.dirty = true;
       if (this.dirty) { this.dirty = false; this.render(); }
       this.raf = requestAnimationFrame(loop);
     };
@@ -166,14 +185,23 @@ export class Renderer3D {
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(pose.target.x, pose.target.y, 0);
     this.camera.updateMatrixWorld(true);
+    this.detailed?.setFocus({ x: camera.center.x, y: camera.center.y, distance: d });
+    this.applyEnvironment();
     this.linear?.setRailDetail(d < 1500);
 
     const far = this.camera.far;
     this.ground.position.x = camera.center.x;
     this.ground.position.y = camera.center.y;
     this.ground.scale.set(far * 2, far * 2, 1);
+    if (this.grass) {
+      // плитка травы привязана к мировым координатам, а не к камере
+      const size = far * 2;
+      this.grass.repeat.set(size / GROUND_TILE_M, size / GROUND_TILE_M);
+      this.grass.offset.set(((camera.center.x - far) / GROUND_TILE_M) % 1, ((camera.center.y - far) / GROUND_TILE_M) % 1);
+    }
+    const sky = this.state.greenGround ? GROUND_COLORS.sky : SKY;
     const fog = this.scene.fog as THREE.Fog | null;
-    if (fog) { fog.near = d * 3; fog.far = d * 22; } else this.scene.fog = new THREE.Fog(SKY, d * 3, d * 22);
+    if (fog) { fog.near = d * 3; fog.far = d * 22; fog.color.set(sky); } else this.scene.fog = new THREE.Fog(sky, d * 3, d * 22);
 
     this.minor.object.visible = showGrid;
     this.major.object.visible = showGrid;
@@ -186,6 +214,22 @@ export class Renderer3D {
       this.minor.set(gridLines(cx - r, cx + r, minor).filter(notMajor), gridLines(cy - r, cy + r, minor).filter(notMajor), cx, cy, r, 0.02);
       this.major.set(gridLines(cx - r, cx + r, major), gridLines(cy - r, cy + r, major), cx, cy, r, 0.03);
     }
+  }
+
+  /** Земля, небо и цвет сетки: рабочий тёмный фон или приглушённое зелёное поле. */
+  private applyEnvironment(): void {
+    const green = this.state.greenGround;
+    if (green === this.green || !this.renderer) return;
+    this.green = green;
+    const sky = green ? GROUND_COLORS.sky : SKY;
+    this.renderer.setClearColor(sky);
+    this.scene.background = new THREE.Color(sky);
+    const m = this.ground.material as THREE.MeshBasicMaterial;
+    m.map = green ? this.grass : null;
+    m.color.set(green ? 0xffffff : 0x2a2f35);
+    m.needsUpdate = true;
+    this.minor.setColor(green ? GROUND_COLORS.gridMinor : 0x8b95a1);
+    this.major.setColor(green ? GROUND_COLORS.gridMajor : 0xa9b3bf);
   }
 
   private refreshOutlines(): void {
@@ -258,7 +302,10 @@ export class Renderer3D {
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
     this.observer?.disconnect();
+    this.unsubscribeDetail?.();
+    this.detailed?.destroy();
     this.buildings?.destroy();
+    this.grass?.dispose();
     this.linear?.destroy();
     for (const child of this.lineOutlines.children) if (child instanceof THREE.Line) child.geometry.dispose();
     this.minor.dispose();

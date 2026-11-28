@@ -1,4 +1,5 @@
 import { normalizeAngle, roundTo } from '@/engine/geometry/rect';
+import { isFacadeStyle } from '@/modules/buildings/facade';
 import { parseLifecycle, sanitizeLifecycle } from '@/modules/city/lifecycle';
 import type { BuildingMaterial, BuildingObject, ObjectCategory } from '@/types/objects';
 import type { BuildingTemplate } from '@/modules/library/templates';
@@ -87,6 +88,7 @@ export function createBuilding(p: NewBuildingParams): BuildingObject {
     residents: null,
     material: t.material,
     facadeColor: t.facadeColor,
+    ...(t.facadeStyle ? { facadeStyle: t.facadeStyle } : {}),
     sections: t.sections,
     entrances: t.entrances,
     createdAt: now,
@@ -137,6 +139,7 @@ export function parseBuilding(raw: unknown, projectId: string): BuildingObject |
     residents: fin(raw.residents) ? raw.residents : null,
     material: MATERIALS.includes(raw.material as BuildingMaterial) ? (raw.material as BuildingMaterial) : 'other',
     facadeColor: typeof raw.facadeColor === 'string' && HEX.test(raw.facadeColor) ? raw.facadeColor : '#a8a8a8',
+    ...(isFacadeStyle(raw.facadeStyle) ? { facadeStyle: raw.facadeStyle } : {}),
     sections: fin(raw.sections) ? raw.sections : 1,
     entrances: fin(raw.entrances) ? raw.entrances : 1,
     createdAt: s(raw.createdAt, now),

@@ -1,4 +1,5 @@
 import { CATEGORIES, LIMITS, MATERIALS } from '@/modules/buildings/building';
+import { isFacadeStyle, resolveStyle } from '@/modules/buildings/facade';
 import type { BuildingTemplate } from '@/modules/library/templates';
 import type { BuildingObject, BuildingMaterial, ObjectCategory } from '@/types/objects';
 
@@ -21,6 +22,7 @@ export function templateFromBuilding(b: BuildingObject, name: string, id = `user
     entrances: b.entrances,
     material: b.material,
     facadeColor: b.facadeColor,
+    facadeStyle: resolveStyle(b),
     yearBuilt: b.yearBuilt,
     user: true,
     createdAt: now,
@@ -45,6 +47,7 @@ export function parseTemplate(raw: unknown): BuildingTemplate | null {
     entrances: clamp(Math.round(fin(raw.entrances) ? raw.entrances : 1), 1, LIMITS.countMax),
     material: MATERIALS.includes(raw.material as BuildingMaterial) ? (raw.material as BuildingMaterial) : 'other',
     facadeColor: typeof raw.facadeColor === 'string' && HEX.test(raw.facadeColor) ? raw.facadeColor : '#a8a8a8',
+    ...(isFacadeStyle(raw.facadeStyle) ? { facadeStyle: raw.facadeStyle } : {}),
     yearBuilt: fin(raw.yearBuilt) ? clamp(Math.round(raw.yearBuilt), LIMITS.yearMin, LIMITS.yearMax) : null,
     user: true,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,

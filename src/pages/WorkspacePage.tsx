@@ -58,13 +58,14 @@ export function WorkspacePage() {
     const editor = useEditorStore.getState();
     editor.setCamera({ center: view.center, zoom: view.zoom });
     editor.setShowGrid(view.showGrid);
+    editor.setGreenGround(view.greenGround);
     useEditorStore.setState({ mode: view.mode, azimuth: view.azimuth, tilt: view.tilt });
     const compact = window.matchMedia('(max-width: 767px)').matches;
     editor.setPanels(!compact, !compact);
     return useEditorStore.subscribe((s, prev) => {
-      if (s.camera !== prev.camera || s.showGrid !== prev.showGrid || s.mode !== prev.mode || s.azimuth !== prev.azimuth || s.tilt !== prev.tilt) {
+      if (s.camera !== prev.camera || s.showGrid !== prev.showGrid || s.greenGround !== prev.greenGround || s.mode !== prev.mode || s.azimuth !== prev.azimuth || s.tilt !== prev.tilt) {
         useProjectStore.getState().setView({
-          center: s.camera.center, zoom: s.camera.zoom, showGrid: s.showGrid, mode: s.mode, azimuth: s.azimuth, tilt: s.tilt,
+          center: s.camera.center, zoom: s.camera.zoom, showGrid: s.showGrid, greenGround: s.greenGround, mode: s.mode, azimuth: s.azimuth, tilt: s.tilt,
         });
       }
     });

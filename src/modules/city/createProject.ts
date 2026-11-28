@@ -19,6 +19,6 @@ export function createProject(input: PassportInput, now = new Date()): CityProje
     rev: 0,
     ownerId: null,
     passport: { ...passport, name: passport.name.trim() },
-    view: { center: { x: 0, y: 0 }, zoom: 1, showGrid: true, mode: '2d', azimuth: 0, tilt: DEFAULT_TILT },
+    view: { center: { x: 0, y: 0 }, zoom: 1, showGrid: true, greenGround: true, mode: '2d', azimuth: 0, tilt: DEFAULT_TILT },
   };
 }
