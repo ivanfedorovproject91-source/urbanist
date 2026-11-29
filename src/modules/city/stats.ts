@@ -26,7 +26,7 @@ export function buildingResidents(b: BuildingObject, s: PopulationSettings): num
 
 export interface ChronologyEntry {
   year: number;
-  built: { building: number; road: number; railway: number; district: number; enterprise: number };
+  built: { building: number; road: number; railway: number; district: number; enterprise: number; feature: number };
   reconstructed: number;
   demolished: number;
   /** Население на конец года по зданиям, существовавшим к этому году. */
@@ -49,19 +49,20 @@ export interface CityStats {
   enterprises: number;
   enterprisesArea: number;
   employees: number;
+  features: number;
   chronology: ChronologyEntry[];
 }
 
 export function computeCityStats(objects: CityObject[], s: PopulationSettings): CityStats {
   const st: CityStats = {
     buildings: 0, residentialBuildings: 0, footprintArea: 0, floorArea: 0, residents: 0, roads: 0, roadLength: 0,
-    railways: 0, railAxisLength: 0, railTrackLength: 0, districts: 0, districtsArea: 0, enterprises: 0, enterprisesArea: 0, employees: 0, chronology: [],
+    railways: 0, railAxisLength: 0, railTrackLength: 0, districts: 0, districtsArea: 0, enterprises: 0, enterprisesArea: 0, employees: 0, features: 0, chronology: [],
   };
   const entries = new Map<number, ChronologyEntry>();
   const entry = (year: number): ChronologyEntry => {
     let e = entries.get(year);
     if (!e) {
-      e = { year, built: { building: 0, road: 0, railway: 0, district: 0, enterprise: 0 }, reconstructed: 0, demolished: 0, residentsTotal: 0 };
+      e = { year, built: { building: 0, road: 0, railway: 0, district: 0, enterprise: 0, feature: 0 }, reconstructed: 0, demolished: 0, residentsTotal: 0 };
       entries.set(year, e);
     }
     return e;
@@ -90,6 +91,7 @@ export function computeCityStats(objects: CityObject[], s: PopulationSettings): 
       }
       case 'district': st.districts++; st.districtsArea += polygonArea(o.points); break;
       case 'enterprise': st.enterprises++; st.enterprisesArea += polygonArea(o.points); st.employees += o.employees ?? 0; break;
+      case 'feature': st.features++; break;
     }
     if (o.yearBuilt !== null) { entry(o.yearBuilt).built[o.kind]++; if (res) addDelta(o.yearBuilt, res); }
     else if (res) baseResidents += res;

@@ -2,12 +2,14 @@ import type { Vec2 } from '@/types/project';
 import { screenToWorld, type Camera, type Viewport } from '@/engine/camera/camera';
 import type { DragHandler } from '@/engine/camera/CameraController';
 import { dedupePoints } from '@/engine/geometry/polyline';
-import { rectCorners, resizeFromCorner, rotationFromPointer, roundTo, snapValue, type RectGeom } from '@/engine/geometry/rect';
+import { localToWorld, rectCorners, resizeFromCorner, rotationFromPointer, roundTo, worldToLocal, snapValue, type RectGeom } from '@/engine/geometry/rect';
 import { hitHandle, hitLinearHandle } from '@/engine/editor/handles';
 import { LIMITS } from '@/modules/buildings/building';
 import { addDraftPoint, finishDraft, placeTemplate } from '@/modules/city/actions';
 import type { CityModel } from '@/modules/city/model';
-import { anchorOf, hasPoints, isClosedShape, minPointsOf, translatePatch } from '@/modules/city/objects';
+import { anchorOf, hasPoints, isClosedShape, minPointsOf, rectOf, translatePatch } from '@/modules/city/objects';
+import { getFeaturePreset, specOf } from '@/modules/features/catalog';
+import { isResizable, limitsOf, shapeOf } from '@/modules/features/feature';
 import { snapPoint } from '@/modules/city/snap';
 import { getTemplate } from '@/modules/library/templates';
 import type { CityObject, ObjectPatch } from '@/types/objects';
@@ -57,7 +59,8 @@ export class EditorController {
       this.hooks.setDraftCursor(p ? this.snap(this.world(p)) : null);
       return;
     }
-    const t = getTemplate(this.hooks.getTemplateId());
+    const feature = getFeaturePreset(this.hooks.getTemplateId());
+    const t = feature?.shape === 'point' ? feature.params : getTemplate(this.hooks.getTemplateId());
     if (tool !== 'place' || !t || !p) { this.hooks.setGhost(null); return; }
     const w = this.world(p);
     const step = this.hooks.getSnapStep();
@@ -73,10 +76,11 @@ export class EditorController {
 
     if (sel.length === 1) {
       const obj = this.model.get(sel[0]);
-      if (obj?.kind === 'building') {
-        const hit = hitHandle(obj, p, cam, vp, touch ? 24 : 18);
+      const rect = obj ? rectOf(obj) : null;
+      if (obj && rect) {
+        const hit = hitHandle(rect, p, cam, vp, touch ? 24 : 18);
         if (hit?.type === 'rotate') return this.beginRotate(obj.id);
-        if (hit?.type === 'corner') return this.beginResize(obj.id, hit.index);
+        if (hit?.type === 'corner' && (obj.kind !== 'feature' || isResizable(obj))) return this.beginResize(obj.id, hit.index);
       } else if (obj && hasPoints(obj)) {
         const closed = isClosedShape(obj);
         const hit = hitLinearHandle(obj.points, closed, p, cam, vp, touch ? 18 : 9);
@@ -97,6 +101,9 @@ export class EditorController {
     const w = this.world(p);
     const target = this.model.pickAt(w, (touch ? 8 : 3) / cam.zoom);
     if (!target) return null;
+    // Большие поверхности (лес, поле, озеро) не должны мешать двигать карту: пока такой объект не выделен,
+    // перетаскивание панорамирует, а выделяет его щелчок.
+    if (!e.shiftKey && !sel.includes(target.id) && target.kind === 'feature' && shapeOf(target) === 'area') return null;
 
     if (e.shiftKey) {
       const next = sel.includes(target.id) ? sel.filter((id) => id !== target.id) : [...sel, target.id];
@@ -127,6 +134,8 @@ export class EditorController {
       addDraftPoint(this.snap(this.world(p)));
       return;
     }
+    const hit = this.model.pickAt(this.world(p), (e.pointerType === 'touch' ? 8 : 3) / this.hooks.getCamera().zoom);
+    if (hit && hit.kind === 'feature' && shapeOf(hit) === 'area') { this.hooks.setSelection([hit.id]); return; }
     if (!e.shiftKey) this.hooks.setSelection([]);
   }
 
@@ -159,15 +168,38 @@ export class EditorController {
 
   private beginResize(id: string, cornerIndex: number): DragHandler | null {
     const model = this.model;
-    const start = model.getBuilding(id);
-    if (!start) return null;
-    const geom: RectGeom = { center: { ...start.center }, length: start.length, width: start.width, rotation: start.rotation };
+    const start = model.get(id);
+    const rect = start ? rectOf(start) : null;
+    if (!start || !rect) return null;
+    const geom: RectGeom = { center: { ...rect.center }, length: rect.length, width: rect.width, rotation: rect.rotation };
     const anchor = rectCorners(geom)[(cornerIndex + 2) % 4];
+    const side = (key: 'length' | 'width'): [number, number] => {
+      if (start.kind !== 'feature') return [LIMITS.sideMin, LIMITS.sideMax];
+      const spec = specOf(start.type);
+      // фиксированная сторона не меняется
+      if (!spec.fields[key] && !(spec.square && spec.fields.length)) return [geom[key], geom[key]];
+      return limitsOf(start.type, key);
+    };
     model.beginTransaction([id]);
     return {
       move: (p) => {
-        const r = resizeFromCorner(geom, anchor, this.world(p), { step: this.hooks.getSnapStep(), min: LIMITS.sideMin, max: LIMITS.sideMax });
-        model.preview([[id, { center: r.center, length: r.length, width: r.width }]]);
+        const step = this.hooks.getSnapStep();
+        if (start.kind !== 'feature') {
+          const r = resizeFromCorner(geom, anchor, this.world(p), { step, min: LIMITS.sideMin, max: LIMITS.sideMax });
+          model.preview([[id, { center: r.center, length: r.length, width: r.width }]]);
+          return;
+        }
+        const raw = resizeFromCorner(geom, anchor, this.world(p), { step: Math.min(step, 0.5), min: 0.1, max: 2000 });
+        const spec = specOf(start.type);
+        const [lMin, lMax] = side('length');
+        const [wMin, wMax] = side('width');
+        let length = Math.min(lMax, Math.max(lMin, raw.length));
+        let width = Math.min(wMax, Math.max(wMin, raw.width));
+        if (spec.square) length = width = Math.min(lMax, Math.max(lMin, Math.max(raw.length, raw.width)));
+        // центр пересчитывается так, чтобы противоположный угол оставался на месте
+        const local = worldToLocal({ ...geom, center: anchor }, this.world(p));
+        const c = localToWorld({ ...geom, center: anchor }, { x: (Math.sign(local.x) || 1) * (length / 2), y: (Math.sign(local.y) || 1) * (width / 2) });
+        model.preview([[id, { points: [{ x: roundTo(c.x, 6), y: roundTo(c.y, 6) }], length, width }]]);
       },
       end: () => model.endTransaction('Изменение размеров'),
       cancel: () => model.cancelTransaction(),
@@ -176,9 +208,10 @@ export class EditorController {
 
   private beginRotate(id: string): DragHandler | null {
     const model = this.model;
-    const start = model.getBuilding(id);
-    if (!start) return null;
-    const center = { ...start.center };
+    const start = model.get(id);
+    const rect = start ? rectOf(start) : null;
+    if (!rect) return null;
+    const center = { ...rect.center };
     model.beginTransaction([id]);
     return {
       move: (p) => {

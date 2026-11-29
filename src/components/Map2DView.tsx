@@ -3,17 +3,26 @@ import { CameraController } from '@/engine/camera/CameraController';
 import { screenToWorld } from '@/engine/camera/camera';
 import { EditorController } from '@/engine/editor/EditorController';
 import { MapRenderer, type RenderState } from '@/engine/rendering/MapRenderer';
-import { isAreaPreset } from '@/modules/library/areaPresets';
+import { draftMinPoints } from '@/modules/city/actions';
+import { getFeaturePreset } from '@/modules/features/catalog';
 import { presetWidth } from '@/modules/library/linearPresets';
 import { cityModel } from '@/modules/city/model';
 import { useEditorStore } from '@/stores/editorStore';
+
+/** Ширина предпросмотра рисуемой линии, м. */
+function draftWidthOf(id: string | null): number {
+  const f = getFeaturePreset(id);
+  if (!f) return presetWidth(id);
+  return f.params.width + (f.type === 'river' ? f.params.beach * 2 : 0);
+}
 
 const renderState = (): RenderState => {
   const s = useEditorStore.getState();
   return {
     camera: s.camera, showGrid: s.showGrid, greenGround: s.greenGround, selection: s.selection, ghost: s.ghost,
-    draft: s.draft, draftCursor: s.draftCursor, draftCurved: s.drawCurved, draftWidth: presetWidth(s.drawPresetId),
-    draftClosed: isAreaPreset(s.drawPresetId), labels: s.layers.labels,
+    draft: s.draft, draftCursor: s.draftCursor,
+    draftCurved: s.drawCurved && getFeaturePreset(s.drawPresetId)?.type !== 'powerLine', draftWidth: draftWidthOf(s.drawPresetId),
+    draftClosed: draftMinPoints(s.drawPresetId) === 3, labels: s.layers.labels,
   };
 };
 

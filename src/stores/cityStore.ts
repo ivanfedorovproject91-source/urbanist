@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { cityModel } from '@/modules/city/model';
 import { existsAtYear } from '@/modules/city/lifecycle';
-import { layerOfKind, useEditorStore } from '@/stores/editorStore';
+import { layerOfObject, useEditorStore } from '@/stores/editorStore';
 
 interface CityState {
   /** Растёт при каждом изменении модели: по нему React-компоненты перечитывают объекты. */
@@ -38,7 +38,7 @@ cityModel.subscribe((e) => {
 /** Видимость объектов: слой включён и (в историческом режиме) объект существует в выбранном году. */
 function applyFilter(): void {
   const { layers, timelineYear } = useEditorStore.getState();
-  cityModel.setFilter((o) => layers[layerOfKind(o.kind)] && (timelineYear === null || existsAtYear(o, timelineYear)));
+  cityModel.setFilter((o) => layers[layerOfObject(o)] && (timelineYear === null || existsAtYear(o, timelineYear)));
 }
 
 useEditorStore.subscribe((s, prev) => {

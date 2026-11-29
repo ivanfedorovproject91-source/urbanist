@@ -38,7 +38,7 @@ function uuid(rng: () => number): string {
 export interface SyntheticSummary { buildings: number; roads: number; railways: number; districts: number; enterprises: number; total: number; sideBlocks: number }
 
 export function summarize(objects: CityObject[], sideBlocks: number): SyntheticSummary {
-  const c = { building: 0, road: 0, railway: 0, district: 0, enterprise: 0 };
+  const c = { building: 0, road: 0, railway: 0, district: 0, enterprise: 0, feature: 0 };
   for (const o of objects) c[o.kind]++;
   return { buildings: c.building, roads: c.road, railways: c.railway, districts: c.district, enterprises: c.enterprise, total: objects.length, sideBlocks };
 }

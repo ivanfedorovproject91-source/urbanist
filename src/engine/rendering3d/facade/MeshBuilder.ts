@@ -1,6 +1,8 @@
 /** Накопитель треугольников по материалам. Не зависит от WebGL и canvas (проверяется тестами). */
 
-export type MaterialKey = 'brick' | 'panel' | 'plaster' | 'block' | 'metal' | 'roofSheet' | 'roofFlat' | 'atlas' | 'solid' | 'shadow';
+export type MaterialKey = 'brick' | 'panel' | 'plaster' | 'block' | 'metal' | 'roofSheet' | 'roofFlat' | 'atlas' | 'solid' | 'shadow'
+  // поверхности объектов окружения
+  | 'water' | 'sand' | 'soil' | 'grass' | 'meadow' | 'wheat' | 'plowed' | 'beds' | 'asphalt' | 'tile' | 'gravel' | 'concrete' | 'chainlink';
 
 export type P3 = [number, number, number];
 
@@ -33,6 +35,19 @@ export class MeshBuilder {
     t.pos.push(...a, ...b, ...c);
     for (let i = 0; i < 3; i++) { t.nor.push(nx, ny, nz); t.col.push(r, g, bl); }
     t.uv.push(...ua, ...ub, ...uc);
+  }
+
+  /** Треугольник со своим цветом в каждой вершине (плавные переходы: глубина воды, откосы). */
+  triGradient(k: MaterialKey, a: P3, b: P3, c: P3, ca: number, cb: number, cc: number, ua: [number, number] = [0, 0], ub: [number, number] = [0, 0], uc: [number, number] = [0, 0]): void {
+    const before = this.buckets.get(k)?.col.length ?? 0;
+    this.tri(k, a, b, c, ca, ua, ub, uc);
+    const col = this.buckets.get(k)!.col;
+    if (col.length === before) return; // вырожденный треугольник пропущен
+    [ca, cb, cc].forEach((color, i) => {
+      col[before + i * 3] = srgbToLinear(((color >> 16) & 255) / 255);
+      col[before + i * 3 + 1] = srgbToLinear(((color >> 8) & 255) / 255);
+      col[before + i * 3 + 2] = srgbToLinear((color & 255) / 255);
+    });
   }
 
   /** Четырёхугольник a→b→c→d (против часовой снаружи); uv — прямоугольник: a — левый нижний. */

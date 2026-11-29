@@ -1,4 +1,5 @@
 import type { FacadeStyle } from '@/modules/buildings/facade';
+import type { FeatureType } from '@/modules/features/catalog';
 import type { Vec2 } from './project';
 
 /**
@@ -163,15 +164,46 @@ export interface EnterpriseObject extends Lifecycle {
   deletedAt: string | null;
 }
 
+/**
+ * Объект окружения (природа, двор, забор, вышка, столбы, промышленная конструкция).
+ * Точечный: points[0] — центр, length/width — пятно, rotation — поворот. Линейный и площадной — по точкам.
+ * Тип, его параметры и пределы описаны в modules/features/catalog.ts.
+ */
+export interface FeatureObject extends Lifecycle {
+  id: string;
+  projectId: string;
+  kind: 'feature';
+  type: FeatureType;
+  variant: string;
+  name: string;
+  points: Vec2[];
+  rotation: number;
+  length: number;
+  width: number;
+  height: number;
+  spacing: number;
+  density: number;
+  /** Ширина песчаного берега, м. */
+  beach: number;
+  tiers: number;
+  curved: boolean;
+  color: string;
+  seed: number;
+  createdAt: string;
+  updatedAt: string;
+  rev: number;
+  deletedAt: string | null;
+}
+
 export type PolygonObject = DistrictObject | EnterpriseObject;
 
 export type LinearObject = RoadObject | RailwayObject;
 
 /** Новые виды объектов (районы, предприятия…) добавляются в объединение. */
-export type CityObject = BuildingObject | RoadObject | RailwayObject | DistrictObject | EnterpriseObject;
+export type CityObject = BuildingObject | RoadObject | RailwayObject | DistrictObject | EnterpriseObject | FeatureObject;
 
 /** Объекты, заданные списком точек (линии и многоугольники). */
-export type PointsObject = RoadObject | RailwayObject | DistrictObject | EnterpriseObject;
+export type PointsObject = RoadObject | RailwayObject | DistrictObject | EnterpriseObject | FeatureObject;
 
 /** Частичное изменение объекта любого вида. */
-export type ObjectPatch = Partial<BuildingObject> | Partial<RoadObject> | Partial<RailwayObject> | Partial<DistrictObject> | Partial<EnterpriseObject>;
+export type ObjectPatch = Partial<BuildingObject> | Partial<RoadObject> | Partial<RailwayObject> | Partial<DistrictObject> | Partial<EnterpriseObject> | Partial<FeatureObject>;

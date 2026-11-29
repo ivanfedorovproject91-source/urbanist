@@ -4,12 +4,16 @@ import { cameraPose, FOV_DEG } from '@/engine/camera/orbit';
 import type { Camera } from '@/engine/camera/camera';
 import { rayBoxDistance, rayGround } from '@/engine/geometry/ray';
 import { InstancedBuildings } from '@/engine/rendering3d/InstancedBuildings';
+import { FeatureLayer3D, HOLE_STENCIL } from '@/engine/rendering3d/FeatureLayer3D';
 import { DetailedBuildings } from '@/engine/rendering3d/DetailedBuildings';
 import { createGroundTexture, GROUND_COLORS, GROUND_TILE_M } from '@/engine/rendering/ground';
 import { LinearMeshes3D } from '@/engine/rendering3d/LinearMeshes3D';
 import { centerline } from '@/modules/linear/linear';
 import { totalHeight } from '@/modules/buildings/building';
 import type { CityModel } from '@/modules/city/model';
+import { rectOf } from '@/modules/city/objects';
+import { featureAxis, shapeOf } from '@/modules/features/feature';
+import type { RectGeom } from '@/engine/geometry/rect';
 import type { BuildingObject } from '@/types/objects';
 import type { Vec2 } from '@/types/project';
 
@@ -30,7 +34,7 @@ class DynamicLines {
   readonly object: THREE.LineSegments;
   private attr: THREE.BufferAttribute;
   private geometry = new THREE.BufferGeometry();
-  private material: THREE.LineBasicMaterial;
+  readonly material: THREE.LineBasicMaterial;
 
   constructor(color: number, opacity: number) {
     this.attr = new THREE.BufferAttribute(new Float32Array(GRID_CAPACITY * 6), 3);
@@ -68,6 +72,7 @@ export class Renderer3D {
   private buildings: InstancedBuildings | null = null;
   private linear: LinearMeshes3D | null = null;
   private detailed: DetailedBuildings | null = null;
+  private features: FeatureLayer3D | null = null;
   private unsubscribeDetail: (() => void) | null = null;
   private grass: THREE.Texture | null = null;
   private green: boolean | null = null;
@@ -93,7 +98,7 @@ export class Renderer3D {
   /** false — WebGL недоступен. */
   init(host: HTMLElement): boolean {
     try {
-      this.renderer = new THREE.WebGLRenderer({ antialias: true });
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
     } catch {
       return false;
     }
@@ -111,6 +116,14 @@ export class Renderer3D {
     this.scene.add(sun);
 
     this.ground.position.z = -0.05;
+    // земля не рисуется там, где вырезан карьер (маску пишет слой объектов)
+    const groundMaterial = this.ground.material as THREE.MeshBasicMaterial;
+    this.ground.renderOrder = -10;
+    for (const m of [groundMaterial, this.minor.material, this.major.material]) {
+      m.stencilWrite = true;
+      m.stencilRef = HOLE_STENCIL;
+      m.stencilFunc = THREE.NotEqualStencilFunc;
+    }
     this.scene.add(this.ground);
     this.minor.object.position.z = 0.02;
     this.major.object.position.z = 0.03;
@@ -127,6 +140,9 @@ export class Renderer3D {
     this.scene.add(this.buildings.group);
     this.detailed = new DetailedBuildings(this.model, Math.min(8, r.capabilities.getMaxAnisotropy()), (id, on) => this.buildings?.setHidden(id, on));
     this.scene.add(this.detailed.group);
+    this.features = new FeatureLayer3D(this.model, Math.min(8, r.capabilities.getMaxAnisotropy()));
+    this.features.onChange = () => { this.dirty = true; this.refreshOutlines(); };
+    this.scene.add(this.features.group);
     // подписка после простых объёмов: сначала обновляются они, затем подробные фасады
     this.unsubscribeDetail = this.model.subscribe((e) => {
       if (e.type === 'changed') this.detailed?.sync(e.ids);
@@ -141,6 +157,7 @@ export class Renderer3D {
     const loop = (): void => {
       if (this.destroyed) return;
       if (this.detailed?.step()) this.dirty = true;
+      if (this.features?.step()) this.dirty = true;
       if (this.dirty) { this.dirty = false; this.render(); }
       this.raf = requestAnimationFrame(loop);
     };
@@ -186,6 +203,7 @@ export class Renderer3D {
     this.camera.lookAt(pose.target.x, pose.target.y, 0);
     this.camera.updateMatrixWorld(true);
     this.detailed?.setFocus({ x: camera.center.x, y: camera.center.y, distance: d });
+    this.features?.setFocus({ x: camera.center.x, y: camera.center.y, distance: d });
     this.applyEnvironment();
     this.linear?.setRailDetail(d < 1500);
 
@@ -234,7 +252,12 @@ export class Renderer3D {
 
   private refreshOutlines(): void {
     const ids = this.state.selection.slice(0, MAX_OUTLINES);
-    const objs = ids.map((id) => this.model.getBuilding(id)).filter((o): o is BuildingObject => !!o);
+    const objs: Array<RectGeom & { top: number }> = [];
+    for (const id of ids) {
+      const o = this.model.get(id);
+      const r = o ? rectOf(o) : null;
+      if (o && r) objs.push({ center: r.center, length: r.length, width: r.width, rotation: r.rotation, top: o.kind === 'building' ? totalHeight(o) : o.kind === 'feature' ? o.height : 1 });
+    }
     while (this.outlines.length < objs.length) {
       const l = new THREE.LineSegments(this.outlineGeometry, this.outlineMaterial);
       l.renderOrder = 10;
@@ -248,8 +271,10 @@ export class Renderer3D {
     }
     for (const id of this.state.selection.slice(0, 100)) {
       const o = this.model.get(id);
-      if (!o || o.kind === 'building') continue;
-      const pts = o.kind === 'district' || o.kind === 'enterprise' ? [...o.points, o.points[0]] : centerline(o);
+      if (!o || o.kind === 'building' || rectOf(o)) continue;
+      const pts = o.kind === 'district' || o.kind === 'enterprise' ? [...o.points, o.points[0]]
+        : o.kind === 'feature' ? (shapeOf(o) === 'area' ? [...featureAxis(o), featureAxis(o)[0]] : featureAxis(o))
+          : centerline(o);
       if (pts.length < 2) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts.flatMap((p) => [p.x, p.y, 7])), 3));
@@ -264,7 +289,7 @@ export class Renderer3D {
       if (!o) return;
       l.position.set(o.center.x, o.center.y, 0);
       l.rotation.set(0, 0, (o.rotation * Math.PI) / 180);
-      l.scale.set(o.length, o.width, totalHeight(o));
+      l.scale.set(o.length, o.width, o.top);
     });
   }
 
@@ -304,6 +329,7 @@ export class Renderer3D {
     this.observer?.disconnect();
     this.unsubscribeDetail?.();
     this.detailed?.destroy();
+    this.features?.destroy();
     this.buildings?.destroy();
     this.grass?.dispose();
     this.linear?.destroy();

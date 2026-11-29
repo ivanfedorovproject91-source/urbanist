@@ -2,17 +2,20 @@ import { create } from 'zustand';
 import type { Camera } from '@/engine/camera/camera';
 import type { RectGeom } from '@/engine/geometry/rect';
 import { clampTilt, DEFAULT_TILT, normalizeAzimuth } from '@/engine/camera/orbit';
+import { getFeaturePreset, specOf } from '@/modules/features/catalog';
+import type { CityObject } from '@/types/objects';
 import type { Vec2, ViewMode } from '@/types/project';
 
 export type Tool = 'select' | 'place' | 'draw';
 
-export const LAYER_KEYS = ['buildings', 'roads', 'railways', 'districts', 'enterprises', 'labels'] as const;
+export const LAYER_KEYS = ['buildings', 'roads', 'railways', 'districts', 'enterprises', 'nature', 'yards', 'structures', 'labels'] as const;
 export type LayerKey = (typeof LAYER_KEYS)[number];
 export type LayerState = Record<LayerKey, boolean>;
 
 /** Слой, к которому относится объект данного вида. */
-export function layerOfKind(kind: 'building' | 'road' | 'railway' | 'district' | 'enterprise'): Exclude<LayerKey, 'labels'> {
-  switch (kind) {
+export function layerOfObject(o: CityObject): Exclude<LayerKey, 'labels'> {
+  switch (o.kind) {
+    case 'feature': return specOf(o.type).layer;
     case 'building': return 'buildings';
     case 'road': return 'roads';
     case 'railway': return 'railways';
@@ -23,6 +26,12 @@ export function layerOfKind(kind: 'building' | 'road' | 'railway' | 'district' |
 
 /** Допустимые шаги привязки, м (0 — без привязки). */
 export const SNAP_STEPS = [0, 0.1, 0.5, 1, 5, 10] as const;
+
+/** У объектов окружения свой режим по умолчанию: реки и леса рисуются плавными, заборы и ЛЭП — прямыми. */
+function curveDefault(s: { drawCurved: boolean }, presetId: string): { drawCurved: boolean } {
+  const f = getFeaturePreset(presetId);
+  return { drawCurved: f ? f.params.curved : s.drawCurved };
+}
 
 const isCompact = (): boolean => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
@@ -92,7 +101,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   showGrid: true,
   greenGround: true,
   tool: 'select',
-  layers: { buildings: true, roads: true, railways: true, districts: true, enterprises: true, labels: true },
+  layers: { buildings: true, roads: true, railways: true, districts: true, enterprises: true, nature: true, yards: true, structures: true, labels: true },
   timelineYear: null,
   mode: '2d',
   azimuth: 0,
@@ -122,7 +131,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   setTool: (tool) =>
     set(tool === 'select' ? { tool, templateId: null, drawPresetId: null, draft: [], draftCursor: null, ghost: null } : { tool }),
   startPlacing: (templateId) => set({ tool: 'place', templateId, drawPresetId: null, draft: [], draftCursor: null, selection: [], ghost: null }),
-  startDrawing: (drawPresetId) => set({ tool: 'draw', drawPresetId, templateId: null, draft: [], draftCursor: null, selection: [], ghost: null }),
+  startDrawing: (drawPresetId) => set((s) => ({ ...curveDefault(s, drawPresetId), tool: 'draw', drawPresetId, templateId: null, draft: [], draftCursor: null, selection: [], ghost: null })),
   setDraft: (draft) => set({ draft }),
   setDraftCursor: (draftCursor) => set({ draftCursor }),
   setDrawCurved: (drawCurved) => set({ drawCurved }),

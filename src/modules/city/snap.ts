@@ -1,5 +1,6 @@
 import { snapValue } from '@/engine/geometry/rect';
 import type { CityModel } from '@/modules/city/model';
+import { hasPoints } from '@/modules/city/objects';
 import type { Vec2 } from '@/types/project';
 
 /** Ближайшая вершина дороги или пути в радиусе (метры); excludeId исключает редактируемый объект. */
@@ -7,7 +8,7 @@ export function findSnapVertex(model: CityModel, p: Vec2, radius: number, exclud
   let best: Vec2 | null = null;
   let bestD = radius;
   for (const o of model.query({ minX: p.x - radius, maxX: p.x + radius, minY: p.y - radius, maxY: p.y + radius })) {
-    if (o.kind === 'building' || o.id === excludeId) continue;
+    if (!hasPoints(o) || o.id === excludeId) continue;
     for (const v of o.points) {
       const d = Math.hypot(v.x - p.x, v.y - p.y);
       if (d <= bestD) { bestD = d; best = v; }

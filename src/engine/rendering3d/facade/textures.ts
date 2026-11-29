@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '@/modules/city/synthetic';
 import { ATLAS_CELL, ATLAS_SIZE, ATLAS_TILES, type AtlasTile } from './atlas';
 import type { MaterialKey } from './MeshBuilder';
+import { SURFACE_TEXTURES, waterNormalTexture } from '../features/textures';
 
 /**
  * Фактуры рисуются кодом на canvas: приложению не нужны файлы изображений.
@@ -360,6 +361,9 @@ export function createFacadeMaterials(anisotropy: number): FacadeMaterials {
   const lambert = (map: THREE.Texture | null, extra: THREE.MeshLambertMaterialParameters = {}): THREE.Material =>
     new THREE.MeshLambertMaterial({ vertexColors: true, map, ...extra });
 
+  const ground = (name: keyof typeof SURFACE_TEXTURES, layer: number): THREE.Material =>
+    lambert(texture(SURFACE_TEXTURES[name](), true), { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer });
+
   const factories: Record<MaterialKey, () => THREE.Material> = {
     brick: () => lambert(texture(brickTexture(), true)),
     panel: () => lambert(texture(panelTexture(), true)),
@@ -375,6 +379,28 @@ export function createFacadeMaterials(anisotropy: number): FacadeMaterials {
     },
     solid: () => lambert(null, { side: THREE.DoubleSide }),
     shadow: () => new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    // плоские слои различаются смещением полигонов, чтобы не мерцать вдали
+    soil: () => ground('soil', 1),
+    wheat: () => ground('wheat', 1),
+    plowed: () => ground('plowed', 1),
+    beds: () => ground('beds', 1),
+    grass: () => ground('grass', 1),
+    meadow: () => ground('meadow', 1),
+    sand: () => ground('sand', 1.5),
+    gravel: () => ground('gravel', 2),
+    asphalt: () => ground('asphalt', 2.5),
+    tile: () => ground('tile', 2.5),
+    concrete: () => lambert(texture(SURFACE_TEXTURES.concrete(), true), { side: THREE.DoubleSide }),
+    chainlink: () => lambert(texture(SURFACE_TEXTURES.chainlink(), true), { alphaTest: 0.3, side: THREE.DoubleSide }),
+    water: () => {
+      const normal = waterNormalTexture();
+      normal.anisotropy = anisotropy;
+      textures.push(normal);
+      return new THREE.MeshPhongMaterial({
+        vertexColors: true, normalMap: normal, normalScale: new THREE.Vector2(0.55, 0.55), shininess: 70, specular: 0x8a9aa6,
+        emissive: 0x0c151a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2.2, polygonOffsetUnits: -2.2,
+      });
+    },
   };
   const cache = new Map<MaterialKey, THREE.Material>();
   return {

@@ -122,7 +122,7 @@ export const ru = {
   library: {
     title: 'Библиотека',
     search: 'Поиск по названию',
-    tabs: { all: 'Все', residential: 'Жилые', public: 'Общественные', industrial: 'Промышленные', transport: 'Транспорт', roads: 'Дороги', rail: 'Пути', areas: 'Районы', mine: 'Мои' },
+    tabs: { all: 'Все', residential: 'Жилые', public: 'Общественные', industrial: 'Промышленные', transport: 'Транспорт', roads: 'Дороги', rail: 'Пути', areas: 'Районы', mine: 'Мои', nature: 'Природа', yard: 'Двор', fences: 'Заборы', towers: 'Вышки и столбы' },
     districtMeta: 'Район: многоугольник',
     enterpriseMeta: 'Территория предприятия',
     rotation: 'Поворот',
@@ -278,7 +278,7 @@ export const ru = {
     demolished: 'снесено',
     reconstructed: 'реконструировано',
     population: 'население',
-    kinds: { building: 'зданий', road: 'дорог', railway: 'путей', district: 'районов', enterprise: 'предприятий' },
+    kinds: { building: 'зданий', road: 'дорог', railway: 'путей', district: 'районов', enterprise: 'предприятий', feature: 'объектов окружения' },
   },
   timeline: {
     enable: 'Историческое отображение',
@@ -294,6 +294,9 @@ export const ru = {
     railways: 'Железные дороги',
     districts: 'Районы',
     enterprises: 'Предприятия',
+    nature: 'Природа и вода',
+    yards: 'Дворы и заборы',
+    structures: 'Вышки, столбы, конструкции',
     labels: 'Подписи',
   },
   cloud: {

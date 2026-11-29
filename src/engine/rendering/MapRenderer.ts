@@ -6,10 +6,12 @@ import { rectCorners, type RectGeom } from '@/engine/geometry/rect';
 import { computeHandles, HANDLE_SIZE, linearHandles } from '@/engine/editor/handles';
 import { smoothPolyline } from '@/engine/geometry/polyline';
 import { BuildingLayer } from '@/engine/rendering/BuildingLayer';
+import { FeatureLayer } from '@/engine/rendering/FeatureLayer';
 import { AreaLayer } from '@/engine/rendering/AreaLayer';
 import { LabelLayer } from '@/engine/rendering/LabelLayer';
 import { LinearLayer } from '@/engine/rendering/LinearLayer';
-import { isClosedShape } from '@/modules/city/objects';
+import { hasPoints, isClosedShape, rectOf } from '@/modules/city/objects';
+import { featureAxis, featureHalfWidth, isResizable } from '@/modules/features/feature';
 import { centerline, halfExtent } from '@/modules/linear/linear';
 import type { Vec2 } from '@/types/project';
 import type { CityModel } from '@/modules/city/model';
@@ -56,6 +58,7 @@ export class MapRenderer {
   private linear: LinearLayer | null = null;
   private areas: AreaLayer | null = null;
   private labelLayer: LabelLayer | null = null;
+  private features: FeatureLayer | null = null;
   private state: RenderState = { camera: { center: { x: 0, y: 0 }, zoom: 1 }, showGrid: true, greenGround: false, selection: [], ghost: null, draft: [], draftCursor: null, draftCurved: false, draftWidth: 0, draftClosed: false, labels: true };
   private dirty = true;
   private destroyed = false;
@@ -83,7 +86,8 @@ export class MapRenderer {
     this.areas = new AreaLayer(this.model);
     this.linear = new LinearLayer(this.model);
     this.buildings = new BuildingLayer(this.model);
-    this.world.addChild(this.areas.container, this.linear.bed, this.linear.main, this.linear.marks, this.buildings.container);
+    this.features = new FeatureLayer(this.model);
+    this.world.addChild(this.areas.container, this.features.ground, this.linear.bed, this.linear.main, this.linear.marks, this.features.objects, this.buildings.container, this.features.top);
     this.labelLayer = new LabelLayer(this.model);
     const tile = Texture.from(createGroundCanvas());
     tile.source.addressMode = 'repeat';
@@ -116,6 +120,7 @@ export class MapRenderer {
       this.labelLayer?.destroy();
       this.linear?.destroy();
       this.buildings?.destroy();
+      this.features?.destroy();
       this.app.destroy(true, { children: true });
       this.ready = false;
     }
@@ -138,6 +143,7 @@ export class MapRenderer {
     this.areas?.update(visible);
     this.linear?.update(visible, cam.zoom);
     this.buildings?.update(visible, cam.zoom);
+    this.features?.update(visible, cam.zoom);
     this.drawGround(cam, vp, this.state.greenGround);
 
     this.drawGrid(cam, vp, showGrid);
@@ -214,11 +220,18 @@ export class MapRenderer {
     for (const id of selection) {
       const obj = this.model.get(id);
       if (!obj) continue;
-      if (obj.kind === 'building') {
-        o.poly(flat(obj)).fill({ color: COLORS.accent, alpha: 0.14 }).stroke({ width: 2, color: COLORS.accent, alpha: 1 });
-      } else if (obj.kind === 'district' || obj.kind === 'enterprise') {
-        o.poly(obj.points.flatMap((p) => { const q = toScreen(p); return [q.x, q.y]; })).fill({ color: COLORS.accent, alpha: 0.1 }).stroke({ width: 2, color: COLORS.accent, alpha: 1 });
-      } else {
+      const rect = rectOf(obj);
+      if (rect) {
+        o.poly(flat(rect)).fill({ color: COLORS.accent, alpha: 0.14 }).stroke({ width: 2, color: COLORS.accent, alpha: 1 });
+      } else if (hasPoints(obj) && isClosedShape(obj) && obj.kind !== 'road') {
+        o.poly((obj.kind === 'feature' ? featureAxis(obj) : obj.points).flatMap((p) => { const q = toScreen(p); return [q.x, q.y]; })).fill({ color: COLORS.accent, alpha: 0.1 }).stroke({ width: 2, color: COLORS.accent, alpha: 1 });
+      } else if (obj.kind === 'feature') {
+        const pts = featureAxis(obj);
+        strokePath(pts);
+        o.stroke({ width: Math.max(4, featureHalfWidth(obj) * 2 * cam.zoom), color: COLORS.accent, alpha: 0.2, join: 'round', cap: 'round' });
+        strokePath(pts);
+        o.stroke({ width: 1.5, color: COLORS.accent, alpha: 1 });
+      } else if (obj.kind === 'road' || obj.kind === 'railway') {
         const pts = centerline(obj);
         strokePath(pts);
         if (obj.kind === 'road' && obj.closed) { const s = toScreen(pts[0]); o.lineTo(s.x, s.y); }
@@ -231,14 +244,15 @@ export class MapRenderer {
 
     if (selection.length === 1) {
       const obj = this.model.get(selection[0]);
-      if (obj?.kind === 'building') {
-        const h = computeHandles(obj, cam, vp);
+      const rect = obj ? rectOf(obj) : null;
+      if (obj && rect) {
+        const h = computeHandles(rect, cam, vp);
         o.moveTo(h.rotateAnchor.x, h.rotateAnchor.y).lineTo(h.rotate.x, h.rotate.y).stroke({ width: 1.5, color: COLORS.accent, alpha: 1 });
         o.circle(h.rotate.x, h.rotate.y, HANDLE_SIZE / 2 + 1).fill(COLORS.white).stroke({ width: 1.5, color: COLORS.accent, alpha: 1 });
-        for (const c of h.corners) {
+        for (const c of obj.kind === 'feature' && !isResizable(obj) ? [] : h.corners) {
           o.rect(c.x - HANDLE_SIZE / 2, c.y - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE).fill(COLORS.white).stroke({ width: 1.5, color: COLORS.accent, alpha: 1 });
         }
-      } else if (obj) {
+      } else if (obj && hasPoints(obj)) {
         const h = linearHandles(obj.points, isClosedShape(obj), cam, vp);
         for (const m of h.mids) if (m) o.circle(m.x, m.y, 4).fill({ color: COLORS.accent, alpha: 0.55 });
         for (const v of h.vertices) o.rect(v.x - 4.5, v.y - 4.5, 9, 9).fill(COLORS.white).stroke({ width: 1.5, color: COLORS.accent, alpha: 1 });
@@ -250,7 +264,7 @@ export class MapRenderer {
       if (st.draftClosed && pts.length >= 3) {
         o.poly(pts.flatMap((p) => { const q = toScreen(p); return [q.x, q.y]; })).fill({ color: COLORS.accent, alpha: 0.12 });
       }
-      const shown = st.draftCurved ? smoothPolyline(pts, false, 8) : pts;
+      const shown = st.draftCurved ? smoothPolyline(pts, st.draftClosed && pts.length >= 3, 8) : pts;
       if (st.draftClosed && shown.length >= 3) { const s0 = toScreen(shown[0]); strokePath(shown); o.lineTo(s0.x, s0.y); o.stroke({ width: 1.5, color: COLORS.accent, alpha: 0.7 }); }
       if (shown.length >= 2 && !st.draftClosed) {
         strokePath(shown);

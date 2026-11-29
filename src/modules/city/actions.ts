@@ -4,6 +4,8 @@ import { createBuilding } from '@/modules/buildings/building';
 import { cityModel } from '@/modules/city/model';
 import { boundsOfObject, cloneObject, translatePatch } from '@/modules/city/objects';
 import { createDistrict, createEnterprise } from '@/modules/areas/areas';
+import { getFeaturePreset } from '@/modules/features/catalog';
+import { createFeature } from '@/modules/features/feature';
 import { getAreaPreset } from '@/modules/library/areaPresets';
 import { getMacro, getRailPreset, getRoadPreset } from '@/modules/library/linearPresets';
 import { getTemplate } from '@/modules/library/templates';
@@ -50,6 +52,15 @@ export function placeTemplate(templateId: string, at: Vec2): CityObject | null {
     editor.setSelection(objs.map((o) => o.id));
     return objs[0] ?? null;
   }
+  const feature = getFeaturePreset(templateId);
+  if (feature) {
+    if (feature.shape !== 'point') return null;
+    const o = createFeature({ projectId: pid, preset: feature, points: [{ x: snapValue(at.x, editor.snapStep), y: snapValue(at.y, editor.snapStep) }], rotation });
+    cityModel.add([o], `Создание: ${o.name}`);
+    // деревья обычно сажают одно за другим: выделение не ставится, чтобы ручки не мешали следующему щелчку
+    editor.setSelection(feature.type === 'tree' ? [] : [o.id]);
+    return o;
+  }
   const template = getTemplate(templateId);
   if (!template) return null;
   const b = createBuilding({ projectId: pid, template, center: { x: snapValue(at.x, editor.snapStep), y: snapValue(at.y, editor.snapStep) }, rotation });
@@ -78,17 +89,23 @@ export function cancelDraft(): void {
   e.setDraftCursor(null);
 }
 
-/** Создаёт дорогу или путь из набранных точек (не меньше двух); инструмент остаётся включённым. */
+/** Сколько точек нужно, чтобы завершить рисунок: 3 для многоугольника, 2 для линии. */
+export const draftMinPoints = (presetId: string | null): number =>
+  getAreaPreset(presetId) || getFeaturePreset(presetId)?.shape === 'area' ? 3 : 2;
+
+/** Создаёт дорогу, путь или объект из набранных точек (не меньше двух); инструмент остаётся включённым. */
 export function finishDraft(): CityObject | null {
   const e = useEditorStore.getState();
   const pid = projectId();
   const pts = dedupePoints(e.draft);
   const area = getAreaPreset(e.drawPresetId);
-  if (!pid || pts.length < (area ? 3 : 2) || !e.drawPresetId) return null;
+  if (!pid || pts.length < draftMinPoints(e.drawPresetId) || !e.drawPresetId) return null;
   let obj: CityObject | null = null;
   const road = getRoadPreset(e.drawPresetId);
   const rail = getRailPreset(e.drawPresetId);
-  if (area) {
+  const feature = getFeaturePreset(e.drawPresetId);
+  if (feature) obj = createFeature({ projectId: pid, preset: feature, points: pts, curved: e.drawCurved });
+  else if (area) {
     obj = area.kind === 'district'
       ? createDistrict({ projectId: pid, points: pts, districtType: area.districtType ?? 'old-residential', name: area.name })
       : createEnterprise({ projectId: pid, points: pts, name: area.name });

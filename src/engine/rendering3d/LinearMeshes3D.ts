@@ -3,7 +3,7 @@ import { bandTriangles, offsetPolyline } from '@/engine/geometry/polyline';
 import type { CityModel } from '@/modules/city/model';
 import { BALLAST_WIDTH, centerline, railBundleWidth, roadWidth, trackCenterlines } from '@/modules/linear/linear';
 import { DISTRICT_COLORS, ENTERPRISE_COLOR } from '@/modules/areas/areas';
-import type { PointsObject, RoadSurface } from '@/types/objects';
+import type { DistrictObject, EnterpriseObject, FeatureObject, PointsObject, RoadSurface } from '@/types/objects';
 
 const SURFACE: Record<RoadSurface, number> = { asphalt: 0x3b3f44, concrete: 0x6a6d70, cobble: 0x57534e, gravel: 0x77736b, dirt: 0x5d5143 };
 const COLORS = { sidewalk: 0x5b6067, median: 0x4a5a46, ballast: 0x6c6a66, rail: 0xb9bec3, bridge: 0x9aa0a6 };
@@ -60,6 +60,12 @@ export class LinearMeshes3D {
       pos[i * 3 + 2] = z;
       nor[i * 3 + 2] = 1;
     }
+    // все треугольники — против часовой стрелки: «вывернутые» освещались бы как изнанка (тёмные пятна на стыках)
+    for (let i = 0; i + 2 < n; i += 3) {
+      const a = i * 3; const b = a + 3; const c = a + 6;
+      if ((pos[b] - pos[a]) * (pos[c + 1] - pos[a + 1]) - (pos[b + 1] - pos[a + 1]) * (pos[c] - pos[a]) >= 0) continue;
+      for (let k = 0; k < 3; k++) { const v = pos[b + k]; pos[b + k] = pos[c + k]; pos[c + k] = v; }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -84,7 +90,7 @@ export class LinearMeshes3D {
   private rebuild(id: string): void {
     this.dispose(id);
     const o = this.model.get(id);
-    if (!o || o.kind === 'building' || !this.model.isVisible(o)) return;
+    if (!o || o.kind === 'building' || o.kind === 'feature' || !this.model.isVisible(o)) return;
     const root = new THREE.Group();
     const rails = new THREE.Group();
     rails.visible = this.railDetail;
@@ -99,7 +105,7 @@ export class LinearMeshes3D {
   private lineMaterial = new Map<number, THREE.LineBasicMaterial>();
 
   /** Район или территория: полупрозрачная заливка у земли и контур. */
-  private buildArea(o: PointsObject, root: THREE.Group): void {
+  private buildArea(o: DistrictObject | EnterpriseObject, root: THREE.Group): void {
     const color = o.kind === 'district' ? DISTRICT_COLORS[o.districtType] : ENTERPRISE_COLOR;
     let fill = this.areaMaterial.get(color);
     if (!fill) {
@@ -120,14 +126,14 @@ export class LinearMeshes3D {
     root.add(loop);
   }
 
-  private build(o: PointsObject, root: THREE.Group, rails: THREE.Group, add: (p: THREE.Group, m: THREE.Mesh | null) => void): void {
+  private build(o: Exclude<PointsObject, FeatureObject>, root: THREE.Group, rails: THREE.Group, add: (p: THREE.Group, m: THREE.Mesh | null) => void): void {
     if (o.kind === 'district' || o.kind === 'enterprise') { this.buildArea(o, root); return; }
     if (o.kind === 'road') {
       if (o.level === 'tunnel') return;
       const pts = centerline(o);
       const w = roadWidth(o);
       const z0 = o.level === 'bridge' ? BRIDGE_HEIGHT : 0;
-      if (o.level === 'ground' && o.sidewalk > 0) add(root, this.mesh(bandTriangles(pts, w + 2 * o.sidewalk, o.closed), 0.06, COLORS.sidewalk, 1));
+      if (o.level === 'ground' && o.sidewalk > 0) add(root, this.mesh(bandTriangles(pts, w + 2 * o.sidewalk, o.closed), 0.02, COLORS.sidewalk, 1));
       if (o.level === 'bridge') add(root, this.mesh(bandTriangles(pts, w + 1.2, o.closed), z0 - 0.02, COLORS.bridge, 1));
       add(root, this.mesh(bandTriangles(pts, w, o.closed), z0 + 0.04, SURFACE[o.surface], 2));
       if (o.median > 0 && o.lanes >= 2) add(root, this.mesh(bandTriangles(pts, o.median, o.closed), z0 + 0.08, COLORS.median, 3));

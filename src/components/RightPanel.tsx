@@ -1,4 +1,5 @@
 import { BuildingForm } from '@/components/BuildingForm';
+import { FeatureForm } from '@/components/FeatureForm';
 import { DistrictForm, EnterpriseForm } from '@/components/AreaForms';
 import { CityStatsPanel } from '@/components/CityStatsPanel';
 import { RailwayForm, RoadForm } from '@/components/LinearForms';
@@ -38,13 +39,14 @@ export function RightPanel() {
       {warning && <p className="rounded border border-amber-700 bg-amber-950 p-2 text-[12px] text-amber-300">{warning}</p>}
 
       <section>
-        <h3 className={h}>{single ? (single.kind === 'building' ? t.b.title : single.kind === 'road' ? t.road.title : single.kind === 'railway' ? t.rail.title : single.kind === 'district' ? t.district.title : t.enterprise.title) : t.right.selection}</h3>
+        <h3 className={h}>{single ? (single.kind === 'building' ? t.b.title : single.kind === 'road' ? t.road.title : single.kind === 'railway' ? t.rail.title : single.kind === 'district' ? t.district.title : single.kind === 'enterprise' ? t.enterprise.title : single.name) : t.right.selection}</h3>
         {selection.length === 0 && <p className="text-[12px] text-ink-400">{t.right.nothingSelected}</p>}
         {single?.kind === 'building' && <BuildingForm key={single.id} id={single.id} />}
         {single?.kind === 'road' && <RoadForm key={single.id} id={single.id} />}
         {single?.kind === 'railway' && <RailwayForm key={single.id} id={single.id} />}
         {single?.kind === 'district' && <DistrictForm key={single.id} id={single.id} />}
         {single?.kind === 'enterprise' && <EnterpriseForm key={single.id} id={single.id} />}
+        {single?.kind === 'feature' && <FeatureForm key={single.id} id={single.id} />}
         {selection.length > 1 && <p className="text-ink-200">{fmt(t.right.selectedMany, { n: selection.length })}</p>}
         {selection.length > 0 && (
           <div className="mt-3 flex gap-2">

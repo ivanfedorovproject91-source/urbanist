@@ -45,7 +45,10 @@ export function createSupabaseRemote(client: SupabaseLike): RemoteStore {
         const rows = records.map((r) => {
           const o = r.payload as CityObject;
           const b = boundsOfObject(o);
-          return { id: r.id, project_id: r.projectId, kind: o.kind, rev: r.rev, deleted_at: r.deletedAt, data: o, min_x: b.minX, min_y: b.minY, max_x: b.maxX, max_y: b.maxY };
+          // Колонка kind — служебная: клиент читает объект целиком из data. Объекты окружения записываются с kind
+          // 'building', чтобы базы, созданные по первой миграции (там kind ограничен списком), принимали их без изменений.
+          const kind = o.kind === 'feature' ? 'building' : o.kind;
+          return { id: r.id, project_id: r.projectId, kind, rev: r.rev, deleted_at: r.deletedAt, data: o, min_x: b.minX, min_y: b.minY, max_x: b.maxX, max_y: b.maxY };
         });
         const { data, error } = await client.rpc('sync_upsert_objects', { p_rows: rows });
         if (error) fail('Отправка объектов', error);

@@ -1,8 +1,9 @@
 import type { Bounds } from '@/engine/camera/camera';
-import { rectBounds, pointInRect } from '@/engine/geometry/rect';
+import { rectBounds, pointInRect, type RectGeom } from '@/engine/geometry/rect';
 import { distanceToPolyline, translatePoints } from '@/engine/geometry/polyline';
 import { polygonArea, polygonBounds } from '@/engine/geometry/polygon';
 import { parseDistrict, parseEnterprise } from '@/modules/areas/areas';
+import { cloneFeature, featureArea, featureBounds, featureLength, featureRect, hitFeature, minFeaturePoints, parseFeature, shapeOf } from '@/modules/features/feature';
 import { cloneBuilding, parseBuilding, totalHeight } from '@/modules/buildings/building';
 import { cloneLinear, hitLinear, linearBounds, linearLength, parseRailway, parseRoad, railBundleWidth, roadWidth } from '@/modules/linear/linear';
 import type { CityObject, ObjectPatch, PointsObject } from '@/types/objects';
@@ -15,6 +16,7 @@ export function boundsOfObject(o: CityObject): Bounds {
     case 'building': return rectBounds(o);
     case 'road': case 'railway': return linearBounds(o);
     case 'district': case 'enterprise': return polygonBounds(o.points, 1);
+    case 'feature': return featureBounds(o);
   }
 }
 
@@ -27,6 +29,7 @@ export function hitTestObject(o: CityObject, p: Vec2, tolerance: number): boolea
     case 'building': return pointInRect(o, p, tolerance);
     case 'road': case 'railway': return hitLinear(o, p, tolerance);
     case 'district': case 'enterprise': return distanceToPolyline(p, o.points, true) <= tolerance;
+    case 'feature': return hitFeature(o, p, tolerance);
   }
 }
 
@@ -38,14 +41,25 @@ export function kindRank(o: CityObject): number {
     case 'road': return 2;
     case 'railway': return 3;
     case 'building': return 4;
+    case 'feature': {
+      const s = shapeOf(o);
+      // поверхности лежат под дорогами, линии (заборы, ЛЭП) — под зданиями, отдельные предметы — сверху
+      return s === 'area' ? 1.5 : s === 'line' ? (o.type === 'river' || o.type === 'path' ? 1.7 : 3.5) : 4.5;
+    }
   }
 }
 
-export const hasPoints = (o: CityObject): o is PointsObject => o.kind !== 'building';
+export const hasPoints = (o: CityObject): o is PointsObject => o.kind !== 'building' && !(o.kind === 'feature' && shapeOf(o) === 'point');
+
+/** Прямоугольное пятно объекта (здание или точечный объект окружения) для ручек поворота и размера. */
+export function rectOf(o: CityObject): RectGeom | null {
+  if (o.kind === 'building') return o;
+  return o.kind === 'feature' ? featureRect(o) : null;
+}
 
 /** Замкнутая ли фигура (многоугольник или кольцевая дорога). */
-export const isClosedShape = (o: PointsObject): boolean => o.kind === 'district' || o.kind === 'enterprise' || (o.kind === 'road' && o.closed);
-export const minPointsOf = (o: PointsObject): number => (isClosedShape(o) ? 3 : 2);
+export const isClosedShape = (o: PointsObject): boolean => o.kind === 'district' || o.kind === 'enterprise' || (o.kind === 'road' && o.closed) || (o.kind === 'feature' && shapeOf(o) === 'area');
+export const minPointsOf = (o: PointsObject): number => (o.kind === 'feature' ? minFeaturePoints(shapeOf(o)) : isClosedShape(o) ? 3 : 2);
 
 /** Опорная точка объекта: центр здания или первая вершина. */
 export function anchorOf(o: CityObject): Vec2 {
@@ -65,6 +79,7 @@ export function cloneObject(o: CityObject, dx: number, dy: number, now: string =
     case 'road': case 'railway': return cloneLinear(o, dx, dy, now, id);
     case 'district': case 'enterprise':
       return { ...o, id, points: translatePoints(o.points, dx, dy), createdAt: now, updatedAt: now, rev: 0, deletedAt: null };
+    case 'feature': return cloneFeature(o, dx, dy, now, id);
   }
 }
 
@@ -80,6 +95,12 @@ export function describeObject(o: CityObject): string {
     case 'railway': return `${o.name}: путей ${o.trackCount}, ширина ${n1(railBundleWidth(o))} м, длина ${n1(linearLength(o))} м`;
     case 'district': return `${o.name}: район, площадь ${area(polygonArea(o.points))}`;
     case 'enterprise': return `${o.name}: территория ${area(polygonArea(o.points))}`;
+    case 'feature': {
+      const s = shapeOf(o);
+      if (s === 'area') return `${o.name}: площадь ${area(featureArea(o))}`;
+      if (s === 'line') return `${o.name}: длина ${n1(featureLength(o))} м`;
+      return `${o.name}: ${n1(o.length)}×${n1(o.width)} м, высота ${n1(o.height)} м`;
+    }
   }
 }
 
@@ -90,6 +111,7 @@ export function parseObject(raw: unknown, projectId: string): CityObject | null 
   if (kind === 'railway') return parseRailway(raw, projectId);
   if (kind === 'district') return parseDistrict(raw, projectId);
   if (kind === 'enterprise') return parseEnterprise(raw, projectId);
+  if (kind === 'feature') return parseFeature(raw, projectId);
   return null;
 }
 
