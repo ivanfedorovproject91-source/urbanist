@@ -8,7 +8,7 @@ import type { BuildingMaterial, BuildingObject } from '@/types/objects';
  */
 export const FACADE_STYLES = [
   // жилые
-  'khrushchev-brick', 'khrushchev-panel', 'panel-low', 'panel-high', 'brezhnev', 'stalin', 'modern', 'tower', 'skyscraper', 'house',
+  'khrushchev-brick', 'khrushchev-panel', 'brick-five', 'brick-nine', 'brick-tower', 'panel-low', 'panel-high', 'brezhnev', 'stalin', 'modern', 'tower', 'skyscraper', 'house',
   // общественные
   'school', 'hospital', 'civic', 'palace', 'cinema', 'mall', 'sports', 'fire',
   // промышленные
@@ -21,6 +21,9 @@ export type FacadeStyle = (typeof FACADE_STYLES)[number];
 export const FACADE_STYLE_NAMES: Record<FacadeStyle, string> = {
   'khrushchev-brick': 'Хрущёвка кирпичная (скатная крыша)',
   'khrushchev-panel': 'Хрущёвка панельная',
+  'brick-five': 'Кирпичная пятиэтажка с поясами',
+  'brick-nine': 'Кирпичная девятиэтажка',
+  'brick-tower': 'Современная кирпичная многоэтажка',
   'panel-low': 'Панельный дом малоэтажный',
   'panel-high': 'Многоэтажная «панелька»',
   brezhnev: 'Брежневка с лоджиями',
@@ -57,6 +60,7 @@ export const FACADE_STYLE_NAMES: Record<FacadeStyle, string> = {
 export const isFacadeStyle = (v: unknown): v is FacadeStyle => typeof v === 'string' && (FACADE_STYLES as readonly string[]).includes(v);
 
 const BY_TEMPLATE: Record<string, FacadeStyle> = {
+  'brick-five': 'brick-five', 'brick-nine': 'brick-nine', 'brick-tower-17': 'brick-tower',
   'khrushchevka-4': 'khrushchev-brick', 'khrushchevka-5': 'khrushchev-panel',
   'panel-5': 'panel-low', 'panel-9': 'panel-high', 'panel-12': 'panel-high', 'panel-16': 'panel-high', 'panel-17': 'panel-high',
   'brick-residential': 'stalin', brezhnevka: 'brezhnev', 'modern-apartment': 'modern', highrise: 'tower', skyscraper: 'skyscraper',
@@ -130,6 +134,9 @@ const spec = (
 export const STYLE_SPECS: Record<FacadeStyle, StyleSpec> = {
   'khrushchev-brick': spec('hip', SLATE, 'old', 3, 0.46, 0.52, true, 'balcony', '#7a4638'),
   'khrushchev-panel': spec('flat', BITUMEN, 'old', 3, 0.5, 0.52, true, 'balcony', '#6a655f'),
+  'brick-five': spec('hip', '#4f4a46', 'plastic', 3.2, 0.44, 0.54, true, 'balcony', '#8a4a40'),
+  'brick-nine': spec('flat', BITUMEN, 'plastic', 3.1, 0.5, 0.52, true, 'none', '#7c3f36'),
+  'brick-tower': spec('flat', BITUMEN, 'plastic', 3.2, 0.42, 0.55, true, 'loggia', '#6f4438'),
   'panel-low': spec('flat', BITUMEN, 'old', 3.2, 0.52, 0.52, true, 'balcony'),
   'panel-high': spec('flat', BITUMEN, 'plastic', 3.2, 0.52, 0.54, true, 'loggia'),
   brezhnev: spec('flat', BITUMEN, 'plastic', 3.3, 0.42, 0.55, true, 'loggia', '#74604d'),
@@ -200,4 +207,30 @@ export function variantOf(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) >>> 0;
   return h % VARIANTS;
+}
+
+// ---------------------------------------------------------------- глухие стены и убранные окна
+
+export const WALL_SIDES = ['front', 'back', 'left', 'right'] as const;
+export type WallSide = (typeof WALL_SIDES)[number];
+export const WALL_SIDE_NAMES: Record<WallSide, string> = { front: 'Фасад (с подъездами)', back: 'Задняя стена', left: 'Левый торец', right: 'Правый торец' };
+
+/** Предел отдельно убранных окон на здание. */
+export const MAX_BLANK_CELLS = 4000;
+const CELL = /^(front|back|left|right):(\d{1,3}):(\d{1,3})$/;
+
+export const isWallSide = (v: unknown): v is WallSide => typeof v === 'string' && (WALL_SIDES as readonly string[]).includes(v);
+export const cellKey = (side: WallSide, bay: number, floor: number): string => `${side}:${bay}:${floor}`;
+
+export const cleanBlankWalls = (v: unknown): WallSide[] => (Array.isArray(v) ? WALL_SIDES.filter((s) => v.includes(s)) : []);
+export const cleanBlankCells = (v: unknown): string[] =>
+  (Array.isArray(v) ? [...new Set(v.filter((c): c is string => typeof c === 'string' && CELL.test(c)))].slice(0, MAX_BLANK_CELLS) : []);
+
+/** Сколько осей окон на стене — по этой же сетке убираются отдельные окна. */
+export function wallBays(b: StyleSource & Pick<BuildingObject, 'length' | 'width'>, side: WallSide): number {
+  const style = resolveStyle(b);
+  const along = side === 'front' || side === 'back' ? b.length : b.width;
+  // на торцах жилых домов окна стоят реже, чем на фасаде
+  const endWall = STYLE_SPECS[style].residential && (side === 'left' || side === 'right');
+  return bayCount(along, endWall ? 5.2 : STYLE_SPECS[style].bay);
 }

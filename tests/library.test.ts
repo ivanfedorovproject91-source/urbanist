@@ -7,7 +7,7 @@ const count = (cat: string): number => BUILDING_TEMPLATES.filter((t) => t.catego
 
 describe('встроенная библиотека', () => {
   it('состав соответствует техническому заданию', () => {
-    expect(count('residential')).toBe(13); // 12 типов + «произвольное здание»
+    expect(count('residential')).toBe(16); // 12 типов, три кирпичных дома и «произвольное»
     expect(count('public')).toBe(10);
     expect(count('industrial')).toBe(12);
     expect(count('transport')).toBe(8); // 5 зданий + 3 платформы

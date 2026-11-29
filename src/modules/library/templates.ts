@@ -1,4 +1,4 @@
-import type { FacadeStyle } from '@/modules/buildings/facade';
+import type { FacadeStyle, WallSide } from '@/modules/buildings/facade';
 import type { BuildingMaterial, ObjectCategory } from '@/types/objects';
 
 export interface BuildingTemplate {
@@ -15,6 +15,8 @@ export interface BuildingTemplate {
   facadeColor: string;
   /** Тип фасада (у пользовательских шаблонов сохраняет внешний вид исходного здания). */
   facadeStyle?: FacadeStyle;
+  blankWalls?: WallSide[];
+  blankCells?: string[];
   yearBuilt: number | null;
   /** Пояснение (например, о приближении формы). */
   note?: string;
@@ -48,6 +50,9 @@ export const BUILDING_TEMPLATES: BuildingTemplate[] = [
   tpl('panel-12', 'Панельный дом, 12 этажей', 'residential', 60, 12, 12, 2.8, 3, 3, 'panel', '#c2bcae', 1980),
   tpl('panel-16', 'Панельный дом, 16 этажей', 'residential', 48, 12, 16, 2.8, 3, 3, 'panel', '#b4b9bb', 1985),
   tpl('panel-17', 'Панельный дом, 17 этажей', 'residential', 48, 12, 17, 2.8, 3, 3, 'panel', '#bfbdb4', 1990),
+  tpl('brick-five', 'Кирпичная пятиэтажка', 'residential', 64, 12, 5, 2.8, 4, 4, 'brick', '#d6ccb6', 1968),
+  { ...tpl('brick-nine', 'Кирпичная девятиэтажка', 'residential', 96, 13, 9, 2.8, 5, 5, 'brick', '#b9a084', 1978, 'Торцы без окон; вернуть их можно в свойствах дома, в разделе «Окна и глухие стены».'), blankWalls: ['left', 'right'] },
+  tpl('brick-tower-17', 'Кирпичная многоэтажка, 17 этажей', 'residential', 66, 16, 17, 2.9, 4, 4, 'brick', '#e0c68c', 2012),
   tpl('brick-residential', 'Кирпичный жилой дом', 'residential', 70, 14, 5, 3, 4, 5, 'brick', '#a8705a', 1955),
   tpl('brezhnevka', 'Брежневка', 'residential', 66, 13, 9, 2.8, 4, 4, 'brick', '#c9a165', 1972),
   tpl('modern-apartment', 'Современный многоквартирный дом', 'residential', 80, 18, 12, 3, 4, 4, 'monolith', '#d3cfc4', 2015),

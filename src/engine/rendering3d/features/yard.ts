@@ -491,31 +491,6 @@ export function rakushka(p: Pen, o: FeatureObject): void {
   }
 }
 
-export function garageRow(p: Pen, o: FeatureObject): void {
-  const brick = o.variant !== 'metal';
-  const n = repeats(o.length, 3.5);
-  const step = o.length / n;
-  const W = o.width; const H = o.height;
-  const r = rng(o.seed);
-  const wall = brick ? 0x9b5a45 : 0x7d868a;
-  for (let g = 0; g < n; g++) {
-    const q = p.at(((g + 0.5) / n - 0.5) * o.length, 0);
-    const h = H + (r() - 0.5) * 0.22;
-    q.box(0, 0.06, 0, step, W - 0.12, h, shade(wall, (r() - 0.5) * 0.14), brick ? 'brick' : 'metal', brick ? 2 : 2.4);
-    q.box(0, 0, h, step + 0.02, W + 0.18, 0.12, shade(0x55585a, (r() - 0.5) * 0.25), 'roofSheet', 3);
-    // ворота: две створки с петлями и замком
-    const dw = Math.min(step - 0.5, 2.7); const dh = h - 0.45;
-    const color = pick([0x4f6b55, 0x6d4638, 0x566b82, 0x75797c, 0x87724a], r);
-    for (const s of [-1, 1]) {
-      q.box((s * dw) / 4, -W / 2 + 0.02, 0.05, dw / 2 - 0.04, 0.07, dh, shade(color, s * 0.04));
-      for (const z of [0.4, dh - 0.35]) q.box(s * (dw / 2 - 0.22), -W / 2 - 0.03, z, 0.4, 0.03, 0.08, DARK);
-    }
-    q.box(0.12, -W / 2 - 0.04, dh * 0.48, 0.14, 0.05, 0.2, 0xb8bdbf);
-    q.box(0, -W / 2 - 0.02, dh + 0.1, dw + 0.3, 0.08, 0.14, 0xb7b2a6);
-  }
-  p.shadow(0, 0, o.length / 2 + 0.4, W / 2 + 0.5);
-}
-
 export function kiosk(p: Pen, o: FeatureObject): void {
   const L = o.length; const W = o.width; const H = o.height;
   const color = o.color ? hexColor(o.color) : [0x3f6e8c, 0x4f7a56, 0x9a4a3c, 0xd2cdbd][o.seed % 4];
@@ -527,22 +502,6 @@ export function kiosk(p: Pen, o: FeatureObject): void {
   p.box(0, 0, H - 0.6, L, W, 0.5, shade(color, 0.08));
   p.box(0, -0.25, H - 0.12, L + 0.3, W + 0.8, 0.12, 0xd8d5ca, 'solid', 0, true);
   p.shadow(0, 0, L / 2 + 0.4, W / 2 + 0.4);
-}
-
-export function busStop(p: Pen, o: FeatureObject): void {
-  const L = o.length; const W = o.width; const H = o.height;
-  p.box(0, 0, 0, L + 1, W + 0.5, 0.12, 0xa9a69d, 'concrete', 3);
-  const n = repeats(L, 2);
-  for (let i = 0; i <= n; i++) {
-    const x = -L / 2 + (L / n) * i;
-    p.box(x, W / 2 - 0.15, 0.12, 0.1, 0.1, H - 0.3, 0x49545b);
-  }
-  p.box(0, W / 2 - 0.15, 0.55, L, 0.04, H - 1.1, 0x7fa0ae);
-  for (const x of [-L / 2, L / 2]) p.box(x, W * 0.12, 0.55, 0.05, W * 0.5, H - 1.1, 0x8aa9b5);
-  p.box(0, -0.12, H - 0.18, L + 0.4, W + 0.3, 0.14, 0x3f6e8c, 'solid', 0, true);
-  bench(p.at(0, W / 2 - 0.55, 0, 0.12), WOOD, false);
-  p.cylinder(L / 2 + 0.45, -W / 2, 0, 0.045, 2.5, STEEL, 8);
-  p.box(L / 2 + 0.45, -W / 2, 2.1, 0.55, 0.05, 0.55, 0xe3b92e);
 }
 
 export function hockey(p: Pen, o: FeatureObject): void {
@@ -623,4 +582,16 @@ export function car(p: Pen, o: FeatureObject): void {
     p.box(-L / 2 + 0.01, y, H * (big ? 0.2 : 0.4), 0.06, 0.24, 0.12, 0xa8302a);
   }
   p.shadow(0, 0, L / 2 + 0.2, W / 2 + 0.2);
+}
+
+const PARKED = [
+  { variant: 'sedan', length: 4.4, width: 1.8, height: 1.45 },
+  { variant: 'hatch', length: 4, width: 1.75, height: 1.5 },
+  { variant: 'sedan', length: 4.2, width: 1.7, height: 1.42 },
+] as const;
+
+/** Припаркованная машина как часть другой сцены (нос смотрит вдоль +X пера). */
+export function parked(p: Pen, seed: number): void {
+  const size = PARKED[seed % PARKED.length];
+  car(p, { ...size, color: '', seed } as unknown as FeatureObject);
 }

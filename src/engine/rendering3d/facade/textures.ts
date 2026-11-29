@@ -390,6 +390,10 @@ export function createFacadeMaterials(anisotropy: number): FacadeMaterials {
     gravel: () => ground('gravel', 2),
     asphalt: () => ground('asphalt', 2.5),
     tile: () => ground('tile', 2.5),
+    cobble: () => ground('cobble', 2.5),
+    // разметка всегда поверх фактурных покрытий
+    paint: () => lambert(null, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    rust: () => lambert(texture(SURFACE_TEXTURES.rust(), true), { side: THREE.DoubleSide }),
     concrete: () => lambert(texture(SURFACE_TEXTURES.concrete(), true), { side: THREE.DoubleSide }),
     chainlink: () => lambert(texture(SURFACE_TEXTURES.chainlink(), true), { alphaTest: 0.3, side: THREE.DoubleSide }),
     water: () => {

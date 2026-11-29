@@ -5,8 +5,8 @@
  */
 
 export type FeatureShape = 'point' | 'line' | 'area';
-export type FeatureLayerKey = 'nature' | 'yards' | 'structures';
-export type FeatureTab = 'nature' | 'yard' | 'fences' | 'towers' | 'industrial';
+export type FeatureLayerKey = 'nature' | 'yards' | 'structures' | 'commerce';
+export type FeatureTab = 'nature' | 'surfaces' | 'yard' | 'fences' | 'towers' | 'industrial' | 'trade' | 'sport' | 'transport';
 export type NumKey = 'height' | 'length' | 'width' | 'spacing' | 'density' | 'beach' | 'tiers';
 
 export interface FeatureParams {
@@ -20,6 +20,14 @@ export interface FeatureParams {
   curved: boolean;
   /** '' — цвет по умолчанию. */
   color: string;
+  /** Надпись на объекте; '' — без надписи. */
+  sign: string;
+  /** Второй цвет; '' — по умолчанию. */
+  accent: string;
+  /** Вид крыши; '' — по умолчанию для варианта. */
+  roof: string;
+  /** Глухие стены через запятую. */
+  blank: string;
 }
 
 export interface NumField { label: string; min: number; max: number }
@@ -40,9 +48,19 @@ export interface FeatureSpec {
   canCurve?: boolean;
   hasColor?: boolean;
   note?: string;
+  colorLabel?: string;
+  /** Подпись поля второго цвета; нет — второго цвета у типа нет. */
+  accentLabel?: string;
+  /** Подпись поля надписи; нет — надписи у типа нет. */
+  signLabel?: string;
+  roofs?: Array<{ id: string; name: string }>;
+  /** Можно делать стены глухими (без окон и витрин). */
+  walls?: boolean;
+  /** При размещении объект сам встаёт передней стороной к дороге или к путям. */
+  align?: 'road' | 'rail';
 }
 
-const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '' };
+const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '', sign: '', accent: '', roof: '', blank: '' };
 const f = (label: string, min: number, max: number): NumField => ({ label, min, max });
 const height = (min: number, max: number, label = 'Высота, м'): NumField => f(label, min, max);
 
@@ -124,12 +142,21 @@ export const FEATURE_SPECS = {
 
   // ---------- покрытия и дорожки ----------
   surface: spec({
-    name: 'Площадка', shape: 'area', layer: 'yards', tab: 'yard', canCurve: true, variantLabel: 'Покрытие',
-    variants: [{ id: 'parking', name: 'Асфальт с разметкой стоянки' }, { id: 'asphalt', name: 'Асфальт' }, { id: 'tile', name: 'Тротуарная плитка' }, { id: 'dirt', name: 'Грунт' }, { id: 'rubber', name: 'Резиновое покрытие' }],
+    name: 'Площадь с покрытием', shape: 'area', layer: 'yards', tab: 'surfaces', canCurve: true, variantLabel: 'Покрытие',
+    variants: [
+      { id: 'grass', name: 'Трава' }, { id: 'flowers', name: 'Цветы' }, { id: 'sand', name: 'Песок' }, { id: 'mud', name: 'Грязь' },
+      { id: 'asphalt', name: 'Асфальт' }, { id: 'cobble', name: 'Брусчатка' }, { id: 'tile', name: 'Тротуарная плитка' },
+      { id: 'parking', name: 'Асфальт с разметкой стоянки' }, { id: 'dirt', name: 'Грунт' }, { id: 'rubber', name: 'Резиновое покрытие' },
+    ],
+    defaults: { density: 0.6 }, fields: { density: f('Густота травы, цветов, луж, %', 0.05, 1) },
+    note: 'Поставьте точки по краю площади. Покрытие можно поменять в любой момент.',
   }),
   path: spec({
-    name: 'Дорожка', shape: 'line', layer: 'yards', tab: 'yard', canCurve: true, variantLabel: 'Покрытие',
-    variants: [{ id: 'asphalt', name: 'Асфальтовый тротуар' }, { id: 'tile', name: 'Плиточная дорожка' }, { id: 'dirt', name: 'Тропинка' }],
+    name: 'Дорожка', shape: 'line', layer: 'yards', tab: 'surfaces', canCurve: true, variantLabel: 'Покрытие',
+    variants: [
+      { id: 'dirt', name: 'Тропинка', set: { width: 1.2 } }, { id: 'asphalt', name: 'Пешеходная дорога (асфальт)', set: { width: 2.5 } },
+      { id: 'cobble', name: 'Брусчатая дорога', set: { width: 4 } }, { id: 'tile', name: 'Плиточная дорожка', set: { width: 2.5 } },
+    ],
     defaults: { width: 2.5 }, fields: { width: f('Ширина, м', 0.4, 30) },
   }),
 
@@ -172,13 +199,30 @@ export const FEATURE_SPECS = {
   domino: point('Стол для домино', 'yards', 'yard', [2.4, 2.2, 0.8]),
   gazebo: point('Беседка', 'yards', 'yard', [4, 4, 3], { l: [2.5, 10], w: [2.5, 10] }),
   flowerbed: point('Клумба из покрышек', 'yards', 'yard', [4, 2, 0.6], { l: [1.5, 20], w: [1, 8] }),
-  trash: point('Мусорная площадка', 'yards', 'yard', [6, 2.6, 1.8], { l: [2.5, 24] }),
+  trash: point('Дворовая помойка', 'yards', 'yard', [9, 3.6, 1.8], { l: [3, 30] }, {
+    variantLabel: 'Вид', variants: [{ id: 'metal', name: 'Зелёные баки у ограждения' }, { id: 'euro', name: 'Евроконтейнеры на колёсах' }, { id: 'site', name: 'Крытая мусорная площадка' }],
+    defaults: { length: 9, width: 3.6, height: 1.8, density: 0.8 },
+    fields: { length: f('Длина, м', 3, 30), density: f('Захламлённость, %', 0.02, 1) },
+    note: 'Чем длиннее площадка, тем больше баков.',
+  }),
   rakushka: point('Гараж-ракушка', 'yards', 'yard', [3, 4.8, 2], { l: [2.6, 60] }, { hasColor: true }),
+  garage: point('Гараж', 'yards', 'yard', [3.6, 6, 2.6], { l: [2.8, 9, 'Ширина по воротам, м'], w: [4, 12, 'Глубина, м'], h: [2, 4.5] }, {
+    variantLabel: 'Вид', variants: [{ id: 'rusty', name: 'Железный ржавый' }, { id: 'metal', name: 'Железный крашеный' }, { id: 'brick', name: 'Кирпичный' }], hasColor: true,
+  }),
   garageRow: point('Ряд гаражей', 'yards', 'yard', [28, 6.5, 2.7], { l: [3.4, 300], w: [4.5, 12], h: [2.2, 5] }, {
-    variantLabel: 'Материал', variants: [{ id: 'brick', name: 'Кирпичные' }, { id: 'metal', name: 'Металлические' }],
+    variantLabel: 'Вид', variants: [{ id: 'brick', name: 'Кирпичные' }, { id: 'metal', name: 'Металлические' }, { id: 'rusty', name: 'Ржавые железные' }, { id: 'mixed', name: 'Разные (самострой)' }],
+  }),
+  garageCoop: point('Гаражный кооператив', 'yards', 'yard', [60, 34, 2.7], { l: [18, 300], w: [18, 150], h: [2.2, 4.5] }, {
+    variantLabel: 'Боксы', variants: [{ id: 'mixed', name: 'Разные' }, { id: 'brick', name: 'Кирпичные' }, { id: 'rusty', name: 'Ржавые железные' }],
+    signLabel: 'Название на воротах', defaults: { length: 60, width: 34, height: 2.7, sign: 'ГСК «МОТОР»' },
+    note: 'Ряды боксов с проездами, ограда, ворота и будка сторожа. Чем больше участок, тем больше рядов.',
   }),
   kiosk: point('Киоск', 'yards', 'yard', [4, 2.6, 2.8], { l: [2, 14], w: [1.8, 8] }, { hasColor: true }),
-  busStop: point('Автобусная остановка', 'yards', 'yard', [5, 2.2, 2.7], { l: [3, 14] }),
+  busStop: point('Автобусная остановка', 'yards', 'transport', [5.4, 2.4, 2.7], { l: [3, 14] }, {
+    variantLabel: 'Вид', variants: [{ id: 'arch', name: 'С арочной крышей' }, { id: 'soviet', name: 'Бетонная советская' }, { id: 'modern', name: 'Современный павильон' }],
+    signLabel: 'Название остановки', hasColor: true, colorLabel: 'Цвет крыши', align: 'road', defaults: { length: 5.4, width: 2.4, height: 2.7, sign: 'УЛ. МИРА' },
+    note: 'Рядом с дорогой сама разворачивается к проезжей части.',
+  }),
   car: point('Легковой автомобиль', 'yards', 'yard', [4.2, 1.75, 1.5], {}, {
     hasColor: true, variantLabel: 'Кузов',
     variants: [
@@ -265,6 +309,110 @@ export const FEATURE_SPECS = {
   tank: point('Резервуар', 'structures', 'industrial', [20, 20, 12], { h: [2, 30], l: [4, 90, 'Диаметр, м'] }, { square: true }),
   excavator: point('Экскаватор', 'structures', 'industrial', [9, 3.4, 3.6]),
   dumpTruck: point('Самосвал', 'structures', 'industrial', [8, 2.8, 3.2], {}, { hasColor: true }),
+
+  // ---------- торговля и услуги ----------
+  mall: spec({
+    name: 'Торговый центр', shape: 'point', layer: 'commerce', tab: 'trade', variantLabel: 'Архитектура',
+    variants: [
+      { id: 'modern', name: 'Современный из фасадных панелей' }, { id: 'glass', name: 'Стеклянный' }, { id: 'wave', name: 'С волнистой крышей' },
+      { id: 'hyper', name: 'Гипермаркет-«коробка»' }, { id: 'brick', name: 'Кирпичный в стиле лофт' },
+    ],
+    defaults: { length: 80, width: 45, height: 15, tiers: 3, density: 0.55, sign: 'ТЦ «РАДУГА»' },
+    fields: {
+      length: f('Длина, м', 14, 400), width: f('Ширина, м', 10, 250), height: height(4, 80, 'Высота стен, м'),
+      tiers: f('Этажей', 1, 12), density: f('Остекление фасада, %', 0.05, 1),
+    },
+    roofs: [{ id: 'flat', name: 'Плоская' }, { id: 'wave', name: 'Волна' }, { id: 'arch', name: 'Арочная' }, { id: 'gable', name: 'Двускатная' }, { id: 'skylight', name: 'Плоская со стеклянными фонарями' }],
+    signLabel: 'Название на фасаде', hasColor: true, colorLabel: 'Цвет стен', accentLabel: 'Цвет отделки и кровли', walls: true,
+    note: 'Меняйте архитектуру, крышу, этажность, остекление и цвета. Сложную форму соберите из нескольких корпусов.',
+  }),
+  shop: spec({
+    name: 'Магазин', shape: 'point', layer: 'commerce', tab: 'trade', variantLabel: 'Вид магазина',
+    variants: [
+      { id: 'grocery', name: 'Продуктовый у дома', set: { sign: 'ПРОДУКТЫ «РОДНОЙ»' } },
+      { id: 'discounter', name: 'Дискаунтер', set: { sign: 'КОПИЛКА · ДИСКАУНТЕР' } },
+      { id: 'super', name: 'Супермаркет', set: { sign: 'СУПЕРМАРКЕТ «КАЛИНКА»' } },
+      { id: 'gastronom', name: 'Советский гастроном', set: { sign: 'ГАСТРОНОМ' } },
+      { id: 'pharmacy', name: 'Аптека', set: { sign: 'АПТЕКА' } },
+      { id: 'bakery', name: 'Пекарня', set: { sign: 'ПЕКАРНЯ «КАРАВАЙ»' } },
+      { id: 'flowers', name: 'Цветы', set: { sign: 'ЦВЕТЫ 24' } },
+      { id: 'hardware', name: 'Стройматериалы', set: { sign: 'СТРОЙМАТЕРИАЛЫ' } },
+    ],
+    defaults: { length: 26, width: 15, height: 4.8, density: 0.7, sign: 'ПРОДУКТЫ «РОДНОЙ»' },
+    fields: { length: f('Длина, м', 6, 120), width: f('Ширина, м', 5, 70), height: height(3, 14), density: f('Витрины, %', 0.05, 1) },
+    roofs: [{ id: 'flat', name: 'Плоская' }, { id: 'gable', name: 'Двускатная' }],
+    signLabel: 'Вывеска', hasColor: true, colorLabel: 'Цвет стен', accentLabel: 'Цвет вывески', walls: true, align: 'road',
+  }),
+  fastfood: spec({
+    name: 'Быстрое питание', shape: 'point', layer: 'commerce', tab: 'trade', variantLabel: 'Заведение',
+    variants: [
+      { id: 'burger', name: 'Бургерная', set: { sign: 'БУРГЕРНАЯ «БУЛКА»' } },
+      { id: 'chicken', name: 'Ресторан «курочка»', set: { sign: 'ХРУСТЯЩАЯ КУРОЧКА' } },
+      { id: 'grill', name: 'Придорожный гриль', set: { sign: 'ГРИЛЬ-ЭКСПРЕСС' } },
+      { id: 'coffee', name: 'Кофейня', set: { sign: 'КОФЕЙНЯ «ЗЁРНЫШКО»' } },
+      { id: 'shawarma', name: 'Шаурма', set: { sign: 'ШАУРМА' } },
+    ],
+    defaults: { length: 24, width: 18, height: 4.6, sign: 'БУРГЕРНАЯ «БУЛКА»' },
+    fields: { length: f('Длина участка, м', 7, 60), width: f('Глубина участка, м', 6, 45), height: height(2.8, 10) },
+    signLabel: 'Вывеска', hasColor: true, colorLabel: 'Цвет стен', accentLabel: 'Фирменный цвет', walls: true, align: 'road',
+    note: 'На большом участке появляются летняя веранда, рекламная стела и окно выдачи для машин.',
+  }),
+  service: spec({
+    name: 'Услуги', shape: 'point', layer: 'commerce', tab: 'trade', variantLabel: 'Вид',
+    variants: [
+      { id: 'tire', name: 'Шиномонтаж', set: { sign: 'ШИНОМОНТАЖ 24' } },
+      { id: 'auto', name: 'Автосервис', set: { sign: 'АВТОСЕРВИС' } },
+      { id: 'wash', name: 'Автомойка', set: { sign: 'АВТОМОЙКА' } },
+      { id: 'parts', name: 'Автозапчасти', set: { sign: 'АВТОЗАПЧАСТИ' } },
+      { id: 'repair', name: 'Мелкий ремонт', set: { sign: 'РЕМОНТ ОБУВИ · КЛЮЧИ' } },
+      { id: 'market', name: 'Торговые павильоны', set: { sign: 'МИНИ-РЫНОК' } },
+    ],
+    defaults: { length: 18, width: 13, height: 4.2, sign: 'ШИНОМОНТАЖ 24' },
+    fields: { length: f('Длина, м', 5, 80), width: f('Глубина участка, м', 5, 40), height: height(2.6, 9) },
+    signLabel: 'Вывеска', hasColor: true, colorLabel: 'Цвет стен', accentLabel: 'Цвет вывески', align: 'road',
+    note: 'Чем длиннее здание, тем больше боксов или павильонов.',
+  }),
+  gasStation: spec({
+    name: 'Заправка (АЗС)', shape: 'point', layer: 'commerce', tab: 'trade',
+    defaults: { length: 44, width: 28, height: 5.6, sign: 'АЗС «СЕВЕРНАЯ»' },
+    fields: { length: f('Длина участка, м', 26, 90), width: f('Глубина участка, м', 20, 60), height: height(4.2, 9, 'Высота навеса, м') },
+    signLabel: 'Название', accentLabel: 'Цвет навеса', align: 'road',
+    note: 'Поставьте рядом с дорогой: заправка сама развернётся и пристроится въездами к проезжей части.',
+  }),
+
+  // ---------- спорт ----------
+  icePalace: spec({
+    name: 'Хоккейный дворец', shape: 'point', layer: 'commerce', tab: 'sport', variantLabel: 'Архитектура',
+    variants: [{ id: 'classic', name: 'Советский с пилонами' }, { id: 'vault', name: 'С арочной крышей' }, { id: 'glass', name: 'С остеклённым фойе' }],
+    defaults: { length: 84, width: 54, height: 15, sign: 'ЛЕДОВЫЙ ДВОРЕЦ «КРИСТАЛЛ»' },
+    fields: { length: f('Длина, м', 36, 220), width: f('Ширина, м', 24, 140), height: height(8, 45) },
+    roofs: [{ id: 'flat', name: 'Плоская с карнизом' }, { id: 'arch', name: 'Арочная' }, { id: 'wave', name: 'Волна' }],
+    signLabel: 'Название на здании', hasColor: true, colorLabel: 'Цвет стен', accentLabel: 'Цвет отделки', walls: true,
+  }),
+  yardField: spec({
+    name: 'Дворовый стадион', shape: 'point', layer: 'commerce', tab: 'sport', variantLabel: 'Вид',
+    variants: [{ id: 'dirt', name: 'Грунтовое поле с сеткой' }, { id: 'boards', name: 'Коробка с деревянными бортами' }, { id: 'turf', name: 'Искусственный газон' }],
+    defaults: { length: 32, width: 19, height: 3 },
+    fields: { length: f('Длина, м', 14, 70), width: f('Ширина, м', 9, 45), height: height(0.8, 6, 'Высота ограждения, м') },
+    signLabel: 'Табличка у входа',
+  }),
+  stadium: spec({
+    name: 'Футбольный стадион', shape: 'point', layer: 'commerce', tab: 'sport', variantLabel: 'Вид',
+    variants: [{ id: 'city', name: 'Городской с беговыми дорожками' }, { id: 'arena', name: 'Футбольная арена под крышей' }, { id: 'small', name: 'Малый с одной трибуной' }],
+    defaults: { length: 170, width: 125, height: 9, sign: 'СТАДИОН «ТРУД»' },
+    fields: { length: f('Длина, м', 70, 340), width: f('Ширина, м', 50, 260), height: height(2.5, 45, 'Высота трибун, м') },
+    signLabel: 'Название над входом', hasColor: true, colorLabel: 'Цвет стен и конструкций', accentLabel: 'Цвет сидений',
+  }),
+
+  // ---------- железнодорожная станция ----------
+  railStation: spec({
+    name: 'Станция ЖД (платформа)', shape: 'point', layer: 'commerce', tab: 'transport', variantLabel: 'Вид',
+    variants: [{ id: 'pavilion', name: 'С навесом и павильоном кассы' }, { id: 'canopy', name: 'С длинным навесом' }, { id: 'bare', name: 'Только платформа' }],
+    defaults: { length: 200, width: 6, height: 1.1, sign: 'БЕРЁЗКИ' },
+    fields: { length: f('Длина платформы, м', 40, 600), width: f('Ширина платформы, м', 3.5, 16), height: height(0.3, 1.6, 'Высота платформы, м') },
+    signLabel: 'Название станции', align: 'rail',
+    note: 'Поставьте рядом с путями: платформа сама встанет вдоль них. Название появляется на табличках по всей длине.',
+  }),
 } satisfies Record<string, FeatureSpec>;
 
 export type FeatureType = keyof typeof FEATURE_SPECS;
@@ -314,15 +462,18 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   ...each('meadow'),
   ...each('field'),
 
+  ...each('surface'),
+  ...each('path'),
+
   preset('playgroundSoviet'),
   preset('playgroundModern'),
-  ...(['sandbox', 'mushroom', 'swing', 'slide', 'rocket', 'carousel', 'climber', 'workout', 'hockey', 'bench', 'gazebo', 'domino', 'carpetRack', 'laundry', 'flowerbed', 'trash', 'rakushka'] as FeatureType[]).map((t) => preset(t)),
+  ...(['sandbox', 'mushroom', 'swing', 'slide', 'rocket', 'carousel', 'climber', 'workout', 'hockey', 'bench', 'gazebo', 'domino', 'carpetRack', 'laundry', 'flowerbed', 'rakushka'] as FeatureType[]).map((t) => preset(t)),
+  ...each('trash', (v) => (v.id === 'site' ? v.name : `Помойка: ${v.name.toLowerCase()}`)),
+  ...each('garage', (v) => `Гараж ${v.name.toLowerCase()}`),
   ...each('garageRow', (v) => `Гаражи ${v.name.toLowerCase()}`),
   preset('kiosk'),
-  preset('busStop'),
+  preset('garageCoop'),
   ...each('car'),
-  ...each('path'),
-  ...each('surface'),
 
   ...each('fence'),
 
@@ -350,6 +501,19 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   preset('tank'),
   preset('excavator'),
   preset('dumpTruck'),
+
+  ...each('mall', (v) => (v.id === 'hyper' ? v.name : `ТЦ: ${v.name.toLowerCase()}`)),
+  preset('gasStation'),
+  ...each('shop'),
+  ...each('fastfood'),
+  ...each('service'),
+
+  preset('icePalace'),
+  ...each('yardField'),
+  ...each('stadium'),
+
+  preset('railStation'),
+  ...each('busStop', (v) => `Остановка: ${v.name.toLowerCase()}`),
 ];
 
 const BY_ID = new Map(FEATURE_PRESETS.map((p) => [p.id, p]));

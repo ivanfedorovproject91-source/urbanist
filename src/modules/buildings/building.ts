@@ -1,5 +1,5 @@
 import { normalizeAngle, roundTo } from '@/engine/geometry/rect';
-import { isFacadeStyle } from '@/modules/buildings/facade';
+import { cleanBlankCells, cleanBlankWalls, isFacadeStyle } from '@/modules/buildings/facade';
 import { parseLifecycle, sanitizeLifecycle } from '@/modules/city/lifecycle';
 import type { BuildingMaterial, BuildingObject, ObjectCategory } from '@/types/objects';
 import type { BuildingTemplate } from '@/modules/library/templates';
@@ -50,6 +50,8 @@ export function sanitizePatch(p: Partial<BuildingObject>): Partial<BuildingObjec
     }
   }
   if (out.residents !== undefined && out.residents !== null) out.residents = Math.min(100_000, Math.max(0, Math.round(out.residents)));
+  if (out.blankWalls !== undefined) out.blankWalls = cleanBlankWalls(out.blankWalls);
+  if (out.blankCells !== undefined) out.blankCells = cleanBlankCells(out.blankCells);
   if (out.name !== undefined) out.name = out.name.trim().slice(0, 120);
   if (out.facadeColor !== undefined && !HEX.test(out.facadeColor)) delete out.facadeColor;
   return sanitizeLifecycle(out);
@@ -89,6 +91,8 @@ export function createBuilding(p: NewBuildingParams): BuildingObject {
     material: t.material,
     facadeColor: t.facadeColor,
     ...(t.facadeStyle ? { facadeStyle: t.facadeStyle } : {}),
+    ...(t.blankWalls?.length ? { blankWalls: [...t.blankWalls] } : {}),
+    ...(t.blankCells?.length ? { blankCells: [...t.blankCells] } : {}),
     sections: t.sections,
     entrances: t.entrances,
     createdAt: now,
@@ -140,6 +144,8 @@ export function parseBuilding(raw: unknown, projectId: string): BuildingObject |
     material: MATERIALS.includes(raw.material as BuildingMaterial) ? (raw.material as BuildingMaterial) : 'other',
     facadeColor: typeof raw.facadeColor === 'string' && HEX.test(raw.facadeColor) ? raw.facadeColor : '#a8a8a8',
     ...(isFacadeStyle(raw.facadeStyle) ? { facadeStyle: raw.facadeStyle } : {}),
+    ...(cleanBlankWalls(raw.blankWalls).length ? { blankWalls: cleanBlankWalls(raw.blankWalls) } : {}),
+    ...(cleanBlankCells(raw.blankCells).length ? { blankCells: cleanBlankCells(raw.blankCells) } : {}),
     sections: fin(raw.sections) ? raw.sections : 1,
     entrances: fin(raw.entrances) ? raw.entrances : 1,
     createdAt: s(raw.createdAt, now),

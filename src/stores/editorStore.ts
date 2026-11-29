@@ -8,7 +8,7 @@ import type { Vec2, ViewMode } from '@/types/project';
 
 export type Tool = 'select' | 'place' | 'draw';
 
-export const LAYER_KEYS = ['buildings', 'roads', 'railways', 'districts', 'enterprises', 'nature', 'yards', 'structures', 'labels'] as const;
+export const LAYER_KEYS = ['buildings', 'roads', 'railways', 'districts', 'enterprises', 'nature', 'yards', 'structures', 'commerce', 'labels'] as const;
 export type LayerKey = (typeof LAYER_KEYS)[number];
 export type LayerState = Record<LayerKey, boolean>;
 
@@ -101,7 +101,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   showGrid: true,
   greenGround: true,
   tool: 'select',
-  layers: { buildings: true, roads: true, railways: true, districts: true, enterprises: true, nature: true, yards: true, structures: true, labels: true },
+  layers: { buildings: true, roads: true, railways: true, districts: true, enterprises: true, nature: true, yards: true, structures: true, commerce: true, labels: true },
   timelineYear: null,
   mode: '2d',
   azimuth: 0,

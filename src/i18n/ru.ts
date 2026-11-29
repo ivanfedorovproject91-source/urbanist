@@ -122,7 +122,7 @@ export const ru = {
   library: {
     title: 'Библиотека',
     search: 'Поиск по названию',
-    tabs: { all: 'Все', residential: 'Жилые', public: 'Общественные', industrial: 'Промышленные', transport: 'Транспорт', roads: 'Дороги', rail: 'Пути', areas: 'Районы', mine: 'Мои', nature: 'Природа', yard: 'Двор', fences: 'Заборы', towers: 'Вышки и столбы' },
+    tabs: { all: 'Все', trade: 'Торговля и услуги', sport: 'Спорт', surfaces: 'Покрытия и тропы', residential: 'Жилые', public: 'Общественные', industrial: 'Промышленные', transport: 'Транспорт', roads: 'Дороги', rail: 'Пути', areas: 'Районы', mine: 'Мои', nature: 'Природа', yard: 'Двор', fences: 'Заборы', towers: 'Вышки и столбы' },
     districtMeta: 'Район: многоугольник',
     enterpriseMeta: 'Территория предприятия',
     rotation: 'Поворот',
@@ -297,6 +297,7 @@ export const ru = {
     nature: 'Природа и вода',
     yards: 'Дворы и заборы',
     structures: 'Вышки, столбы, конструкции',
+    commerce: 'Торговля, спорт, станции',
     labels: 'Подписи',
   },
   cloud: {

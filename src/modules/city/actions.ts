@@ -5,6 +5,7 @@ import { cityModel } from '@/modules/city/model';
 import { boundsOfObject, cloneObject, translatePatch } from '@/modules/city/objects';
 import { createDistrict, createEnterprise } from '@/modules/areas/areas';
 import { getFeaturePreset } from '@/modules/features/catalog';
+import { alignToLine } from '@/modules/features/align';
 import { createFeature } from '@/modules/features/feature';
 import { getAreaPreset } from '@/modules/library/areaPresets';
 import { getMacro, getRailPreset, getRoadPreset } from '@/modules/library/linearPresets';
@@ -55,7 +56,11 @@ export function placeTemplate(templateId: string, at: Vec2): CityObject | null {
   const feature = getFeaturePreset(templateId);
   if (feature) {
     if (feature.shape !== 'point') return null;
-    const o = createFeature({ projectId: pid, preset: feature, points: [{ x: snapValue(at.x, editor.snapStep), y: snapValue(at.y, editor.snapStep) }], rotation });
+    const spot = { x: snapValue(at.x, editor.snapStep), y: snapValue(at.y, editor.snapStep) };
+    const draft = createFeature({ projectId: pid, preset: feature, points: [spot], rotation });
+    // заправка, остановка, магазин и станция сами встают передней стороной к дороге или путям
+    const aligned = alignToLine(draft, cityModel.visibleList());
+    const o = aligned ? { ...draft, ...aligned } : draft;
     cityModel.add([o], `Создание: ${o.name}`);
     // деревья обычно сажают одно за другим: выделение не ставится, чтобы ручки не мешали следующему щелчку
     editor.setSelection(feature.type === 'tree' ? [] : [o.id]);

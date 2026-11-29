@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Field, inputClass } from '@/components/Field';
 import { fmtNum, NumberField, ReadOnly, TextField } from '@/components/fields';
 import { LifecycleSection } from '@/components/LifecycleSection';
+import { WindowsSection } from '@/components/WindowsSection';
 import { buildingResidents, DEFAULT_POPULATION } from '@/modules/city/stats';
 import { useProjectStore } from '@/stores/projectStore';
 import { fmt, useT } from '@/i18n/ru';
@@ -84,6 +85,7 @@ export function BuildingForm({ id }: { id: string }) {
         </select>
       </Field>
       <TextField type="color" label={t.b.facade} value={b.facadeColor} onCommit={(v) => set({ facadeColor: v }, 'Цвет фасада')} />
+      <WindowsSection b={b} onChange={set} />
       <LifecycleSection id={id} />
       <SaveAsTemplate b={b} />
     </div>

@@ -2,7 +2,7 @@
 
 export type MaterialKey = 'brick' | 'panel' | 'plaster' | 'block' | 'metal' | 'roofSheet' | 'roofFlat' | 'atlas' | 'solid' | 'shadow'
   // поверхности объектов окружения
-  | 'water' | 'sand' | 'soil' | 'grass' | 'meadow' | 'wheat' | 'plowed' | 'beds' | 'asphalt' | 'tile' | 'gravel' | 'concrete' | 'chainlink';
+  | 'water' | 'sand' | 'soil' | 'grass' | 'meadow' | 'wheat' | 'plowed' | 'beds' | 'asphalt' | 'tile' | 'gravel' | 'concrete' | 'chainlink' | 'cobble' | 'rust' | 'paint';
 
 export type P3 = [number, number, number];
 

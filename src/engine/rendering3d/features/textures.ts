@@ -168,7 +168,58 @@ export function waterNormalTexture(): THREE.Texture {
   return t;
 }
 
+/** Брусчатка: ряды скруглённых камней с тёмными швами. */
+function cobbleTexture(): HTMLCanvasElement {
+  const [c, g] = canvas(256);
+  const r = rng(53);
+  g.fillStyle = '#8d8a86'; g.fillRect(0, 0, 256, 256);
+  const rowH = 256 / 16;
+  for (let row = 0; row < 16; row++) {
+    let x = (row % 2) * 11;
+    const end = x + 256;
+    while (x < end - 4) {
+      const w = Math.min(end - x, 18 + r() * 12);
+      const v = Math.round(190 + r() * 62);
+      for (const dx of [0, -256]) {
+        g.fillStyle = gray(v);
+        g.beginPath(); g.roundRect(x + 1.2 + dx, row * rowH + 1.2, w - 2.4, rowH - 2.4, 4.5); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.28)';
+        g.fillRect(x + 4 + dx, row * rowH + 2.5, w - 9, 2.2);
+      }
+      x += w;
+    }
+  }
+  return c;
+}
+
+/** Ржавое железо: светлая основа (цвет задаётся вершинами) с бурыми пятнами и потёками. */
+function rustTexture(): HTMLCanvasElement {
+  const S = 256;
+  const [c, g] = canvas(S);
+  const r = rng(59);
+  g.fillStyle = '#e9e4dc'; g.fillRect(0, 0, S, S);
+  const tones = ['150,74,34', '116,56,28', '176,104,46', '92,52,34'];
+  for (let i = 0; i < 46; i++) {
+    const x = r() * S; const y = r() * S; const rad = 5 + r() * r() * 36; const tone = tones[Math.floor(r() * tones.length)];
+    wrap(S, x, y, rad, (px, py) => {
+      const gr = g.createRadialGradient(px, py, 0, px, py, rad);
+      gr.addColorStop(0, `rgba(${tone},${0.25 + r() * 0.4})`); gr.addColorStop(1, `rgba(${tone},0)`);
+      g.fillStyle = gr; g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    });
+  }
+  for (let i = 0; i < 60; i++) {
+    g.fillStyle = `rgba(110,55,25,${0.1 + r() * 0.3})`;
+    g.fillRect(r() * S, r() * S, 1 + r() * 2.5, 12 + r() * 50);
+  }
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(80,40,20,${r() * 0.5})`; g.fillRect(r() * S, r() * S, 1.5, 1.5); }
+  // гофр листа
+  for (let x = 0; x < S; x += 32) { g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(x, 0, 3, S); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 3, 0, 2, S); }
+  return c;
+}
+
 export const SURFACE_TEXTURES = {
+  cobble: cobbleTexture,
+  rust: rustTexture,
   sand: sandTexture,
   soil: () => speckled(21, 222, 50, 3000, 60, 2.4),
   grass: () => grassTufts(71),

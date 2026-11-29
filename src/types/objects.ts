@@ -1,4 +1,4 @@
-import type { FacadeStyle } from '@/modules/buildings/facade';
+import type { FacadeStyle, WallSide } from '@/modules/buildings/facade';
 import type { FeatureType } from '@/modules/features/catalog';
 import type { Vec2 } from './project';
 
@@ -40,6 +40,10 @@ export interface BuildingObject extends Lifecycle {
   facadeColor: string;
   /** Тип фасада, выбранный вручную; нет или null — определяется по шаблону. */
   facadeStyle?: FacadeStyle | null;
+  /** Стены без окон. */
+  blankWalls?: WallSide[];
+  /** Отдельно убранные окна: «стена:ось:этаж». */
+  blankCells?: string[];
   sections: number;
   entrances: number;
   /** Число жителей вручную; null — расчёт по площади и плотности заселения. */
@@ -188,6 +192,14 @@ export interface FeatureObject extends Lifecycle {
   tiers: number;
   curved: boolean;
   color: string;
+  /** Надпись на объекте (название ТЦ, стадиона, станции…). */
+  sign: string;
+  /** Второй цвет (вывеска, отделка); '' — по умолчанию. */
+  accent: string;
+  /** Вид крыши у зданий-объектов; '' — по умолчанию для варианта. */
+  roof: string;
+  /** Глухие стены: перечень сторон через запятую. */
+  blank: string;
   seed: number;
   createdAt: string;
   updatedAt: string;

@@ -1,6 +1,6 @@
 import {
-  bayCount, cellNoise, entranceBays, facadeEntrances, resolveStyle, STYLE_SPECS, wallTexture,
-  type FacadeStyle, type StyleSpec,
+  bayCount, cellKey, cellNoise, entranceBays, facadeEntrances, resolveStyle, STYLE_SPECS, wallTexture,
+  type FacadeStyle, type StyleSpec, type WallSide,
 } from '@/modules/buildings/facade';
 import type { BuildingObject } from '@/types/objects';
 import { tileUv, type AtlasTile } from './atlas';
@@ -40,6 +40,8 @@ interface Ctx {
   variant: number;
   bayScale: number;
   faces: { front: Face; right: Face; back: Face; left: Face };
+  blankWalls: Set<WallSide>;
+  blankCells: Set<string>;
   /** Грузовая платформа — без жёлтой линии безопасности. */
   cargo: boolean;
 }
@@ -62,9 +64,25 @@ function rect(c: Ctx, f: Face, u0: number, u1: number, z0: number, z1: number, o
   c.m.quad(k, at(f, u0, z0, off), at(f, u1, z0, off), at(f, u1, z1, off), at(f, u0, z1, off), color);
 }
 
+const sideOf = (c: Ctx, f: Face): WallSide => (f === c.faces.front ? 'front' : f === c.faces.back ? 'back' : f === c.faces.left ? 'left' : 'right');
+
+/** Убрано ли окно в точке (u, z) стены: вся стена глухая или убрана эта ячейка сетки. */
+function hidden(c: Ctx, f: Face, u: number, z: number): boolean {
+  if (c.blankWalls.size === 0 && c.blankCells.size === 0) return false;
+  const side = sideOf(c, f);
+  if (c.blankWalls.has(side)) return true;
+  if (c.blankCells.size === 0) return false;
+  const endWall = c.spec.residential && (side === 'left' || side === 'right');
+  const bays = bayCount(f.len, endWall ? 5.2 : c.spec.bay);
+  const bay = Math.max(0, Math.min(bays - 1, Math.floor((u / f.len) * bays)));
+  const floor = Math.max(0, Math.min(c.floors - 1, Math.floor(z / c.fh)));
+  return c.blankCells.has(cellKey(side, bay, floor));
+}
+
 /** Окно, дверь или ворота из атласа. */
 function tile(c: Ctx, f: Face, u0: number, u1: number, z0: number, z1: number, off: number, t: AtlasTile, tint = WHITE): void {
   if (u1 <= u0 || z1 <= z0) return;
+  if (t !== 'door' && t !== 'gate' && t !== 'railing' && hidden(c, f, (u0 + u1) / 2, (z0 + z1) / 2)) return;
   c.m.quad('atlas', at(f, u0, z0, off), at(f, u1, z0, off), at(f, u1, z1, off), at(f, u0, z1, off), tint, tileUv(t));
 }
 
@@ -112,6 +130,7 @@ function windowCell(c: Ctx, f: Face, side: number, floor: number, bay: number, b
   const h = c.fh * c.spec.winH;
   const u = bay * bayW + (bayW - w) / 2;
   const z = floor * c.fh + (c.fh - h) * 0.58;
+  if (hidden(c, f, u + w / 2, z + h / 2)) return;
   if (c.style === 'brezhnev' || c.style === 'stalin' || c.style === 'civic' || c.style === 'station' || c.style === 'palace') {
     rect(c, f, u - 0.14, u + w + 0.14, z + h, z + h + Math.min(0.2, c.fh * 0.07), 0.05, c.style === 'brezhnev' ? CONCRETE : TRIM);
     rect(c, f, u - 0.08, u + w + 0.08, z - 0.09, z, 0.07, c.style === 'brezhnev' ? CONCRETE : TRIM);
@@ -128,6 +147,7 @@ function balcony(c: Ctx, f: Face, side: number, floor: number, bay: number, bayW
   const u0 = bay * bayW + (bayW - w) / 2;
   const u1 = u0 + w;
   const z = floor * c.fh;
+  if (hidden(c, f, u0 + w / 2, z + c.fh / 2)) return;
   const k = c.fh / 2.8;
   const depth = loggia ? 0.75 : 0.95;
   const guard = Math.min(1.05 * k, c.fh * 0.42);
@@ -173,6 +193,8 @@ function balconyRule(style: FacadeStyle, step: number): BalconyRule {
     case 'khrushchev-panel':
     case 'panel-low':
       return { front: (_b, d) => d === side, back: (b) => b % 4 === 1, end: false, firstFloor: 1 };
+    case 'brick-five':
+      return { front: (_b, d) => d === side, back: (b) => b % 3 === 1, end: false, firstFloor: 1 };
     case 'stalin':
       return { front: (_b, d) => d === side, back: () => false, end: false, firstFloor: 2 };
     case 'panel-high':
@@ -181,6 +203,135 @@ function balconyRule(style: FacadeStyle, step: number): BalconyRule {
     default:
       return { front: (_b, d) => d === side, back: (b) => b % 3 === 1, end: false, firstFloor: 1 };
   }
+}
+
+const RED_BRICK_BAND = 0xb4623f;
+
+/** Кирпичная девятиэтажка: чередуются широкие окна, одинарные и колонки маленьких окошек. */
+function brickNineFacades(c: Ctx): void {
+  const { front, back, left, right } = c.faces;
+  for (const [f, side] of [[front, 0], [back, 2]] as const) {
+    const n = baysOf(c, f.len);
+    const bw = f.len / n;
+    const ent = new Set(side === 0 ? entranceBays(n, c.entrances) : []);
+    for (let b = 0; b < n; b++) {
+      const kind = ent.has(b) ? 'small' : (['wide', 'one', 'wide', 'small'] as const)[b % 4];
+      for (let fl = 0; fl < c.floors; fl++) {
+        if (ent.has(b) && fl === 0) continue;
+        const w = kind === 'wide' ? Math.min(2.7, bw * 0.88) : kind === 'one' ? Math.min(1.25, bw * 0.45) : Math.min(0.95, bw * 0.34);
+        const h = kind === 'small' ? c.fh * 0.3 : c.fh * 0.53;
+        const u = (b + 0.5) * bw - w / 2;
+        const z = fl * c.fh + (kind === 'small' ? c.fh * 0.56 : (c.fh - h) * 0.58);
+        if (hidden(c, f, u + w / 2, fl * c.fh + c.fh / 2)) continue;
+        rect(c, f, u - 0.05, u + w + 0.05, z - 0.08, z, 0.07, 0xb9b6ae);
+        const noise = cellNoise(c.variant * 5 + side, fl, b);
+        tile(c, f, u, u + w, z, z + h, 0.04, kind === 'wide' ? (noise < 0.75 ? 'wide' : 'oldB') : kind === 'small' ? 'ribbon' : noise < 0.7 ? 'plasticA' : 'oldA');
+        // белые межоконные вставки широких окон и кондиционеры
+        if (kind === 'wide' && noise < 0.4) rect(c, f, u + w * 0.36, u + w * 0.62, z, z + h, 0.05, 0xd8d8d2);
+        if (fl > 0 && kind !== 'small' && cellNoise(c.variant + 31, fl, b * 3 + side) < 0.07) ledge(c, f, u + w + 0.05, u + w + 0.75, z + 0.1, z + 0.6, 0.28, 0xd9dcdc);
+      }
+      if (!ent.has(b)) continue;
+      const cu = (b + 0.5) * bw;
+      rect(c, f, cu - bw * 0.62, cu + bw * 0.62, 0, c.fh * 0.98, 0.06, 0x8a3b2f);
+      tile(c, f, cu - 0.75, cu + 0.75, 0.15, Math.min(2.35, c.fh * 0.82), 0.1, 'door');
+      ledge(c, f, cu - bw * 0.72, cu + bw * 0.72, c.fh * 0.93, c.fh * 0.93 + 0.22, 1.5, 0x4a4844);
+      ledge(c, f, cu - 1.5, cu + 1.5, 0, 0.16, 1.3, CONCRETE);
+    }
+    // продухи чердака под крышей
+    for (let u = 2; u < f.len - 2; u += 6.2) if (!c.blankWalls.has(sideOf(c, f))) rect(c, f, u, u + 0.35, c.H - 0.45, c.H - 0.2, 0.03, 0x2e2b28);
+  }
+  endWallWindows(c, [[left, 3], [right, 1]]);
+}
+
+/** Обычные окна на торцах жилого дома (убираются «глухой стеной»). */
+function endWallWindows(c: Ctx, ends: ReadonlyArray<readonly [Face, number]>): void {
+  for (const [face, side] of ends) {
+    const k = bayCount(face.len, 5.2 * c.bayScale);
+    const w = face.len / k;
+    for (let b = 0; b < k; b++) {
+      for (let fl = 0; fl < c.floors; fl++) {
+        const ww = Math.min(1.45, w * 0.5);
+        const h = c.fh * c.spec.winH;
+        const u = (b + 0.5) * w - ww / 2;
+        const z = fl * c.fh + (c.fh - h) * 0.58;
+        if (hidden(c, face, u + ww / 2, z + h / 2)) continue;
+        rect(c, face, u - 0.06, u + ww + 0.06, z - 0.08, z, 0.07, 0x8c8982);
+        tile(c, face, u, u + ww, z, z + h, 0.04, windowTile(c, side, fl, b));
+      }
+    }
+  }
+}
+
+/** Рыжие пояса из красного кирпича на уровне перекрытий (кирпичная пятиэтажка). */
+function brickBands(c: Ctx): void {
+  for (const f of allFaces(c)) {
+    for (let fl = 1; fl <= c.floors; fl++) rect(c, f, 0, f.len, fl * c.fh - 0.12, fl * c.fh + 0.16, 0.025, RED_BRICK_BAND);
+    for (const u of [0.18, f.len - 0.18]) rect(c, f, u - 0.18, u + 0.18, 0, c.H, 0.02, shade(RED_BRICK_BAND, -0.08));
+  }
+}
+
+/** Жёлтая газовая труба вдоль первого этажа. */
+function gasPipe(c: Ctx): void {
+  const z = c.fh * 0.98;
+  for (const f of [c.faces.front, c.faces.right]) ledge(c, f, 0.1, f.len - 0.1, z, z + 0.09, 0.2, 0xc7a032);
+}
+
+/** Кирпичная многоэтажка: красный низ и полосы, остеклённые эркеры, фигурный верх. */
+function brickTowerFacades(c: Ctx): void {
+  const red = 0xb0573c;
+  const { front, back, left, right } = c.faces;
+  const low = Math.min(2, c.floors) * c.fh;
+  const wallBlank = (f: Face): boolean => c.blankWalls.has(sideOf(c, f));
+  for (const f of allFaces(c)) {
+    wallQuad(c, f, 0, f.len, 0, low, 0.03, 3, red);
+    for (const u of [0, f.len]) wallQuad(c, f, Math.max(0, u - 2.2), Math.min(f.len, u + 2.2), low, c.H - c.fh * 2, 0.04, 3, red);
+    rect(c, f, 0, f.len, low - 0.08, low + 0.14, 0.09, TRIM);
+  }
+  for (const [f, side] of [[front, 0], [back, 2]] as const) {
+    const n = baysOf(c, f.len);
+    const bw = f.len / n;
+    const ent = new Set(side === 0 ? entranceBays(n, c.entrances) : []);
+    for (let b = 0; b < n; b++) {
+      const bayWindow = n > 4 && b % 4 === 2 && !ent.has(b);
+      if (b % 8 === 4 && !ent.has(b)) wallQuad(c, f, b * bw, (b + 1) * bw, low, c.H, 0.035, 3, red);
+      for (let fl = 0; fl < c.floors; fl++) {
+        if (ent.has(b) && fl === 0) continue;
+        if (!bayWindow || fl === 0 || wallBlank(f)) { windowCell(c, f, side, fl, b, bw); continue; }
+        if (hidden(c, f, (b + 0.5) * bw, (fl + 0.5) * c.fh)) continue;
+        // эркер из трёх граней
+        const u0 = b * bw + bw * 0.06; const u1 = (b + 1) * bw - bw * 0.06;
+        const z0 = fl * c.fh + 0.05; const z1 = (fl + 1) * c.fh - 0.05;
+        const zw = z0 + c.fh * 0.3;
+        const d = 0.7;
+        const outline = [[u0, 0], [u0 + (u1 - u0) * 0.25, d], [u1 - (u1 - u0) * 0.25, d], [u1, 0]] as const;
+        for (let i = 0; i < 3; i++) {
+          const [ua, da] = outline[i]; const [ub, db] = outline[i + 1];
+          c.m.quad('solid', at(f, ua, z0, da), at(f, ub, z0, db), at(f, ub, zw, db), at(f, ua, zw, da), i === 1 ? 0xe6d9b8 : 0xd5c7a4);
+          c.m.quad('atlas', at(f, ua, zw, da), at(f, ub, zw, db), at(f, ub, z1, db), at(f, ua, z1, da), WHITE, tileUv('glazing'));
+        }
+        c.m.quad('solid', at(f, u0, z1, 0), at(f, outline[1][0], z1, d), at(f, outline[2][0], z1, d), at(f, u1, z1, 0), 0x8d8678);
+      }
+      if (bayWindow) {
+        // фигурное завершение над эркером
+        const um = (b + 0.5) * bw; const w = bw * 0.62; const top = c.H + 1.9;
+        wallQuad(c, f, um - w, um + w, c.H, top, 0.2, 3, c.color);
+        rect(c, f, um - w - 0.1, um + w + 0.1, top, top + 0.22, 0.24, red);
+        c.m.tri('solid', at(f, um - w * 0.7, top + 0.22, 0.2), at(f, um + w * 0.7, top + 0.22, 0.2), at(f, um, top + 1.1, 0.2), red);
+        rect(c, f, um - 0.5, um + 0.5, c.H + 0.4, c.H + 1.4, 0.22, 0x3b4854);
+      }
+      if (!ent.has(b)) continue;
+      const cu = (b + 0.5) * bw;
+      const h = Math.min(3, c.fh);
+      tile(c, f, cu - 0.8, cu + 0.8, 0.2, 2.5, 0.1, 'door');
+      ledge(c, f, cu - 2.4, cu + 2.4, h + 0.1, h + 0.7, 2.6, 0xe0cd9a);
+      for (const du of [-2.1, -0.9, 0.9, 2.1]) {
+        const p = at(f, cu + du, 0, 2.3);
+        c.m.box(p[0] - 0.22, p[1] - 0.22, 0, p[0] + 0.22, p[1] + 0.22, h + 0.1, 0xe0cd9a);
+      }
+      ledge(c, f, cu - 2.4, cu + 2.4, 0, 0.2, 2.6, CONCRETE);
+    }
+  }
+  endWallWindows(c, [[left, 3], [right, 1]]);
 }
 
 /** Жилой дом: подъезды с козырьками и лестничными окнами, балконы, торцы. */
@@ -232,6 +383,7 @@ function residentialFacades(c: Ctx): void {
         const h = c.fh * c.spec.winH;
         const u = (b + 0.5) * w - ww / 2;
         const z = fl * c.fh + (c.fh - h) * 0.58;
+        if (hidden(c, face, u + ww / 2, z + h / 2)) continue;
         if (c.spec.window === 'wide' && c.style === 'tower') windowCell(c, face, side, fl, b, w);
         else {
           rect(c, face, u - 0.06, u + ww + 0.06, z - 0.08, z, 0.07, 0x8c8982);
@@ -638,11 +790,11 @@ function groundShadow(c: Ctx): void {
 // ---------------------------------------------------------------- сборка
 
 export type GeometrySource = Pick<BuildingObject,
-  'templateId' | 'category' | 'material' | 'facadeColor' | 'length' | 'width' | 'floors' | 'floorHeight' | 'entrances' | 'facadeStyle'>;
+  'templateId' | 'category' | 'material' | 'facadeColor' | 'length' | 'width' | 'floors' | 'floorHeight' | 'entrances' | 'facadeStyle' | 'blankWalls' | 'blankCells'>;
 
 /** Ключ формы: здания с одинаковым ключом используют одну геометрию. */
 export function geometryKey(b: GeometrySource, variant: number): string {
-  return [resolveStyle(b), b.templateId === 'platform-cargo' ? 'c' : '', b.material, b.facadeColor, b.length, b.width, b.floors, b.floorHeight, facadeEntrances(b), variant].join('|');
+  return [resolveStyle(b), b.templateId === 'platform-cargo' ? 'c' : '', b.material, b.facadeColor, b.length, b.width, b.floors, b.floorHeight, facadeEntrances(b), variant, b.blankWalls?.join(',') ?? '', b.blankCells?.join(',') ?? ''].join('|');
 }
 
 export function buildGeometry(b: GeometrySource, variant: number): MeshBuilder {
@@ -656,6 +808,7 @@ export function buildGeometry(b: GeometrySource, variant: number): MeshBuilder {
     color: hexColor(b.facadeColor), wall: wallTexture(b.material), entrances: facadeEntrances(b), variant,
     bayScale: Math.max(1, cells / MAX_CELLS), faces: makeFaces(b.length, b.width),
     cargo: b.templateId === 'platform-cargo',
+    blankWalls: new Set(b.blankWalls ?? []), blankCells: new Set(b.blankCells ?? []),
   };
 
   groundShadow(c);
@@ -676,6 +829,7 @@ export function buildGeometry(b: GeometrySource, variant: number): MeshBuilder {
       for (let i = 0; i < n; i++) {
         for (let fl = 0; fl < c.floors; fl++) {
           const z = fl * c.fh;
+          if (hidden(c, f, (f.len * (i + 0.5)) / n, z + c.fh / 2)) wallQuad(c, f, (f.len * i) / n, (f.len * (i + 1)) / n, z, z + c.fh, 0, bayW);
           tile(c, f, (f.len * i) / n, (f.len * (i + 1)) / n, z, z + c.fh, 0, 'curtain', cellNoise(variant, fl, i) < 0.12 ? shade(tint, 0.25) : tint);
         }
       }
@@ -685,9 +839,23 @@ export function buildGeometry(b: GeometrySource, variant: number): MeshBuilder {
     for (const f of allFaces(c)) wallQuad(c, f, 0, f.len, 0, wallTop, 0, bayW);
   }
 
-  if (spec.residential) residentialFacades(c);
+  if (style === 'brick-nine') brickNineFacades(c);
+  else if (style === 'brick-tower') brickTowerFacades(c);
+  else if (spec.residential) residentialFacades(c);
 
   switch (style) {
+    case 'brick-five': {
+      brickBands(c); gasPipe(c); drainpipes(c);
+      // колонка остеклённых балконов на правом торце, ближе к фасаду
+      if (c.W > 8) {
+        const f = c.faces.right;
+        for (let fl = 1; fl < c.floors; fl++) balcony(c, f, 1, fl, 0, Math.min(4, f.len * 0.34));
+      }
+      break;
+    }
+    case 'brick-nine':
+      drainpipes(c);
+      break;
     case 'khrushchev-brick':
       drainpipes(c); fireLadder(c);
       break;

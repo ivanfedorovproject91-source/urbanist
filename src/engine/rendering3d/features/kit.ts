@@ -8,10 +8,13 @@ import { MeshBuilder, type MaterialKey, type P3 } from '../facade/MeshBuilder';
 
 export interface TreeInstance { species: string; x: number; y: number; z: number; height: number; crown: number; rot: number; tone: number }
 
-/** Результат построения объекта: треугольники, тонкие провода (пары точек) и места деревьев. */
-export interface FeatureScene { mesh: MeshBuilder; wires: number[]; trees: TreeInstance[] }
+/** Надпись на плоскости: центр, поворот (радианы; 0 — смотрит в −Y), размеры в метрах и цвета. */
+export interface SignSpec { text: string; pos: P3; angle: number; w: number; h: number; color: string; bg: string | null }
 
-export const newScene = (): FeatureScene => ({ mesh: new MeshBuilder(), wires: [], trees: [] });
+/** Результат построения объекта: треугольники, тонкие провода (пары точек), места деревьев и надписи. */
+export interface FeatureScene { mesh: MeshBuilder; wires: number[]; trees: TreeInstance[]; signs: SignSpec[] }
+
+export const newScene = (): FeatureScene => ({ mesh: new MeshBuilder(), wires: [], trees: [], signs: [] });
 
 export class Pen {
   private readonly c: number;
@@ -112,6 +115,12 @@ export class Pen {
     const n = sag > 0 ? segments : 1;
     const at = (t: number): P3 => this.p([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 4 * sag * t * (1 - t)]);
     for (let i = 0; i < n; i++) this.scene.wires.push(...at(i / n), ...at((i + 1) / n));
+  }
+
+  /** Надпись: центр (cx, cy, cz), ширина и высота таблички; смотрит в −Y пера. bg === null — только буквы. */
+  sign(cx: number, cy: number, cz: number, w: number, h: number, text: string, color = '#ffffff', bg: string | null = null): void {
+    if (!text || w <= 0 || h <= 0) return;
+    this.scene.signs.push({ text, pos: this.p([cx, cy, cz]), angle: this.angle, w, h, color, bg });
   }
 
   /** Мягкая тень-пятно под предметом. */

@@ -2,7 +2,7 @@
  * Объекты окружения в 2D. Три яруса: поверхности и вода (под дорогами), предметы и заборы (под зданиями),
  * деревья и высокие конструкции (над зданиями). Геометрия строится лениво — только для видимых объектов.
  */
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { Bounds } from '@/engine/camera/camera';
 import { planTriangles } from '@/engine/rendering/featurePlan';
 import { crownTint, treeTextures } from '@/engine/rendering/treeSprites';
@@ -163,8 +163,25 @@ export class FeatureLayer {
       for (const s of spansOf(featureAxis(o), o.spacing).stations) g.circle(s.x - origin.x, s.y - origin.y, Math.max(0.35, 2 * px)).fill(0x3a3f43);
     }
     if (scene && scene.wires.length > 0 && zoom > 0.2) this.wires(g, scene.wires, px, 0.65);
+    this.title(it.root, o, zoom);
     // точечный объект, который сверху почти не виден (тонкий столб), получает отметку
     if (o.type === 'lamp') g.circle(0, 0, Math.max(0.25, 2.2 * px)).fill(0xe9d98c).stroke({ width: px, color: 0x3a3f43 });
+  }
+
+  /** Название на плане: у объектов с вывеской оно читается поверх крыши, когда хватает места. */
+  private title(root: Container, o: FeatureObject, zoom: number): void {
+    if (!o.sign || shapeOf(o) !== 'point' || o.length * zoom < 90) return;
+    const label = new Text({ text: o.sign, style: { fontFamily: 'system-ui, sans-serif', fontSize: 13, fontWeight: '700', fill: 0xffffff, stroke: { color: 0x1d2327, width: 3.5, join: 'round' } } });
+    label.anchor.set(0.5);
+    label.resolution = 2;
+    // размер на экране постоянный; длинное название ужимается до ширины объекта
+    const fit = Math.min(1, (o.length * zoom * 0.96) / Math.max(1, label.width));
+    const k = fit / zoom;
+    label.scale.set(k, -k);
+    // поворот объекта не должен переворачивать текст вверх ногами
+    const turn = ((o.rotation % 360) + 360) % 360;
+    if (turn > 90 && turn <= 270) label.rotation = Math.PI;
+    root.addChild(label);
   }
 
   private wires(g: Graphics, wires: number[], px: number, alpha: number): void {

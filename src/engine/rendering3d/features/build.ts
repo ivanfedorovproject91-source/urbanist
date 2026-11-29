@@ -10,6 +10,9 @@ import * as yard from './yard';
 import * as towers from './towers';
 import * as industry from './industry';
 import { buildFence } from './fences';
+import * as commerce from './commerce';
+import * as sport from './sport';
+import * as street from './street';
 
 type PointBuilder = (pen: Pen, o: FeatureObject) => void;
 type LineBuilder = (pen: Pen, o: FeatureObject, axis: Vec2[]) => void;
@@ -33,11 +36,22 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   domino: (p) => yard.domino(p),
   gazebo: yard.gazebo,
   flowerbed: yard.flowerbed,
-  trash: yard.trashArea,
+  trash: street.trash,
   rakushka: yard.rakushka,
-  garageRow: yard.garageRow,
+  garageRow: street.garageRow,
+  garage: street.garage,
+  garageCoop: street.garageCoop,
   kiosk: yard.kiosk,
-  busStop: yard.busStop,
+  busStop: street.busStop,
+  railStation: street.railStation,
+  mall: commerce.mall,
+  shop: commerce.shop,
+  fastfood: commerce.fastfood,
+  service: commerce.service,
+  gasStation: commerce.gasStation,
+  icePalace: sport.icePalace,
+  yardField: sport.yardField,
+  stadium: sport.stadium,
   car: yard.car,
   guyedMast: (p, o) => towers.guyedMast(p, o.height, o.length),
   latticeTower: towers.latticeTower,

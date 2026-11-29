@@ -10,7 +10,7 @@ export interface PlanTriangle { pts: [number, number, number, number, number, nu
 /** Средняя яркость фактур: цвет вершины в 3D умножается на текстуру. */
 const TEXTURE_TONE: Partial<Record<MaterialKey, number>> = {
   sand: 0.95, soil: 0.9, grass: 0.9, meadow: 0.9, wheat: 0.9, plowed: 0.86, beds: 0.9, asphalt: 0.9, tile: 0.92, gravel: 0.9, concrete: 0.93,
-  brick: 0.9, metal: 0.92, roofSheet: 0.9, panel: 0.94, plaster: 0.95,
+  brick: 0.9, metal: 0.92, cobble: 0.86, rust: 0.82, roofSheet: 0.9, panel: 0.94, plaster: 0.95,
 };
 
 const varied = (col: number[], i: number): boolean => [3, 6].some((v) => Math.abs(col[i + v] - col[i]) + Math.abs(col[i + v + 1] - col[i + 1]) + Math.abs(col[i + v + 2] - col[i + 2]) > 1e-6);

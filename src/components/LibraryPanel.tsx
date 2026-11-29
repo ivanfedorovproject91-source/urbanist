@@ -9,7 +9,7 @@ import { railBundleWidth, roadWidth } from '@/modules/linear/linear';
 import { useEditorStore } from '@/stores/editorStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 
-const TABS = ['all', 'residential', 'public', 'industrial', 'transport', 'roads', 'rail', 'nature', 'yard', 'fences', 'towers', 'areas', 'mine'] as const;
+const TABS = ['all', 'residential', 'public', 'industrial', 'transport', 'trade', 'sport', 'surfaces', 'roads', 'rail', 'nature', 'yard', 'fences', 'towers', 'areas', 'mine'] as const;
 type Tab = (typeof TABS)[number];
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -77,9 +77,14 @@ export function LibraryPanel() {
     else if (tab === 'roads') base = roads;
     else if (tab === 'rail') base = rails;
     else if (tab === 'mine') base = user.map(building);
-    else if (tab === 'nature' || tab === 'yard' || tab === 'fences' || tab === 'towers') base = features((p) => p.tab === tab);
+    else if (tab === 'nature' || tab === 'yard' || tab === 'fences' || tab === 'towers' || tab === 'trade' || tab === 'sport' || tab === 'surfaces') base = features((p) => p.tab === tab);
     else if (tab === 'all') base = [...[...BUILDING_TEMPLATES, ...user].map(building), ...features(() => true)];
-    else base = [...BUILDING_TEMPLATES.filter((b) => b.category === tab).map(building), ...(tab === 'industrial' ? features((p) => p.tab === 'industrial') : [])];
+    else base = [
+      // станция, остановки и заправка нужны вместе с транспортом
+      ...(tab === 'transport' ? features((p) => p.tab === 'transport' || p.type === 'gasStation') : []),
+      ...BUILDING_TEMPLATES.filter((b) => b.category === tab).map(building),
+      ...(tab === 'industrial' ? features((p) => p.tab === 'industrial') : []),
+    ];
     const needle = query.trim().toLowerCase();
     return needle ? base.filter((b) => b.name.toLowerCase().includes(needle)) : base;
   }, [tab, query, user, t]);

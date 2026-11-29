@@ -2,6 +2,7 @@ import type { Bounds } from '@/engine/camera/camera';
 import { pointInPolygon, polygonArea, polygonBounds } from '@/engine/geometry/polygon';
 import { dedupePoints, distanceToPolyline, polylineBounds, polylineLength, smoothPolyline, translatePoints } from '@/engine/geometry/polyline';
 import { normalizeAngle, pointInRect, rectBounds, roundTo, type RectGeom } from '@/engine/geometry/rect';
+import { cleanBlankWalls } from '@/modules/buildings/facade';
 import { emptyLifecycle, parseLifecycle, sanitizeLifecycle } from '@/modules/city/lifecycle';
 import type { FeatureObject } from '@/types/objects';
 import type { Vec2 } from '@/types/project';
@@ -54,7 +55,13 @@ export function sanitizeFeaturePatch(o: FeatureObject, p: Partial<FeatureObject>
   if (out.variant !== undefined) {
     const v = s.variants?.find((x) => x.id === out.variant);
     if (!v) delete out.variant;
-    else out = { ...v.set, ...out };
+    else {
+      const set: Partial<FeatureObject> = { ...v.set };
+      // надпись, исправленная вручную, при смене вида сохраняется
+      const standard = s.variants?.find((x) => x.id === o.variant)?.set?.sign ?? s.defaults.sign;
+      if (set.sign !== undefined && o.sign !== standard) delete set.sign;
+      out = { ...set, ...out };
+    }
   }
   // у квадратного пятна обе стороны всегда равны
   if (s.square) {
@@ -77,9 +84,17 @@ export function sanitizeFeaturePatch(o: FeatureObject, p: Partial<FeatureObject>
   }
   if (out.name !== undefined) out.name = out.name.trim().slice(0, 120) || o.name;
   if (out.color !== undefined && out.color !== '' && !isColor(out.color)) delete out.color;
+  if (out.sign !== undefined) out.sign = cleanSign(out.sign);
+  if (out.accent !== undefined && out.accent !== '' && !isColor(out.accent)) delete out.accent;
+  if (out.roof !== undefined) out.roof = cleanRoof(o.type, out.roof);
+  if (out.blank !== undefined) out.blank = s.walls ? cleanBlankWalls(String(out.blank).split(',')).join(',') : '';
   if (out.curved !== undefined) out.curved = !!out.curved && !!s.canCurve;
   return out;
 }
+
+export const MAX_SIGN = 48;
+const cleanSign = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX_SIGN) : '');
+const cleanRoof = (type: FeatureObject['type'], v: unknown): string => (typeof v === 'string' && specOf(type).roofs?.some((r) => r.id === v) ? v : '');
 
 /** Зерно случайности из идентификатора: у каждого объекта свой рисунок, не меняющийся при правках. */
 export function seedOf(id: string): number {
@@ -192,6 +207,10 @@ export function parseFeature(raw: unknown, projectId: string): FeatureObject | n
     ...nums,
     curved: raw.curved === true && !!s.canCurve,
     color: isColor(raw.color) ? raw.color : '',
+    sign: typeof raw.sign === 'string' ? cleanSign(raw.sign) : base.sign,
+    accent: isColor(raw.accent) ? raw.accent : '',
+    roof: cleanRoof(type, raw.roof),
+    blank: s.walls && typeof raw.blank === 'string' ? cleanBlankWalls(raw.blank.split(',')).join(',') : '',
     seed: typeof raw.seed === 'number' && Number.isFinite(raw.seed) ? raw.seed >>> 0 : seedOf(raw.id),
     ...parseLifecycle(raw),
     createdAt: str(raw.createdAt, now), updatedAt: str(raw.updatedAt, now),

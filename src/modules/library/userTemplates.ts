@@ -1,5 +1,5 @@
 import { CATEGORIES, LIMITS, MATERIALS } from '@/modules/buildings/building';
-import { isFacadeStyle, resolveStyle } from '@/modules/buildings/facade';
+import { cleanBlankCells, cleanBlankWalls, isFacadeStyle, resolveStyle } from '@/modules/buildings/facade';
 import type { BuildingTemplate } from '@/modules/library/templates';
 import type { BuildingObject, BuildingMaterial, ObjectCategory } from '@/types/objects';
 
@@ -23,6 +23,8 @@ export function templateFromBuilding(b: BuildingObject, name: string, id = `user
     material: b.material,
     facadeColor: b.facadeColor,
     facadeStyle: resolveStyle(b),
+    ...(b.blankWalls?.length ? { blankWalls: [...b.blankWalls] } : {}),
+    ...(b.blankCells?.length ? { blankCells: [...b.blankCells] } : {}),
     yearBuilt: b.yearBuilt,
     user: true,
     createdAt: now,
@@ -48,6 +50,8 @@ export function parseTemplate(raw: unknown): BuildingTemplate | null {
     material: MATERIALS.includes(raw.material as BuildingMaterial) ? (raw.material as BuildingMaterial) : 'other',
     facadeColor: typeof raw.facadeColor === 'string' && HEX.test(raw.facadeColor) ? raw.facadeColor : '#a8a8a8',
     ...(isFacadeStyle(raw.facadeStyle) ? { facadeStyle: raw.facadeStyle } : {}),
+    ...(cleanBlankWalls(raw.blankWalls).length ? { blankWalls: cleanBlankWalls(raw.blankWalls) } : {}),
+    ...(cleanBlankCells(raw.blankCells).length ? { blankCells: cleanBlankCells(raw.blankCells) } : {}),
     yearBuilt: fin(raw.yearBuilt) ? clamp(Math.round(raw.yearBuilt), LIMITS.yearMin, LIMITS.yearMax) : null,
     user: true,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
