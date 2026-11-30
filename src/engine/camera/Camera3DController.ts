@@ -2,6 +2,7 @@ import type { Vec2 } from '@/types/project';
 import type { Camera, Viewport } from './camera';
 import { clampZoom } from './camera';
 import { orbitBy, panBy3D } from './orbit';
+import type { DragHandler } from './CameraController';
 
 export interface View3DHooks {
   getCamera: () => Camera;
@@ -10,6 +11,8 @@ export interface View3DHooks {
   setAngles: (a: { azimuth: number; tilt: number }) => void;
   getViewport: () => Viewport;
   onCursor: (screen: Vec2 | null) => void;
+  /** Нажатие одним указателем: вернуть жест редактирования или null (тогда — движение камеры). */
+  beginPointer?: (p: Vec2, e: PointerEvent) => DragHandler | null;
   /** Короткое касание/щелчок без перемещения. */
   onTap?: (p: Vec2, e: PointerEvent) => void;
 }
@@ -20,6 +23,7 @@ const ORBIT_DEG_PER_PX = 0.3;
 /**
  * Управление наклонной камерой.
  * Мышь: левая кнопка — сдвиг; правая/средняя или Shift+левая — вращение и наклон; колесо — масштаб.
+ * Если нажатие пришлось на ручку или выделенный объект, один указатель редактирует, а не двигает камеру.
  * Касания: один палец — сдвиг; два пальца — щипок (масштаб), поворот пальцев (азимут), общий сдвиг по вертикали (наклон).
  */
 export class Camera3DController {
@@ -27,6 +31,8 @@ export class Camera3DController {
   private start: Vec2 = { x: 0, y: 0 };
   private tapPossible = false;
   private orbiting = false;
+  private drag: DragHandler | null = null;
+  private dragMoved = false;
 
   constructor(private el: HTMLElement, private hooks: View3DHooks) {}
 
@@ -41,6 +47,7 @@ export class Camera3DController {
   }
 
   detach(): void {
+    this.cancelDrag();
     this.el.removeEventListener('wheel', this.onWheel);
     this.el.removeEventListener('pointerdown', this.onDown);
     this.el.removeEventListener('pointermove', this.onMove);
@@ -53,6 +60,11 @@ export class Camera3DController {
   private local(e: { clientX: number; clientY: number }): Vec2 {
     const r = this.el.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  private cancelDrag(): void {
+    this.drag?.cancel();
+    this.drag = null;
   }
 
   private onContextMenu = (e: Event): void => e.preventDefault();
@@ -72,19 +84,32 @@ export class Camera3DController {
       this.start = p;
       this.tapPossible = e.button === 0 && !e.shiftKey;
       this.orbiting = e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey);
+      this.dragMoved = false;
+      this.drag = this.tapPossible ? this.hooks.beginPointer?.(p, e) ?? null : null;
     } else {
+      // второй палец: правка отменяется, начинается жест камеры
+      this.cancelDrag();
       this.tapPossible = false;
       this.orbiting = false;
     }
     this.pointers.set(e.pointerId, p);
-    this.el.style.cursor = 'grabbing';
+    this.el.style.cursor = this.drag ? 'move' : 'grabbing';
   };
 
   private onMove = (e: PointerEvent): void => {
     const p = this.local(e);
     this.hooks.onCursor(p);
     if (!this.pointers.has(e.pointerId)) return;
-    if (Math.hypot(p.x - this.start.x, p.y - this.start.y) > TAP_SLOP) this.tapPossible = false;
+    const far = Math.hypot(p.x - this.start.x, p.y - this.start.y) > TAP_SLOP;
+    if (far) this.tapPossible = false;
+
+    if (this.drag && this.pointers.size === 1) {
+      this.pointers.set(e.pointerId, p);
+      // дрожание пальца при касании не должно сдвигать объект: у горизонта пиксель — это метры
+      this.dragMoved ||= far;
+      if (this.dragMoved) this.drag.move(p);
+      return;
+    }
 
     const oldPts = [...this.pointers.values()];
     this.pointers.set(e.pointerId, p);
@@ -122,7 +147,12 @@ export class Camera3DController {
   }
 
   private onUp = (e: PointerEvent): void => {
-    if (this.pointers.size === 1 && this.tapPossible) {
+    if (this.pointers.size === 1 && this.drag) {
+      const d = this.drag;
+      this.drag = null;
+      this.tapPossible = false;
+      d.end(this.local(e));
+    } else if (this.pointers.size === 1 && this.tapPossible) {
       this.tapPossible = false;
       this.hooks.onTap?.(this.local(e), e);
     }
@@ -130,6 +160,7 @@ export class Camera3DController {
   };
 
   private onCancel = (e: PointerEvent): void => {
+    this.cancelDrag();
     this.tapPossible = false;
     this.finish(e);
   };
