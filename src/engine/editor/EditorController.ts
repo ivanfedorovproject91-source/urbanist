@@ -2,7 +2,7 @@ import type { Vec2 } from '@/types/project';
 import { screenToWorld, type Camera, type Viewport } from '@/engine/camera/camera';
 import type { DragHandler } from '@/engine/camera/CameraController';
 import { dedupePoints } from '@/engine/geometry/polyline';
-import { localToWorld, rectCorners, resizeFromCorner, rotationFromPointer, roundTo, worldToLocal, snapValue, type RectGeom } from '@/engine/geometry/rect';
+import { localToWorld, rectCorners, resizeFromCorner, normalizeAngle, rotationFromPointer, roundTo, worldToLocal, snapValue, type RectGeom } from '@/engine/geometry/rect';
 import { hitHandle, hitLinearHandle } from '@/engine/editor/handles';
 import { LIMITS } from '@/modules/buildings/building';
 import { addDraftPoint, finishDraft, placeTemplate } from '@/modules/city/actions';
@@ -26,6 +26,8 @@ export interface EditorHooks {
   getSnapStep: () => number;
   setGhost: (g: RectGeom | null) => void;
   setDraftCursor: (p: Vec2 | null) => void;
+  /** Перевод «экран → земля»; по умолчанию — вид сверху (2D). 3D подставляет свой. */
+  toWorld?: (p: Vec2) => Vec2;
 }
 
 const ROTATE_SNAP_DEG = 5;
@@ -44,7 +46,7 @@ export class EditorController {
   constructor(private model: CityModel, private hooks: EditorHooks) {}
 
   private world(p: Vec2): Vec2 {
-    return screenToWorld(this.hooks.getCamera(), this.hooks.getViewport(), p);
+    return this.hooks.toWorld ? this.hooks.toWorld(p) : screenToWorld(this.hooks.getCamera(), this.hooks.getViewport(), p);
   }
 
   private snap(world: Vec2, excludeId?: string): Vec2 {
@@ -139,7 +141,7 @@ export class EditorController {
     if (!e.shiftKey) this.hooks.setSelection([]);
   }
 
-  private beginMove(ids: string[], primaryId: string, startWorld: Vec2): DragHandler {
+  beginMove(ids: string[], primaryId: string, startWorld: Vec2): DragHandler {
     const model = this.model;
     const origin = new Map<string, CityObject>();
     for (const id of ids) { const o = model.get(id); if (o) origin.set(id, o); }
@@ -166,7 +168,7 @@ export class EditorController {
     };
   }
 
-  private beginResize(id: string, cornerIndex: number): DragHandler | null {
+  beginResize(id: string, cornerIndex: number): DragHandler | null {
     const model = this.model;
     const start = model.get(id);
     const rect = start ? rectOf(start) : null;
@@ -206,17 +208,26 @@ export class EditorController {
     };
   }
 
-  private beginRotate(id: string): DragHandler | null {
+  /**
+   * Без startWorld угол берётся прямо из положения указателя (ручка 2D стоит на стороне +Y).
+   * Со startWorld объект поворачивается на тот угол, на который указатель обошёл центр, — ручка может стоять где угодно.
+   */
+  beginRotate(id: string, startWorld?: Vec2): DragHandler | null {
     const model = this.model;
     const start = model.get(id);
     const rect = start ? rectOf(start) : null;
     if (!rect) return null;
     const center = { ...rect.center };
+    const startRotation = rect.rotation;
     model.beginTransaction([id]);
     return {
       move: (p) => {
         const snap = this.hooks.getSnapStep() > 0 ? ROTATE_SNAP_DEG : 0;
-        model.preview([[id, { rotation: rotationFromPointer(center, this.world(p), snap) }]]);
+        const w = this.world(p);
+        const rotation = startWorld
+          ? normalizeAngle(snapValue(startRotation + rotationFromPointer(center, w, 0) - rotationFromPointer(center, startWorld, 0), snap))
+          : rotationFromPointer(center, w, snap);
+        model.preview([[id, { rotation }]]);
       },
       end: () => model.endTransaction('Поворот'),
       cancel: () => model.cancelTransaction(),
@@ -224,7 +235,7 @@ export class EditorController {
   }
 
   /** Перетаскивание вершины дороги или пути; insertAt — сначала вставить новую вершину (за ручку середины отрезка). */
-  private beginVertexDrag(id: string, index: number, insertAt?: Vec2): DragHandler | null {
+  beginVertexDrag(id: string, index: number, insertAt?: Vec2): DragHandler | null {
     const model = this.model;
     const start = model.get(id);
     if (!start || !hasPoints(start)) return null;

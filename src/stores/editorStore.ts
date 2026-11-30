@@ -93,9 +93,11 @@ interface EditorState {
   toggleLeft: () => void;
   toggleRight: () => void;
   setPanels: (left: boolean, right: boolean) => void;
+  /** Узкий экран: убрать панели, лежащие поверх карты. true — было что закрывать. */
+  dismissOverlayPanels: () => boolean;
 }
 
-export const useEditorStore = create<EditorState>()((set) => ({
+export const useEditorStore = create<EditorState>()((set, get) => ({
   camera: { center: { x: 0, y: 0 }, zoom: 1 },
   cursor: null,
   showGrid: true,
@@ -143,4 +145,12 @@ export const useEditorStore = create<EditorState>()((set) => ({
   toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen, rightOpen: !s.leftOpen && isCompact() ? false : s.rightOpen })),
   toggleRight: () => set((s) => ({ rightOpen: !s.rightOpen, leftOpen: !s.rightOpen && isCompact() ? false : s.leftOpen })),
   setPanels: (leftOpen, rightOpen) => set({ leftOpen, rightOpen }),
+  dismissOverlayPanels: () => {
+    const s = get();
+    if (!isCompact() || (!s.leftOpen && !s.rightOpen)) return false;
+    // набранное в поле значение применяется по потере фокуса — до того, как панель исчезнет
+    if (typeof document !== 'undefined') (document.activeElement as HTMLElement | null)?.blur?.();
+    set({ leftOpen: false, rightOpen: false });
+    return true;
+  },
 }));

@@ -7,6 +7,7 @@ import { draftMinPoints } from '@/modules/city/actions';
 import { getFeaturePreset } from '@/modules/features/catalog';
 import { presetWidth } from '@/modules/library/linearPresets';
 import { cityModel } from '@/modules/city/model';
+import { tapClosesPanels } from '@/modules/city/mapTap';
 import { useEditorStore } from '@/stores/editorStore';
 
 /** Ширина предпросмотра рисуемой линии, м. */
@@ -65,7 +66,11 @@ export function Map2DView() {
         editor.onHover(p);
       },
       beginPointer: (p, e) => editor.beginPointer(p, e),
-      onTap: (p, e) => editor.onTap(p, e),
+      onTap: (p, e) => {
+        const cam = store.getState().camera;
+        const hit = cityModel.pickAt(screenToWorld(cam, viewport(), p), (e.pointerType === 'touch' ? 8 : 3) / cam.zoom);
+        if (!tapClosesPanels(!!hit)) editor.onTap(p, e);
+      },
     });
     controller.attach();
 

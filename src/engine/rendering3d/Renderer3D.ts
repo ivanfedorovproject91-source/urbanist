@@ -14,7 +14,7 @@ import type { CityModel } from '@/modules/city/model';
 import { rectOf } from '@/modules/city/objects';
 import { featureAxis, shapeOf } from '@/modules/features/feature';
 import type { RectGeom } from '@/engine/geometry/rect';
-import type { BuildingObject } from '@/types/objects';
+import type { CityObject } from '@/types/objects';
 import type { Vec2 } from '@/types/project';
 
 export interface Render3DState {
@@ -92,6 +92,9 @@ export class Renderer3D {
   private destroyed = false;
   private observer: ResizeObserver | null = null;
   private host: HTMLElement | null = null;
+  private distance = 1;
+  /** Вызывается после изменения размеров окна: положение ручек на экране надо пересчитать. */
+  onResize: () => void = () => {};
 
   constructor(private model: CityModel) {}
 
@@ -182,6 +185,7 @@ export class Renderer3D {
     this.camera.updateProjectionMatrix();
     this.applyPose();
     this.dirty = true;
+    this.onResize();
   }
 
   setState(s: Render3DState): void {
@@ -195,6 +199,7 @@ export class Renderer3D {
     const { camera, azimuth, tilt, showGrid } = this.state;
     const pose = cameraPose(camera, azimuth, tilt, this.height);
     const d = pose.distance;
+    this.distance = d;
     this.camera.up.set(pose.up.x, pose.up.y, pose.up.z);
     this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     this.camera.near = Math.max(0.3, d * 0.02);
@@ -310,17 +315,38 @@ export class Renderer3D {
     return rayGround(r.origin, r.dir);
   }
 
-  /** Ближайшее здание под точкой экрана. Точная проверка по параллелепипедам модели. */
-  pickBuilding(p: Vec2): BuildingObject | null {
+  /** Расстояние от камеры до центра вида, м. */
+  viewDistance(): number {
+    return this.distance;
+  }
+
+  /** Точка мира → пиксели элемента; null — точка за камерой. */
+  project(x: number, y: number, z: number): Vec2 | null {
+    const v = new THREE.Vector3(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    if (v.z > -this.camera.near) return null;
+    v.applyMatrix4(this.camera.projectionMatrix);
+    return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
+  }
+
+  /**
+   * Объект под точкой экрана. Сначала объёмные — здания и отдельные предметы (по параллелепипедам модели,
+   * чтобы попадать в стену, крышу или мачту), затем то, что лежит на земле.
+   */
+  pick(p: Vec2, tolerancePx: number): CityObject | null {
     const r = this.ray(p);
-    let best: BuildingObject | null = null;
+    let best: CityObject | null = null;
     let bestD = Infinity;
     for (const o of this.model.list()) {
-      if (o.kind !== 'building') continue;
-      const d = rayBoxDistance(r.origin, r.dir, { center: o.center, length: o.length, width: o.width, rotation: o.rotation, height: totalHeight(o) });
+      const rect = rectOf(o);
+      if (!rect || !this.model.isVisible(o)) continue;
+      const height = o.kind === 'building' ? totalHeight(o) : o.kind === 'feature' ? o.height : 0;
+      // тонкие мачты и столбы получают запас по толщине, иначе в них не попасть пальцем
+      const d = rayBoxDistance(r.origin, r.dir, { center: rect.center, length: Math.max(rect.length, 1.5), width: Math.max(rect.width, 1.5), rotation: rect.rotation, height });
       if (d !== null && d < bestD) { bestD = d; best = o; }
     }
-    return best;
+    if (best) return best;
+    const g = this.groundPoint(p);
+    return g ? this.model.pickAt(g, tolerancePx / this.state.camera.zoom) : null;
   }
 
   destroy(): void {
