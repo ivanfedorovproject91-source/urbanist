@@ -1,10 +1,10 @@
 import type { TelegramWebApp, TgInsets } from './types';
 
-export type PlatformKind = 'browser' | 'telegram' | 'mock';
+export type PlatformKind = 'browser' | 'telegram' | 'vk' | 'mock';
 
 /**
- * Единственная точка контакта приложения с платформой. Остальной код
- * не обращается к window.Telegram напрямую.
+ * Единственная точка контакта приложения с платформой (Telegram, ВКонтакте, обычный сайт). Остальной код
+ * не обращается к window.Telegram и VK Bridge напрямую.
  */
 export interface PlatformBridge {
   readonly kind: PlatformKind;
@@ -22,6 +22,10 @@ export interface PlatformBridge {
   getInitData(): string;
   /** Параметр запуска (t.me/<бот>/<app>?startapp=...). Не секрет и не доказательство личности. */
   getStartParam(): string | null;
+  /** Имя пользователя для подсказки в рейтинге (только ВК: в Telegram имя есть в initData). */
+  getUserName?(): Promise<string>;
+  /** Системное окно «Поделиться ссылкой»; false — не получилось. */
+  shareLink?(link: string): Promise<boolean>;
 }
 
 /** Цвета окна Telegram согласованы с интерфейсом (карта остаётся в собственной графитовой палитре). */
@@ -118,5 +122,11 @@ export function createTelegramBridge(tg: TelegramWebApp, setCssVar: (name: strin
 
     getInitData: () => tg.initData,
     getStartParam: () => tg.initDataUnsafe?.start_param ?? null,
+
+    async shareLink(link) {
+      if (!supports('6.1') || !tg.openTelegramLink) return false;
+      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}`);
+      return true;
+    },
   };
 }

@@ -39,6 +39,8 @@ interface EditorState {
   camera: Camera;
   /** Позиция курсора в мировых координатах (метры) или null. */
   cursor: Vec2 | null;
+  /** Прогулка по чужому городу: смотреть можно, менять объекты нельзя. */
+  readOnly: boolean;
   showGrid: boolean;
   greenGround: boolean;
   tool: Tool;
@@ -100,6 +102,7 @@ interface EditorState {
 export const useEditorStore = create<EditorState>()((set, get) => ({
   camera: { center: { x: 0, y: 0 }, zoom: 1 },
   cursor: null,
+  readOnly: false,
   showGrid: true,
   greenGround: true,
   tool: 'select',

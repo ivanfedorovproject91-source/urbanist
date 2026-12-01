@@ -2,6 +2,8 @@ import { BuildingForm } from '@/components/BuildingForm';
 import { FeatureForm } from '@/components/FeatureForm';
 import { DistrictForm, EnterpriseForm } from '@/components/AreaForms';
 import { CityStatsPanel } from '@/components/CityStatsPanel';
+import { CityRatingCard } from '@/components/rating/CityRatingCard';
+import { useNavigate } from 'react-router-dom';
 import { RailwayForm, RoadForm } from '@/components/LinearForms';
 import { cityModel } from '@/modules/city/model';
 import { useCityStore } from '@/stores/cityStore';
@@ -24,6 +26,8 @@ export function RightPanel() {
   const projectName = useProjectStore((s) => s.project?.name ?? '');
   const rename = useProjectStore((s) => s.renameProject);
   const selection = useEditorStore((s) => s.selection);
+  const projectId = useProjectStore((s) => s.project?.id);
+  const navigate = useNavigate();
   useCityStore((s) => s.revision);
   const single = selection.length === 1 ? cityModel.get(selection[0]) : undefined;
   if (!passport) return null;
@@ -55,6 +59,13 @@ export function RightPanel() {
           </div>
         )}
       </section>
+
+      {selection.length === 0 && projectId && (
+        <section>
+          <h3 className={h}>Рейтинг</h3>
+          <CityRatingCard key={projectId} projectId={projectId} live onOpenProject={(id) => navigate(`/project/${id}`)} />
+        </section>
+      )}
 
       {selection.length === 0 && (
         <section className="space-y-3">

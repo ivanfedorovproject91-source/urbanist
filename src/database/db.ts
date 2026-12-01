@@ -6,6 +6,8 @@ import type { Cursor, OutboxEntry } from '@/modules/cloud/sync';
 
 export interface OutboxRow extends OutboxEntry { key: string; queuedAt: string }
 export interface CursorRow { key: string; cursor: Cursor }
+/** Сведения о городе в общем рейтинге: публикация, копия соавтора. Только на этом устройстве, в облако не уходят. */
+export interface RatingMetaRow { key: string; value: unknown }
 
 /**
  * Локальная база (IndexedDB).
@@ -13,6 +15,7 @@ export interface CursorRow { key: string; cursor: Cursor }
  * v3: пользовательские шаблоны зданий.
  * v4: очередь отправки в облако (outbox) и курсоры получения изменений. При обновлении с версии 3 существующие
  *     данные сразу ставятся в очередь, поэтому при первом входе в облако отправляется всё накопленное.
+ * v5: сведения об общем рейтинге.
  */
 export class UrbanistDB extends Dexie {
   projects!: Table<CityProject, string>;
@@ -21,6 +24,7 @@ export class UrbanistDB extends Dexie {
   templates!: Table<BuildingTemplate, string>;
   outbox!: Table<OutboxRow, string>;
   syncCursors!: Table<CursorRow, string>;
+  ratingMeta!: Table<RatingMetaRow, string>;
 
   constructor(name = 'urbanist') {
     super(name);
@@ -43,6 +47,7 @@ export class UrbanistDB extends Dexie {
         for (const t of await tx.table('templates').toArray()) rows.push({ key: `templates:${t.id}`, table: 'templates', id: t.id, projectId: null, op: 'put', queuedAt: now });
         if (rows.length > 0) await tx.table('outbox').bulkPut(rows);
       });
+    this.version(5).stores({ ratingMeta: 'key' });
   }
 }
 
