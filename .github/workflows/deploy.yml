@@ -34,6 +34,10 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_TELEGRAM_BOT_LINK: ${{ vars.VITE_TELEGRAM_BOT_LINK }}
+          # Общий рейтинг: адрес веб-приложения Google Apps Script (docs/RATING.md) — публичный адрес, не секрет.
+          VITE_RATING_URL: ${{ vars.VITE_RATING_URL }}
+          # ВКонтакте: номер мини-приложения, нужен для ссылок «Поделиться» (docs/VK.md).
+          VITE_VK_APP_ID: ${{ vars.VITE_VK_APP_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

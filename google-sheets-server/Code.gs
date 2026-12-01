@@ -1,0 +1,2393 @@
+// СГЕНЕРИРОВАННЫЙ ФАЙЛ — не редактировать. Исходники: server/, сборка: npm run build:server
+// Сервер общего рейтинга URBANIST для Google Таблиц. Инструкция: docs/RATING.md
+"use strict";
+var UrbanistServer = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+  var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+
+  // server/gas.ts
+  var gas_exports = {};
+  __export(gas_exports, {
+    doGet: () => doGet,
+    doPost: () => doPost,
+    setup: () => setup
+  });
+
+  // src/engine/geometry/rect.ts
+  var rad = (deg) => deg * Math.PI / 180;
+  var roundTo = (v, digits) => {
+    const k = Math.pow(10, digits);
+    const r = Math.round(v * k) / k;
+    return Object.is(r, -0) ? 0 : r;
+  };
+  function normalizeAngle(deg) {
+    const a = (deg % 360 + 360) % 360;
+    return a >= 360 ? 0 : a;
+  }
+  function localToWorld(r, l) {
+    const t = rad(r.rotation);
+    const c = Math.cos(t);
+    const s2 = Math.sin(t);
+    return { x: r.center.x + l.x * c - l.y * s2, y: r.center.y + l.x * s2 + l.y * c };
+  }
+  function worldToLocal(r, p) {
+    const t = rad(r.rotation);
+    const c = Math.cos(t);
+    const s2 = Math.sin(t);
+    const dx = p.x - r.center.x;
+    const dy = p.y - r.center.y;
+    return { x: dx * c + dy * s2, y: -dx * s2 + dy * c };
+  }
+  function rectCorners(r) {
+    const hl = r.length / 2;
+    const hw = r.width / 2;
+    return [
+      localToWorld(r, { x: -hl, y: -hw }),
+      localToWorld(r, { x: hl, y: -hw }),
+      localToWorld(r, { x: hl, y: hw }),
+      localToWorld(r, { x: -hl, y: hw })
+    ];
+  }
+  function pointInRect(r, p, tolerance = 0) {
+    const l = worldToLocal(r, p);
+    return Math.abs(l.x) <= r.length / 2 + tolerance && Math.abs(l.y) <= r.width / 2 + tolerance;
+  }
+
+  // src/engine/geometry/polyline.ts
+  var dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  function dedupePoints(pts, eps = 1e-6) {
+    const out = [];
+    for (const p of pts) {
+      if (out.length === 0 || dist(out[out.length - 1], p) > eps) out.push({ x: p.x, y: p.y });
+    }
+    return out;
+  }
+  function ring(pts) {
+    const p = dedupePoints(pts);
+    if (p.length > 1 && dist(p[0], p[p.length - 1]) <= 1e-6) p.pop();
+    return p;
+  }
+  function polylineLength(pts, closed = false) {
+    let len = 0;
+    for (let i = 0; i + 1 < pts.length; i++) len += dist(pts[i], pts[i + 1]);
+    if (closed && pts.length > 2) len += dist(pts[pts.length - 1], pts[0]);
+    return len;
+  }
+  function smoothPolyline(pts, closed = false, perSpan = 8) {
+    const p = closed ? ring(pts) : dedupePoints(pts);
+    const n = p.length;
+    if (n < 3) return p;
+    const at = (i) => closed ? p[(i % n + n) % n] : p[Math.max(0, Math.min(n - 1, i))];
+    const spans = closed ? n : n - 1;
+    const out = [];
+    for (let s2 = 0; s2 < spans; s2++) {
+      const p0 = at(s2 - 1);
+      const p1 = at(s2);
+      const p2 = at(s2 + 1);
+      const p3 = at(s2 + 2);
+      for (let k = 0; k < perSpan; k++) {
+        const t = k / perSpan;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const f2 = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push({ x: f2(p0.x, p1.x, p2.x, p3.x), y: f2(p0.y, p1.y, p2.y, p3.y) });
+      }
+    }
+    if (!closed) out.push({ x: p[n - 1].x, y: p[n - 1].y });
+    return out;
+  }
+
+  // src/engine/geometry/polygon.ts
+  function ring2(pts) {
+    const p = dedupePoints(pts);
+    if (p.length > 1 && Math.hypot(p[0].x - p[p.length - 1].x, p[0].y - p[p.length - 1].y) <= 1e-6) p.pop();
+    return p;
+  }
+  function polygonArea(pts) {
+    const p = ring2(pts);
+    let s2 = 0;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i];
+      const b = p[(i + 1) % p.length];
+      s2 += a.x * b.y - b.x * a.y;
+    }
+    return Math.abs(s2) / 2;
+  }
+  function pointInPolygon(pt, pts) {
+    const p = ring2(pts);
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const a = p[i];
+      const b = p[j];
+      if (a.y > pt.y !== b.y > pt.y && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+
+  // src/modules/city/lifecycle.ts
+  var YEAR_MIN = 1e3;
+  var YEAR_MAX = 2200;
+  var HISTORY_MAX = 5e3;
+  var fin = (v) => typeof v === "number" && Number.isFinite(v);
+  var year = (v) => fin(v) ? Math.min(YEAR_MAX, Math.max(YEAR_MIN, Math.round(v))) : null;
+  function sanitizeLifecycle(p) {
+    const out = { ...p };
+    for (const k of ["yearBuilt", "yearReconstructed", "yearClosed", "yearDemolished"]) {
+      if (out[k] !== void 0) out[k] = year(out[k]);
+    }
+    if (out.history !== void 0) out.history = String(out.history).slice(0, HISTORY_MAX);
+    return out;
+  }
+  function parseLifecycle(raw) {
+    return {
+      yearBuilt: year(raw.yearBuilt),
+      yearReconstructed: year(raw.yearReconstructed),
+      yearClosed: year(raw.yearClosed),
+      yearDemolished: year(raw.yearDemolished),
+      history: typeof raw.history === "string" ? raw.history.slice(0, HISTORY_MAX) : ""
+    };
+  }
+
+  // src/modules/areas/areas.ts
+  var DISTRICT_TYPES = [
+    "historic",
+    "old-residential",
+    "khrushchev",
+    "modern",
+    "industrial",
+    "factory-zone",
+    "private",
+    "suburb",
+    "dacha",
+    "transport-hub",
+    "warehouse"
+  ];
+  var SIGNIFICANCES = ["local", "regional", "national"];
+  var AREA_LIMITS = { maxPoints: 5e3, coordMax: 1e6, countMax: 1e8, textMax: 5e3 };
+  var clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+  function cleanPolygon(raw) {
+    const ok = raw.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).slice(0, AREA_LIMITS.maxPoints);
+    const pts = dedupePoints(ok.map((p) => ({ x: roundTo(clamp(p.x, -AREA_LIMITS.coordMax, AREA_LIMITS.coordMax), 6), y: roundTo(clamp(p.y, -AREA_LIMITS.coordMax, AREA_LIMITS.coordMax), 6) })));
+    if (pts.length > 1 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) <= 1e-6) pts.pop();
+    return pts.length >= 3 ? pts : null;
+  }
+  var count = (v) => typeof v === "number" && Number.isFinite(v) ? clamp(Math.round(v), 0, AREA_LIMITS.countMax) : null;
+  var text = (v) => v.slice(0, AREA_LIMITS.textMax);
+  var isRec = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  var str = (v, d) => typeof v === "string" ? v : d;
+  var oneOf = (v, list, d) => list.includes(v) ? v : d;
+  function readPolygon(raw) {
+    if (!Array.isArray(raw)) return null;
+    return cleanPolygon(raw.filter((p) => isRec(p) && typeof p.x === "number" && typeof p.y === "number"));
+  }
+  var meta = (raw) => {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    return {
+      createdAt: str(raw.createdAt, now),
+      updatedAt: str(raw.updatedAt, now),
+      rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0,
+      deletedAt: typeof raw.deletedAt === "string" ? raw.deletedAt : null
+    };
+  };
+  function parseDistrict(raw, projectId) {
+    if (!isRec(raw) || raw.kind !== "district" || typeof raw.id !== "string" || raw.id === "" || raw.projectId !== projectId) return null;
+    const points = readPolygon(raw.points);
+    if (!points) return null;
+    return {
+      id: raw.id,
+      projectId,
+      kind: "district",
+      name: str(raw.name, "Район") || "Район",
+      districtType: oneOf(raw.districtType, DISTRICT_TYPES, "old-residential"),
+      points,
+      description: text(str(raw.description, "")),
+      residentsOverride: count(typeof raw.residentsOverride === "number" ? raw.residentsOverride : null),
+      ...parseLifecycle(raw),
+      ...meta(raw)
+    };
+  }
+  function parseEnterprise(raw, projectId) {
+    if (!isRec(raw) || raw.kind !== "enterprise" || typeof raw.id !== "string" || raw.id === "" || raw.projectId !== projectId) return null;
+    const points = readPolygon(raw.points);
+    if (!points) return null;
+    return {
+      id: raw.id,
+      projectId,
+      kind: "enterprise",
+      name: str(raw.name, "Предприятие") || "Предприятие",
+      production: text(str(raw.production, "")),
+      points,
+      employees: count(typeof raw.employees === "number" ? raw.employees : null),
+      products: text(str(raw.products, "")),
+      capacity: text(str(raw.capacity, "")),
+      significance: oneOf(raw.significance, SIGNIFICANCES, "local"),
+      railNote: text(str(raw.railNote, "")),
+      description: text(str(raw.description, "")),
+      ...parseLifecycle(raw),
+      ...meta(raw)
+    };
+  }
+
+  // src/modules/library/templates.ts
+  var tpl = (id, name, category, length, width, floors, floorHeight, sections, entrances, material, facadeColor, yearBuilt, note) => ({ id, name, category, length, width, floors, floorHeight, sections, entrances, material, facadeColor, yearBuilt, ...note ? { note } : {} });
+  var SHAPE_NOTE = "Выделение и изменение размеров — по описанному прямоугольнику.";
+  var HEIGHT_NOTE = "Высота задана как этажи × высота этажа (условно).";
+  var BUILDING_TEMPLATES = [
+    // ---- жилые ----
+    tpl("khrushchevka-4", "Хрущёвка, 4 этажа", "residential", 60, 12, 4, 2.8, 4, 4, "brick", "#b9a278", 1960),
+    tpl("khrushchevka-5", "Хрущёвка, 5 этажей", "residential", 60, 12, 5, 2.8, 4, 4, "panel", "#bdbcb4", 1962),
+    tpl("panel-5", "Панельный дом, 5 этажей", "residential", 64, 12, 5, 2.8, 4, 4, "panel", "#c3beb0", 1968),
+    tpl("panel-9", "Панельный дом, 9 этажей", "residential", 70, 12, 9, 2.8, 4, 4, "panel", "#b9bab6", 1975),
+    tpl("panel-12", "Панельный дом, 12 этажей", "residential", 60, 12, 12, 2.8, 3, 3, "panel", "#c2bcae", 1980),
+    tpl("panel-16", "Панельный дом, 16 этажей", "residential", 48, 12, 16, 2.8, 3, 3, "panel", "#b4b9bb", 1985),
+    tpl("panel-17", "Панельный дом, 17 этажей", "residential", 48, 12, 17, 2.8, 3, 3, "panel", "#bfbdb4", 1990),
+    tpl("brick-five", "Кирпичная пятиэтажка", "residential", 64, 12, 5, 2.8, 4, 4, "brick", "#d6ccb6", 1968),
+    { ...tpl("brick-nine", "Кирпичная девятиэтажка", "residential", 96, 13, 9, 2.8, 5, 5, "brick", "#b9a084", 1978, "Торцы без окон; вернуть их можно в свойствах дома, в разделе «Окна и глухие стены»."), blankWalls: ["left", "right"] },
+    tpl("brick-tower-17", "Кирпичная многоэтажка, 17 этажей", "residential", 66, 16, 17, 2.9, 4, 4, "brick", "#e0c68c", 2012),
+    tpl("brick-residential", "Кирпичный жилой дом", "residential", 70, 14, 5, 3, 4, 5, "brick", "#a8705a", 1955),
+    tpl("brezhnevka", "Брежневка", "residential", 66, 13, 9, 2.8, 4, 4, "brick", "#c9a165", 1972),
+    tpl("modern-apartment", "Современный многоквартирный дом", "residential", 80, 18, 12, 3, 4, 4, "monolith", "#d3cfc4", 2015),
+    tpl("highrise", "Высотное здание", "residential", 45, 25, 25, 3, 1, 4, "monolith", "#c5c8c9", 2010),
+    tpl("skyscraper", "Небоскрёб", "residential", 50, 50, 60, 3.6, 1, 6, "monolith", "#7f99ad", 2015),
+    tpl("custom-rect", "Произвольное здание (прямоугольник)", "residential", 20, 10, 3, 3, 1, 1, "brick", "#b4a695", null),
+    // ---- общественные ----
+    tpl("school", "Школа", "public", 70, 20, 3, 3.6, 1, 2, "brick", "#c9ae86", 1975),
+    tpl("kindergarten", "Детский сад", "public", 40, 14, 2, 3.3, 1, 2, "panel", "#cfc3a0", 1978),
+    tpl("hospital", "Больница", "public", 90, 20, 5, 3.6, 1, 2, "brick", "#cfc8b6", 1970),
+    tpl("polyclinic", "Поликлиника", "public", 60, 18, 4, 3.6, 1, 2, "brick", "#c6bda9", 1975),
+    tpl("culture-house", "Дом культуры", "public", 50, 30, 2, 5, 1, 3, "other", "#d2bd8e", 1965),
+    tpl("cinema", "Кинотеатр", "public", 45, 30, 2, 5.5, 1, 2, "other", "#c9bfa9", 1968),
+    tpl("mall", "Торговый центр", "public", 120, 80, 3, 5, 1, 6, "monolith", "#c4c5c3", 2005),
+    tpl("administration", "Здание администрации", "public", 50, 18, 4, 3.6, 1, 2, "other", "#cdb98f", 1962),
+    tpl("sports-complex", "Спортивный комплекс", "public", 80, 50, 1, 10, 1, 4, "metal", "#b4bcc1", 1985),
+    tpl("fire-station", "Пожарное депо", "public", 40, 20, 2, 4, 1, 1, "brick", "#a5604f", 1960),
+    // ---- промышленные ----
+    tpl("factory-building", "Заводской корпус", "industrial", 120, 40, 3, 6, 1, 2, "brick", "#98705c", 1955),
+    tpl("workshop", "Производственный цех", "industrial", 90, 30, 1, 10, 1, 2, "metal", "#9aa0a3", 1970),
+    tpl("warehouse", "Склад", "industrial", 80, 30, 1, 8, 1, 1, "metal", "#a6a8a6", 1980),
+    tpl("hangar", "Ангар", "industrial", 60, 40, 1, 10, 1, 1, "metal", "#9ea4a8", 1985),
+    tpl("boiler-house", "Котельная", "industrial", 24, 16, 1, 8, 1, 1, "brick", "#9c7a66", 1968),
+    tpl("chp", "ТЭЦ", "industrial", 150, 60, 4, 10, 1, 2, "brick", "#99897a", 1960),
+    tpl("substation", "Трансформаторная подстанция", "industrial", 8, 6, 1, 4, 1, 1, "brick", "#a98a70", 1975),
+    tpl("chimney", "Заводская труба", "industrial", 6, 6, 12, 5, 1, 1, "brick", "#9a6553", 1960, `${HEIGHT_NOTE} ${SHAPE_NOTE}`),
+    tpl("tank", "Резервуар", "industrial", 20, 20, 2, 6, 1, 1, "metal", "#b2b6b6", 1975, `${HEIGHT_NOTE} ${SHAPE_NOTE}`),
+    tpl("pump-station", "Насосная станция", "industrial", 15, 10, 1, 5, 1, 1, "brick", "#a2907c", 1970),
+    tpl("rail-warehouse", "Железнодорожный склад", "industrial", 100, 25, 1, 8, 1, 2, "brick", "#94604e", 1950),
+    tpl("logistics-complex", "Логистический комплекс", "industrial", 200, 100, 2, 6, 1, 4, "metal", "#c2c5c6", 2012),
+    // ---- транспортные (здания) ----
+    tpl("railway-station", "Железнодорожный вокзал", "transport", 100, 30, 3, 6, 1, 4, "other", "#cdb384", 1955),
+    tpl("passenger-station", "Станция (пассажирская)", "transport", 40, 14, 2, 4, 1, 2, "other", "#c9b795", 1960),
+    tpl("depot", "Депо", "transport", 120, 30, 1, 10, 1, 2, "brick", "#9b6f5b", 1958),
+    tpl("bus-stop", "Автобусная остановка", "transport", 6, 2.5, 1, 3, 1, 1, "metal", "#5f7686", 1980),
+    tpl("platform-passenger", "Пассажирская платформа", "transport", 200, 5, 1, 1.1, 1, 1, "monolith", "#9a9b99", null, "Высота платформы 1,1 м. Ставьте рядом с путями; поворот — кнопкой или клавишей R."),
+    tpl("platform-island", "Островная платформа", "transport", 200, 9, 1, 1.1, 1, 1, "monolith", "#949593", null, "Между двумя путями; поворот — кнопкой или клавишей R."),
+    tpl("platform-cargo", "Грузовая платформа", "transport", 100, 12, 1, 1.2, 1, 1, "monolith", "#8f908e", null),
+    tpl("bus-station", "Автовокзал", "transport", 60, 25, 2, 4.5, 1, 3, "other", "#c7bda8", 1972)
+  ];
+
+  // src/modules/buildings/facade.ts
+  var FACADE_STYLES = [
+    // жилые
+    "khrushchev-brick",
+    "khrushchev-panel",
+    "brick-five",
+    "brick-nine",
+    "brick-tower",
+    "panel-low",
+    "panel-high",
+    "brezhnev",
+    "stalin",
+    "modern",
+    "tower",
+    "skyscraper",
+    "house",
+    // общественные
+    "school",
+    "hospital",
+    "civic",
+    "palace",
+    "cinema",
+    "mall",
+    "sports",
+    "fire",
+    // промышленные
+    "factory",
+    "workshop",
+    "warehouse",
+    "logistics",
+    "hangar",
+    "chp",
+    "boiler",
+    "substation",
+    "chimney",
+    "tank",
+    // транспортные
+    "station",
+    "bus-station",
+    "depot",
+    "bus-stop",
+    "platform"
+  ];
+  var isFacadeStyle = (v) => typeof v === "string" && FACADE_STYLES.includes(v);
+  var SLATE = "#8f9390";
+  var RUST = "#7d4a3c";
+  var BITUMEN = "#55585b";
+  var LIGHT_METAL = "#8d969c";
+  var spec = (roof, roofColor, window, bay, winW, winH, residential = false, balconies = "none", plinth = "#5f5a55") => ({ roof, roofColor, window, bay, winW, winH, residential, balconies, plinth });
+  var STYLE_SPECS = {
+    "khrushchev-brick": spec("hip", SLATE, "old", 3, 0.46, 0.52, true, "balcony", "#7a4638"),
+    "khrushchev-panel": spec("flat", BITUMEN, "old", 3, 0.5, 0.52, true, "balcony", "#6a655f"),
+    "brick-five": spec("hip", "#4f4a46", "plastic", 3.2, 0.44, 0.54, true, "balcony", "#8a4a40"),
+    "brick-nine": spec("flat", BITUMEN, "plastic", 3.1, 0.5, 0.52, true, "none", "#7c3f36"),
+    "brick-tower": spec("flat", BITUMEN, "plastic", 3.2, 0.42, 0.55, true, "loggia", "#6f4438"),
+    "panel-low": spec("flat", BITUMEN, "old", 3.2, 0.52, 0.52, true, "balcony"),
+    "panel-high": spec("flat", BITUMEN, "plastic", 3.2, 0.52, 0.54, true, "loggia"),
+    brezhnev: spec("flat", BITUMEN, "plastic", 3.3, 0.42, 0.55, true, "loggia", "#74604d"),
+    stalin: spec("hip", RUST, "tall", 3.5, 0.4, 0.62, true, "balcony", "#6d625a"),
+    modern: spec("flat", BITUMEN, "wide", 3.6, 0.62, 0.66, true, "loggia", "#46494d"),
+    tower: spec("flat", BITUMEN, "wide", 3.4, 0.68, 0.64, true, "none", "#4a4d52"),
+    skyscraper: spec("flat", BITUMEN, "curtain", 2.4, 1, 1, false, "none", "#3c4046"),
+    house: spec("hip", RUST, "old", 3.2, 0.42, 0.5, true, "none"),
+    school: spec("flat", BITUMEN, "wide", 3.8, 0.74, 0.58),
+    hospital: spec("flat", BITUMEN, "plastic", 3.4, 0.54, 0.56),
+    civic: spec("hip", LIGHT_METAL, "tall", 3.6, 0.44, 0.62),
+    palace: spec("gable", RUST, "tall", 4.2, 0.42, 0.64, false, "none", "#7c746a"),
+    cinema: spec("flat", BITUMEN, "ribbon", 4, 1, 0.5),
+    mall: spec("flat", "#6b6f73", "ribbon", 6, 1, 0.3, false, "none", "#45484c"),
+    sports: spec("arch", LIGHT_METAL, "ribbon", 4, 1, 0.22),
+    fire: spec("hip", RUST, "old", 3.4, 0.44, 0.52, false, "none", "#58504b"),
+    factory: spec("flat", BITUMEN, "industrial", 6, 0.62, 0.66),
+    workshop: spec("gable", LIGHT_METAL, "ribbon", 6, 1, 0.2),
+    warehouse: spec("gable", LIGHT_METAL, "none", 8, 0, 0),
+    logistics: spec("flat", "#8b9094", "none", 8, 0, 0),
+    hangar: spec("arch", LIGHT_METAL, "none", 8, 0, 0),
+    chp: spec("flat", BITUMEN, "industrial", 7, 0.5, 0.8),
+    boiler: spec("flat", BITUMEN, "industrial", 5, 0.5, 0.55),
+    substation: spec("flat", BITUMEN, "none", 3, 0, 0),
+    chimney: spec("round", "#4a4442", "none", 3, 0, 0),
+    tank: spec("round", "#8e979d", "none", 3, 0, 0),
+    station: spec("hip", LIGHT_METAL, "tall", 4.2, 0.46, 0.66, false, "none", "#6f675d"),
+    "bus-station": spec("flat", BITUMEN, "ribbon", 4, 1, 0.55),
+    depot: spec("gable", SLATE, "industrial", 6, 0.55, 0.6),
+    "bus-stop": spec("canopy", "#5b6872", "none", 3, 0, 0),
+    platform: spec("none", "#8d9092", "none", 5, 0, 0)
+  };
+  var WALL_SIDES = ["front", "back", "left", "right"];
+  var MAX_BLANK_CELLS = 4e3;
+  var CELL = /^(front|back|left|right):(\d{1,3}):(\d{1,3})$/;
+  var cleanBlankWalls = (v) => Array.isArray(v) ? WALL_SIDES.filter((s2) => v.includes(s2)) : [];
+  var cleanBlankCells = (v) => Array.isArray(v) ? [...new Set(v.filter((c) => typeof c === "string" && CELL.test(c)))].slice(0, MAX_BLANK_CELLS) : [];
+
+  // src/modules/features/catalog.ts
+  var P = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: "", sign: "", accent: "", roof: "", blank: "" };
+  var f = (label, min, max) => ({ label, min, max });
+  var height = (min, max, label = "Высота, м") => f(label, min, max);
+  var spec2 = (s2) => {
+    var _a;
+    return { ...s2, defaults: { ...P, ...s2.defaults }, fields: (_a = s2.fields) != null ? _a : {} };
+  };
+  var point = (name, layer, tab, size, lim = {}, extra = {}) => {
+    var _a, _b;
+    const fields = {};
+    if (lim.l) fields.length = f((_a = lim.l[2]) != null ? _a : "Длина, м", lim.l[0], lim.l[1]);
+    if (lim.w) fields.width = f((_b = lim.w[2]) != null ? _b : "Ширина, м", lim.w[0], lim.w[1]);
+    if (lim.h) fields.height = height(lim.h[0], lim.h[1], lim.h[2]);
+    return spec2({ name, layer, tab, shape: "point", defaults: { length: size[0], width: size[1], height: size[2] }, fields, ...extra });
+  };
+  var TREE_SPECIES = [
+    { id: "birch", name: "Берёза", set: { height: 16, length: 7, width: 7 } },
+    { id: "linden", name: "Липа", set: { height: 14, length: 9, width: 9 } },
+    { id: "poplar", name: "Тополь пирамидальный", set: { height: 20, length: 5, width: 5 } },
+    { id: "maple", name: "Клён", set: { height: 12, length: 8, width: 8 } },
+    { id: "willow", name: "Ива плакучая", set: { height: 11, length: 10, width: 10 } },
+    { id: "apple", name: "Яблоня", set: { height: 5, length: 5, width: 5 } },
+    { id: "spruce", name: "Ель", set: { height: 17, length: 6, width: 6 } },
+    { id: "pine", name: "Сосна", set: { height: 20, length: 7, width: 7 } },
+    { id: "bush", name: "Куст", set: { height: 1.8, length: 2.4, width: 2.4 } }
+  ];
+  var FEATURE_SPECS = {
+    // ---------- природа ----------
+    tree: spec2({
+      name: "Дерево",
+      shape: "point",
+      layer: "nature",
+      tab: "nature",
+      square: true,
+      variantLabel: "Порода",
+      variants: TREE_SPECIES,
+      defaults: { length: 7, width: 7, height: 16 },
+      fields: { height: height(0.5, 40), length: f("Диаметр кроны, м", 0.6, 25) }
+    }),
+    treeRow: spec2({
+      name: "Аллея",
+      shape: "line",
+      layer: "nature",
+      tab: "nature",
+      canCurve: true,
+      variantLabel: "Порода",
+      variants: TREE_SPECIES.map((v) => ({ id: v.id, name: v.name, set: { height: v.set.height } })),
+      defaults: { height: 14, spacing: 8, width: 6 },
+      fields: { height: height(0.5, 35), spacing: f("Шаг посадки, м", 1, 40) }
+    }),
+    forest: spec2({
+      name: "Лес",
+      shape: "area",
+      layer: "nature",
+      tab: "nature",
+      canCurve: true,
+      variantLabel: "Состав",
+      variants: [
+        { id: "mixed", name: "Смешанный лес", set: { height: 18, density: 0.65 } },
+        { id: "birch", name: "Берёзовая роща", set: { height: 17, density: 0.5 } },
+        { id: "spruce", name: "Ельник", set: { height: 18, density: 0.75 } },
+        { id: "pine", name: "Сосновый бор", set: { height: 22, density: 0.6 } },
+        { id: "park", name: "Парк", set: { height: 13, density: 0.25 } },
+        { id: "bush", name: "Кустарник", set: { height: 2, density: 0.6 } }
+      ],
+      defaults: { height: 18, density: 0.65, curved: true },
+      fields: { height: height(1, 35, "Высота деревьев, м"), density: f("Густота, %", 0.05, 1) },
+      note: "Деревья расставляются сами и не растут на зданиях, дорогах и в воде."
+    }),
+    river: spec2({
+      name: "Река",
+      shape: "line",
+      layer: "nature",
+      tab: "nature",
+      canCurve: true,
+      defaults: { width: 40, beach: 6, curved: true },
+      fields: { width: f("Ширина русла, м", 2, 600), beach: f("Песчаный берег, м (0 — без песка)", 0, 80) }
+    }),
+    lake: spec2({
+      name: "Озеро",
+      shape: "area",
+      layer: "nature",
+      tab: "nature",
+      canCurve: true,
+      defaults: { beach: 5, curved: true },
+      fields: { beach: f("Песчаный берег, м (0 — без песка)", 0, 100) }
+    }),
+    sand: spec2({ name: "Песчаный пляж", shape: "area", layer: "nature", tab: "nature", canCurve: true, defaults: { curved: true } }),
+    quarry: spec2({
+      name: "Песчаный карьер",
+      shape: "area",
+      layer: "nature",
+      tab: "nature",
+      canCurve: true,
+      defaults: { height: 14, curved: true },
+      fields: { height: height(2, 80, "Глубина, м") },
+      note: "Уступы, съезд, экскаватор, самосвалы и отвалы песка появляются сами, если хватает места."
+    }),
+    meadow: spec2({
+      name: "Луг",
+      shape: "area",
+      layer: "nature",
+      tab: "nature",
+      canCurve: true,
+      variantLabel: "Вид",
+      variants: [{ id: "flowers", name: "Луг с цветами" }, { id: "grass", name: "Газон" }, { id: "swamp", name: "Болото" }],
+      defaults: { curved: true }
+    }),
+    field: spec2({
+      name: "Поле",
+      shape: "area",
+      layer: "nature",
+      tab: "nature",
+      canCurve: true,
+      variantLabel: "Вид",
+      variants: [{ id: "wheat", name: "Пшеничное поле" }, { id: "plowed", name: "Пашня" }, { id: "beds", name: "Огороды" }]
+    }),
+    sandPile: point("Отвал песка", "nature", "nature", [10, 10, 4], { l: [2, 80, "Диаметр, м"], h: [0.5, 30] }, { square: true }),
+    // ---------- покрытия и дорожки ----------
+    surface: spec2({
+      name: "Площадь с покрытием",
+      shape: "area",
+      layer: "yards",
+      tab: "surfaces",
+      canCurve: true,
+      variantLabel: "Покрытие",
+      variants: [
+        { id: "grass", name: "Трава" },
+        { id: "flowers", name: "Цветы" },
+        { id: "sand", name: "Песок" },
+        { id: "mud", name: "Грязь" },
+        { id: "asphalt", name: "Асфальт" },
+        { id: "cobble", name: "Брусчатка" },
+        { id: "tile", name: "Тротуарная плитка" },
+        { id: "parking", name: "Асфальт с разметкой стоянки" },
+        { id: "dirt", name: "Грунт" },
+        { id: "rubber", name: "Резиновое покрытие" }
+      ],
+      defaults: { density: 0.6 },
+      fields: { density: f("Густота травы, цветов, луж, %", 0.05, 1) },
+      note: "Поставьте точки по краю площади. Покрытие можно поменять в любой момент."
+    }),
+    path: spec2({
+      name: "Дорожка",
+      shape: "line",
+      layer: "yards",
+      tab: "surfaces",
+      canCurve: true,
+      variantLabel: "Покрытие",
+      variants: [
+        { id: "dirt", name: "Тропинка", set: { width: 1.2 } },
+        { id: "asphalt", name: "Пешеходная дорога (асфальт)", set: { width: 2.5 } },
+        { id: "cobble", name: "Брусчатая дорога", set: { width: 4 } },
+        { id: "tile", name: "Плиточная дорожка", set: { width: 2.5 } }
+      ],
+      defaults: { width: 2.5 },
+      fields: { width: f("Ширина, м", 0.4, 30) }
+    }),
+    // ---------- заборы ----------
+    fence: spec2({
+      name: "Забор",
+      shape: "line",
+      layer: "yards",
+      tab: "fences",
+      canCurve: true,
+      hasColor: true,
+      variantLabel: "Тип забора",
+      variants: [
+        { id: "po2", name: "Бетонный ПО-2 («ромбы»)", set: { height: 2.2 } },
+        { id: "profnastil", name: "Профнастил", set: { height: 2 } },
+        { id: "picket", name: "Штакетник", set: { height: 1.4 } },
+        { id: "planks", name: "Глухой дощатый", set: { height: 2 } },
+        { id: "rabitz", name: "Сетка-рабица", set: { height: 1.8 } },
+        { id: "forged", name: "Кованая ограда", set: { height: 1.8 } },
+        { id: "low", name: "Дворовая оградка", set: { height: 0.5 } },
+        { id: "barbed", name: "Бетонный с колючей проволокой", set: { height: 2.5 } }
+      ],
+      defaults: { height: 2.2, width: 0.3 },
+      fields: { height: height(0.2, 6) },
+      note: "Секции и столбы добавляются по длине забора. Ворота — это разрыв между двумя заборами."
+    }),
+    // ---------- двор ----------
+    playgroundSoviet: point("Детская площадка (советская)", "yards", "yard", [26, 18, 4], { l: [9, 70], w: [8, 50] }, {
+      note: "Чем больше площадка, тем больше на ней снарядов."
+    }),
+    playgroundModern: point("Детская площадка (современная)", "yards", "yard", [24, 17, 4], { l: [9, 70], w: [8, 50] }, {
+      note: "Резиновое покрытие, игровой комплекс, качели и скамейки; на большой площадке снарядов больше."
+    }),
+    sandbox: point("Песочница", "yards", "yard", [2.6, 2.6, 0.4], { l: [1.2, 8], w: [1.2, 8] }),
+    mushroom: point("Грибок", "yards", "yard", [2.4, 2.4, 2.4], { l: [1, 6, "Диаметр, м"] }, { square: true }),
+    swing: point("Качели", "yards", "yard", [3.4, 2, 2.4], { l: [2, 16] }),
+    slide: point("Горка", "yards", "yard", [5, 1.2, 2.2], { h: [1, 5] }),
+    carousel: point("Карусель", "yards", "yard", [2.4, 2.4, 1], { l: [1.4, 6, "Диаметр, м"] }, { square: true }),
+    rocket: point("Горка-ракета", "yards", "yard", [3, 3, 6], { h: [3, 12] }),
+    climber: point("Лестница-дуга", "yards", "yard", [4, 1.2, 2.2], { l: [2, 12] }),
+    workout: point("Турники и брусья", "yards", "yard", [7, 3, 2.5], { l: [3, 30] }),
+    hockey: point("Хоккейная коробка", "yards", "yard", [40, 20, 1.2], { l: [16, 70], w: [9, 35] }),
+    bench: point("Скамейка", "yards", "yard", [1.8, 0.7, 0.9], { l: [1.2, 40] }),
+    carpetRack: point("Стойка для выбивания ковров", "yards", "yard", [3, 0.4, 1.9], { l: [1.5, 10] }),
+    laundry: point("Столбы для сушки белья", "yards", "yard", [8, 3, 2.1], { l: [3, 30] }),
+    domino: point("Стол для домино", "yards", "yard", [2.4, 2.2, 0.8]),
+    gazebo: point("Беседка", "yards", "yard", [4, 4, 3], { l: [2.5, 10], w: [2.5, 10] }),
+    flowerbed: point("Клумба из покрышек", "yards", "yard", [4, 2, 0.6], { l: [1.5, 20], w: [1, 8] }),
+    trash: point("Дворовая помойка", "yards", "yard", [9, 3.6, 1.8], { l: [3, 30] }, {
+      variantLabel: "Вид",
+      variants: [{ id: "metal", name: "Зелёные баки у ограждения" }, { id: "euro", name: "Евроконтейнеры на колёсах" }, { id: "site", name: "Крытая мусорная площадка" }],
+      defaults: { length: 9, width: 3.6, height: 1.8, density: 0.8 },
+      fields: { length: f("Длина, м", 3, 30), density: f("Захламлённость, %", 0.02, 1) },
+      note: "Чем длиннее площадка, тем больше баков."
+    }),
+    rakushka: point("Гараж-ракушка", "yards", "yard", [3, 4.8, 2], { l: [2.6, 60] }, { hasColor: true }),
+    garage: point("Гараж", "yards", "yard", [3.6, 6, 2.6], { l: [2.8, 9, "Ширина по воротам, м"], w: [4, 12, "Глубина, м"], h: [2, 4.5] }, {
+      variantLabel: "Вид",
+      variants: [{ id: "rusty", name: "Железный ржавый" }, { id: "metal", name: "Железный крашеный" }, { id: "brick", name: "Кирпичный" }],
+      hasColor: true
+    }),
+    garageRow: point("Ряд гаражей", "yards", "yard", [28, 6.5, 2.7], { l: [3.4, 300], w: [4.5, 12], h: [2.2, 5] }, {
+      variantLabel: "Вид",
+      variants: [{ id: "brick", name: "Кирпичные" }, { id: "metal", name: "Металлические" }, { id: "rusty", name: "Ржавые железные" }, { id: "mixed", name: "Разные (самострой)" }]
+    }),
+    garageCoop: point("Гаражный кооператив", "yards", "yard", [60, 34, 2.7], { l: [18, 300], w: [18, 150], h: [2.2, 4.5] }, {
+      variantLabel: "Боксы",
+      variants: [{ id: "mixed", name: "Разные" }, { id: "brick", name: "Кирпичные" }, { id: "rusty", name: "Ржавые железные" }],
+      signLabel: "Название на воротах",
+      defaults: { length: 60, width: 34, height: 2.7, sign: "ГСК «МОТОР»" },
+      note: "Ряды боксов с проездами, ограда, ворота и будка сторожа. Чем больше участок, тем больше рядов."
+    }),
+    kiosk: point("Киоск", "yards", "yard", [4, 2.6, 2.8], { l: [2, 14], w: [1.8, 8] }, { hasColor: true }),
+    busStop: point("Автобусная остановка", "yards", "transport", [5.4, 2.4, 2.7], { l: [3, 14] }, {
+      variantLabel: "Вид",
+      variants: [{ id: "arch", name: "С арочной крышей" }, { id: "soviet", name: "Бетонная советская" }, { id: "modern", name: "Современный павильон" }],
+      signLabel: "Название остановки",
+      hasColor: true,
+      colorLabel: "Цвет крыши",
+      align: "road",
+      defaults: { length: 5.4, width: 2.4, height: 2.7, sign: "УЛ. МИРА" },
+      note: "Рядом с дорогой сама разворачивается к проезжей части."
+    }),
+    car: point("Легковой автомобиль", "yards", "yard", [4.2, 1.75, 1.5], {}, {
+      hasColor: true,
+      variantLabel: "Кузов",
+      variants: [
+        { id: "sedan", name: "Седан", set: { length: 4.2, width: 1.75, height: 1.45 } },
+        { id: "hatch", name: "Хэтчбек", set: { length: 3.9, width: 1.72, height: 1.5 } },
+        { id: "van", name: "Микроавтобус", set: { length: 4.9, width: 2, height: 2.2 } },
+        { id: "bus", name: "Автобус", set: { length: 11, width: 2.5, height: 3 } },
+        { id: "truck", name: "Грузовик с фургоном", set: { length: 7, width: 2.4, height: 3 } }
+      ]
+    }),
+    // ---------- вышки, столбы, ЛЭП ----------
+    guyedMast: point("Радиомачта на растяжках", "structures", "towers", [3, 3, 215], { h: [20, 550], l: [0.8, 12, "Сторона ствола, м"] }, {
+      square: true,
+      note: "Решётчатый ствол в красно-белую полосу на оттяжках. Высота задаётся любая."
+    }),
+    radioCenter: spec2({
+      name: "Радиоцентр: ряд мачт",
+      shape: "line",
+      layer: "structures",
+      tab: "towers",
+      defaults: { height: 215, spacing: 260, width: 3 },
+      fields: { height: height(20, 550, "Высота мачт, м"), spacing: f("Расстояние между мачтами, м", 40, 1e3) },
+      note: "Мачты с оттяжками и антенными полотнами между вершинами."
+    }),
+    latticeTower: point("Телебашня решётчатая", "structures", "towers", [26, 26, 150], { h: [20, 450], l: [4, 90, "Основание, м"] }, { square: true }),
+    shukhov: point("Шуховская башня", "structures", "towers", [30, 30, 90], { h: [20, 200], l: [8, 70, "Основание, м"] }, { square: true }),
+    tvTower: point("Телебашня бетонная", "structures", "towers", [34, 34, 320], { h: [80, 560], l: [12, 80, "Основание, м"] }, { square: true }),
+    cellTower: point("Вышка сотовой связи", "structures", "towers", [4, 4, 40], { h: [10, 90] }, { square: true }),
+    lamp: point("Фонарь", "structures", "towers", [1.6, 1.6, 9], { h: [2.5, 40] }, {
+      square: true,
+      variantLabel: "Вид",
+      variants: [{ id: "cobra", name: "Уличный на бетонной опоре", set: { height: 9 } }, { id: "modern", name: "Современный", set: { height: 8 } }, { id: "park", name: "Парковый", set: { height: 4 } }, { id: "floodlight", name: "Мачта освещения", set: { height: 24 } }]
+    }),
+    lampLine: spec2({
+      name: "Ряд фонарей",
+      shape: "line",
+      layer: "structures",
+      tab: "towers",
+      canCurve: true,
+      variantLabel: "Вид",
+      variants: [{ id: "cobra", name: "Уличные на бетонных опорах", set: { height: 9, spacing: 30 } }, { id: "modern", name: "Современные", set: { height: 8, spacing: 28 } }, { id: "park", name: "Парковые", set: { height: 4, spacing: 14 } }],
+      defaults: { height: 9, spacing: 30, width: 1.5 },
+      fields: { height: height(2.5, 40), spacing: f("Шаг опор, м", 5, 100) }
+    }),
+    utilityLine: spec2({
+      name: "Столбы с проводами",
+      shape: "line",
+      layer: "structures",
+      tab: "towers",
+      variantLabel: "Опоры",
+      variants: [{ id: "wood", name: "Деревянные столбы", set: { height: 8, spacing: 28 } }, { id: "concrete", name: "Бетонные опоры", set: { height: 10, spacing: 35 } }, { id: "phone", name: "Столбы связи (много проводов)", set: { height: 7, spacing: 30 } }],
+      defaults: { height: 10, spacing: 35, width: 2 },
+      fields: { height: height(4, 25), spacing: f("Пролёт, м", 8, 120) }
+    }),
+    powerLine: spec2({
+      name: "ЛЭП",
+      shape: "line",
+      layer: "structures",
+      tab: "towers",
+      variantLabel: "Класс линии",
+      variants: [
+        { id: "kv35", name: "ЛЭП 35 кВ", set: { height: 18, spacing: 150, width: 9 } },
+        { id: "kv110", name: "ЛЭП 110 кВ", set: { height: 28, spacing: 220, width: 11 } },
+        { id: "kv330", name: "ЛЭП 330 кВ («рюмка»)", set: { height: 38, spacing: 320, width: 22 } },
+        { id: "kv500", name: "ЛЭП 500 кВ (портальные опоры)", set: { height: 32, spacing: 360, width: 30 } }
+      ],
+      defaults: { height: 28, spacing: 220, width: 11 },
+      fields: { height: height(10, 120, "Высота опор, м"), spacing: f("Пролёт между опорами, м", 40, 600) },
+      note: "Опоры стоят в углах линии и через заданный пролёт; провода провисают."
+    }),
+    // ---------- промышленные конструкции ----------
+    pipeRack: spec2({
+      name: "Эстакада с трубами",
+      shape: "line",
+      layer: "structures",
+      tab: "industrial",
+      defaults: { height: 6, width: 4, spacing: 9, tiers: 2 },
+      fields: { height: height(2.5, 25, "Высота нижнего яруса, м"), width: f("Ширина, м", 1.2, 14), tiers: f("Ярусов труб", 1, 4), spacing: f("Шаг опор, м", 4, 24) }
+    }),
+    heatPipe: spec2({
+      name: "Теплотрасса",
+      shape: "line",
+      layer: "structures",
+      tab: "industrial",
+      defaults: { height: 1.2, width: 1.8, spacing: 70 },
+      fields: { height: height(0.4, 8), width: f("Ширина (две трубы), м", 0.8, 5), spacing: f("Шаг П-образных компенсаторов, м", 25, 300) },
+      note: "Серебристые трубы на опорах с П-образными компенсаторами."
+    }),
+    conveyor: spec2({
+      name: "Конвейерная галерея",
+      shape: "line",
+      layer: "structures",
+      tab: "industrial",
+      defaults: { height: 18, width: 3.6, spacing: 18 },
+      fields: { height: height(3, 70, "Высота в конце, м"), width: f("Ширина, м", 2, 8), spacing: f("Шаг опор, м", 8, 40) },
+      note: "Наклонная крытая галерея: поднимается от первой точки к последней."
+    }),
+    craneTrestle: spec2({
+      name: "Крановая эстакада",
+      shape: "line",
+      layer: "structures",
+      tab: "industrial",
+      defaults: { height: 10, width: 20, spacing: 12 },
+      fields: { height: height(4, 35), width: f("Пролёт крана, м", 6, 45), spacing: f("Шаг колонн, м", 6, 24) }
+    }),
+    gantryCrane: point("Козловой кран", "structures", "industrial", [26, 9, 14], { l: [10, 60, "Пролёт, м"], h: [6, 40] }),
+    towerCrane: point("Башенный кран", "structures", "industrial", [40, 6, 45], { l: [15, 80, "Вылет стрелы, м"], h: [15, 120] }),
+    chimney: point("Заводская труба", "structures", "industrial", [7, 7, 80], { h: [10, 420], l: [1.2, 30, "Диаметр у земли, м"] }, {
+      square: true,
+      variantLabel: "Материал",
+      variants: [{ id: "striped", name: "Железобетонная полосатая" }, { id: "brick", name: "Кирпичная" }, { id: "steel", name: "Металлическая на растяжках" }]
+    }),
+    coolingTower: point("Градирня", "structures", "industrial", [50, 50, 70], { h: [20, 180], l: [20, 140, "Диаметр основания, м"] }, { square: true }),
+    waterTower: point("Водонапорная башня", "structures", "industrial", [5, 5, 22], { h: [8, 60] }, {
+      square: true,
+      variantLabel: "Вид",
+      variants: [{ id: "rozhnovsky", name: "Башня Рожновского (стальная)" }, { id: "brick", name: "Кирпичная с баком" }]
+    }),
+    silo: point("Силосы", "structures", "industrial", [24, 8, 24], { l: [6, 120], w: [3, 20, "Диаметр силоса, м"], h: [5, 70] }, { note: "Чем длиннее, тем больше силосов в ряду." }),
+    tank: point("Резервуар", "structures", "industrial", [20, 20, 12], { h: [2, 30], l: [4, 90, "Диаметр, м"] }, { square: true }),
+    excavator: point("Экскаватор", "structures", "industrial", [9, 3.4, 3.6]),
+    dumpTruck: point("Самосвал", "structures", "industrial", [8, 2.8, 3.2], {}, { hasColor: true }),
+    // ---------- торговля и услуги ----------
+    mall: spec2({
+      name: "Торговый центр",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      variantLabel: "Архитектура",
+      variants: [
+        { id: "modern", name: "Современный из фасадных панелей" },
+        { id: "glass", name: "Стеклянный" },
+        { id: "wave", name: "С волнистой крышей" },
+        { id: "hyper", name: "Гипермаркет-«коробка»" },
+        { id: "brick", name: "Кирпичный в стиле лофт" }
+      ],
+      defaults: { length: 80, width: 45, height: 15, tiers: 3, density: 0.55, sign: "ТЦ «РАДУГА»" },
+      fields: {
+        length: f("Длина, м", 14, 400),
+        width: f("Ширина, м", 10, 250),
+        height: height(4, 80, "Высота стен, м"),
+        tiers: f("Этажей", 1, 12),
+        density: f("Остекление фасада, %", 0.05, 1)
+      },
+      roofs: [{ id: "flat", name: "Плоская" }, { id: "wave", name: "Волна" }, { id: "arch", name: "Арочная" }, { id: "gable", name: "Двускатная" }, { id: "skylight", name: "Плоская со стеклянными фонарями" }],
+      signLabel: "Название на фасаде",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет отделки и кровли",
+      walls: true,
+      note: "Меняйте архитектуру, крышу, этажность, остекление и цвета. Сложную форму соберите из нескольких корпусов."
+    }),
+    shop: spec2({
+      name: "Магазин",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      variantLabel: "Вид магазина",
+      variants: [
+        { id: "grocery", name: "Продуктовый у дома", set: { sign: "ПРОДУКТЫ «РОДНОЙ»" } },
+        { id: "discounter", name: "Дискаунтер", set: { sign: "КОПИЛКА · ДИСКАУНТЕР" } },
+        { id: "super", name: "Супермаркет", set: { sign: "СУПЕРМАРКЕТ «КАЛИНКА»" } },
+        { id: "gastronom", name: "Советский гастроном", set: { sign: "ГАСТРОНОМ" } },
+        { id: "pharmacy", name: "Аптека", set: { sign: "АПТЕКА" } },
+        { id: "bakery", name: "Пекарня", set: { sign: "ПЕКАРНЯ «КАРАВАЙ»" } },
+        { id: "flowers", name: "Цветы", set: { sign: "ЦВЕТЫ 24" } },
+        { id: "hardware", name: "Стройматериалы", set: { sign: "СТРОЙМАТЕРИАЛЫ" } }
+      ],
+      defaults: { length: 26, width: 15, height: 4.8, density: 0.7, sign: "ПРОДУКТЫ «РОДНОЙ»" },
+      fields: { length: f("Длина, м", 6, 120), width: f("Ширина, м", 5, 70), height: height(3, 14), density: f("Витрины, %", 0.05, 1) },
+      roofs: [{ id: "flat", name: "Плоская" }, { id: "gable", name: "Двускатная" }],
+      signLabel: "Вывеска",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет вывески",
+      walls: true,
+      align: "road"
+    }),
+    fastfood: spec2({
+      name: "Быстрое питание",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      variantLabel: "Заведение",
+      variants: [
+        { id: "burger", name: "Бургерная", set: { sign: "БУРГЕРНАЯ «БУЛКА»" } },
+        { id: "chicken", name: "Ресторан «курочка»", set: { sign: "ХРУСТЯЩАЯ КУРОЧКА" } },
+        { id: "grill", name: "Придорожный гриль", set: { sign: "ГРИЛЬ-ЭКСПРЕСС" } },
+        { id: "coffee", name: "Кофейня", set: { sign: "КОФЕЙНЯ «ЗЁРНЫШКО»" } },
+        { id: "shawarma", name: "Шаурма", set: { sign: "ШАУРМА" } }
+      ],
+      defaults: { length: 24, width: 18, height: 4.6, sign: "БУРГЕРНАЯ «БУЛКА»" },
+      fields: { length: f("Длина участка, м", 7, 60), width: f("Глубина участка, м", 6, 45), height: height(2.8, 10) },
+      signLabel: "Вывеска",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Фирменный цвет",
+      walls: true,
+      align: "road",
+      note: "На большом участке появляются летняя веранда, рекламная стела и окно выдачи для машин."
+    }),
+    service: spec2({
+      name: "Услуги",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      variantLabel: "Вид",
+      variants: [
+        { id: "tire", name: "Шиномонтаж", set: { sign: "ШИНОМОНТАЖ 24" } },
+        { id: "auto", name: "Автосервис", set: { sign: "АВТОСЕРВИС" } },
+        { id: "wash", name: "Автомойка", set: { sign: "АВТОМОЙКА" } },
+        { id: "parts", name: "Автозапчасти", set: { sign: "АВТОЗАПЧАСТИ" } },
+        { id: "repair", name: "Мелкий ремонт", set: { sign: "РЕМОНТ ОБУВИ · КЛЮЧИ" } },
+        { id: "market", name: "Торговые павильоны", set: { sign: "МИНИ-РЫНОК" } }
+      ],
+      defaults: { length: 18, width: 13, height: 4.2, sign: "ШИНОМОНТАЖ 24" },
+      fields: { length: f("Длина, м", 5, 80), width: f("Глубина участка, м", 5, 40), height: height(2.6, 9) },
+      signLabel: "Вывеска",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет вывески",
+      align: "road",
+      note: "Чем длиннее здание, тем больше боксов или павильонов."
+    }),
+    gasStation: spec2({
+      name: "Заправка (АЗС)",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      defaults: { length: 44, width: 28, height: 5.6, sign: "АЗС «СЕВЕРНАЯ»" },
+      fields: { length: f("Длина участка, м", 26, 90), width: f("Глубина участка, м", 20, 60), height: height(4.2, 9, "Высота навеса, м") },
+      signLabel: "Название",
+      accentLabel: "Цвет навеса",
+      align: "road",
+      note: "Поставьте рядом с дорогой: заправка сама развернётся и пристроится въездами к проезжей части."
+    }),
+    // ---------- спорт ----------
+    icePalace: spec2({
+      name: "Хоккейный дворец",
+      shape: "point",
+      layer: "commerce",
+      tab: "sport",
+      variantLabel: "Архитектура",
+      variants: [{ id: "classic", name: "Советский с пилонами" }, { id: "vault", name: "С арочной крышей" }, { id: "glass", name: "С остеклённым фойе" }],
+      defaults: { length: 84, width: 54, height: 15, sign: "ЛЕДОВЫЙ ДВОРЕЦ «КРИСТАЛЛ»" },
+      fields: { length: f("Длина, м", 36, 220), width: f("Ширина, м", 24, 140), height: height(8, 45) },
+      roofs: [{ id: "flat", name: "Плоская с карнизом" }, { id: "arch", name: "Арочная" }, { id: "wave", name: "Волна" }],
+      signLabel: "Название на здании",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет отделки",
+      walls: true
+    }),
+    yardField: spec2({
+      name: "Дворовый стадион",
+      shape: "point",
+      layer: "commerce",
+      tab: "sport",
+      variantLabel: "Вид",
+      variants: [{ id: "dirt", name: "Грунтовое поле с сеткой" }, { id: "boards", name: "Коробка с деревянными бортами" }, { id: "turf", name: "Искусственный газон" }],
+      defaults: { length: 32, width: 19, height: 3 },
+      fields: { length: f("Длина, м", 14, 70), width: f("Ширина, м", 9, 45), height: height(0.8, 6, "Высота ограждения, м") },
+      signLabel: "Табличка у входа"
+    }),
+    stadium: spec2({
+      name: "Футбольный стадион",
+      shape: "point",
+      layer: "commerce",
+      tab: "sport",
+      variantLabel: "Вид",
+      variants: [{ id: "city", name: "Городской с беговыми дорожками" }, { id: "arena", name: "Футбольная арена под крышей" }, { id: "small", name: "Малый с одной трибуной" }],
+      defaults: { length: 170, width: 125, height: 9, sign: "СТАДИОН «ТРУД»" },
+      fields: { length: f("Длина, м", 70, 340), width: f("Ширина, м", 50, 260), height: height(2.5, 45, "Высота трибун, м") },
+      signLabel: "Название над входом",
+      hasColor: true,
+      colorLabel: "Цвет стен и конструкций",
+      accentLabel: "Цвет сидений"
+    }),
+    // ---------- железнодорожная станция ----------
+    railStation: spec2({
+      name: "Станция ЖД (платформа)",
+      shape: "point",
+      layer: "commerce",
+      tab: "transport",
+      variantLabel: "Вид",
+      variants: [{ id: "pavilion", name: "С навесом и павильоном кассы" }, { id: "canopy", name: "С длинным навесом" }, { id: "bare", name: "Только платформа" }],
+      defaults: { length: 200, width: 6, height: 1.1, sign: "БЕРЁЗКИ" },
+      fields: { length: f("Длина платформы, м", 40, 600), width: f("Ширина платформы, м", 3.5, 16), height: height(0.3, 1.6, "Высота платформы, м") },
+      signLabel: "Название станции",
+      align: "rail",
+      note: "Поставьте рядом с путями: платформа сама встанет вдоль них. Название появляется на табличках по всей длине."
+    })
+  };
+  var isFeatureType = (v) => typeof v === "string" && Object.prototype.hasOwnProperty.call(FEATURE_SPECS, v);
+  var specOf = (type) => FEATURE_SPECS[type];
+  function preset(type, variant = "", over = {}) {
+    var _a, _b, _c, _d, _e, _f, _g;
+    const s2 = specOf(type);
+    const v = (_c = (_a = s2.variants) == null ? void 0 : _a.find((x) => x.id === variant)) != null ? _c : (_b = s2.variants) == null ? void 0 : _b[0];
+    const key = (_d = over.key) != null ? _d : variant;
+    return {
+      id: key ? `ft:${type}:${key}` : `ft:${type}`,
+      type,
+      variant: (_e = v == null ? void 0 : v.id) != null ? _e : "",
+      tab: s2.tab,
+      shape: s2.shape,
+      name: (_f = over.name) != null ? _f : variant && v ? v.name : s2.name,
+      params: { ...s2.defaults, ...v == null ? void 0 : v.set, ...over.params },
+      note: (_g = over.note) != null ? _g : s2.note
+    };
+  }
+  var each = (type, names) => specOf(type).variants.map((v) => preset(type, v.id, names ? { name: names(v) } : {}));
+  var FEATURE_PRESETS = [
+    ...each("tree"),
+    ...each("forest"),
+    preset("treeRow", "linden", { name: "Аллея (ряд деревьев)" }),
+    preset("river"),
+    preset("river", "", { key: "creek", name: "Речушка", params: { width: 8, beach: 1.5 } }),
+    preset("lake"),
+    preset("lake", "", { key: "pond", name: "Пруд без песка", params: { beach: 0 } }),
+    preset("sand"),
+    preset("quarry"),
+    preset("sandPile"),
+    ...each("meadow"),
+    ...each("field"),
+    ...each("surface"),
+    ...each("path"),
+    preset("playgroundSoviet"),
+    preset("playgroundModern"),
+    ...["sandbox", "mushroom", "swing", "slide", "rocket", "carousel", "climber", "workout", "hockey", "bench", "gazebo", "domino", "carpetRack", "laundry", "flowerbed", "rakushka"].map((t) => preset(t)),
+    ...each("trash", (v) => v.id === "site" ? v.name : `Помойка: ${v.name.toLowerCase()}`),
+    ...each("garage", (v) => `Гараж ${v.name.toLowerCase()}`),
+    ...each("garageRow", (v) => `Гаражи ${v.name.toLowerCase()}`),
+    preset("kiosk"),
+    preset("garageCoop"),
+    ...each("car"),
+    ...each("fence"),
+    preset("guyedMast", "", { key: "rc9", name: "Радиомачта типа РЦ-9", params: { height: 215 } }),
+    preset("radioCenter", "", { key: "rc9", name: "Радиоцентр типа РЦ-9 (ряд мачт)" }),
+    preset("latticeTower"),
+    preset("shukhov"),
+    preset("tvTower"),
+    preset("cellTower"),
+    ...each("lamp", (v) => `Фонарь: ${v.name.toLowerCase()}`),
+    ...each("lampLine", (v) => `Ряд фонарей: ${v.name.toLowerCase()}`),
+    ...each("utilityLine"),
+    ...each("powerLine"),
+    preset("pipeRack"),
+    preset("heatPipe"),
+    preset("conveyor"),
+    preset("craneTrestle"),
+    preset("gantryCrane"),
+    preset("towerCrane"),
+    ...each("chimney", (v) => `Труба: ${v.name.toLowerCase()}`),
+    preset("coolingTower"),
+    ...each("waterTower"),
+    preset("silo"),
+    preset("tank"),
+    preset("excavator"),
+    preset("dumpTruck"),
+    ...each("mall", (v) => v.id === "hyper" ? v.name : `ТЦ: ${v.name.toLowerCase()}`),
+    preset("gasStation"),
+    ...each("shop"),
+    ...each("fastfood"),
+    ...each("service"),
+    preset("icePalace"),
+    ...each("yardField"),
+    ...each("stadium"),
+    preset("railStation"),
+    ...each("busStop", (v) => `Остановка: ${v.name.toLowerCase()}`)
+  ];
+  var BY_ID = new Map(FEATURE_PRESETS.map((p) => [p.id, p]));
+
+  // src/modules/features/feature.ts
+  var FEATURE_LIMITS = { maxPoints: 2e3, coordMax: 1e6 };
+  var NUM_KEYS = ["height", "length", "width", "spacing", "density", "beach", "tiers"];
+  var HARD = { height: [0.1, 600], length: [0.2, 600], width: [0.1, 600], spacing: [0.5, 1e3], density: [0.02, 1], beach: [0, 100], tiers: [1, 4] };
+  var clamp2 = (v, min, max) => Math.min(max, Math.max(min, v));
+  var shapeOf = (o) => specOf(o.type).shape;
+  var minFeaturePoints = (shape) => shape === "area" ? 3 : shape === "line" ? 2 : 1;
+  function limitsOf(type, key) {
+    var _a;
+    const s2 = specOf(type);
+    const field = (_a = s2.fields[key]) != null ? _a : s2.square && key === "width" ? s2.fields.length : void 0;
+    return field ? [field.min, field.max] : HARD[key];
+  }
+  function cleanPoints(raw, shape) {
+    const ok = raw.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).slice(0, FEATURE_LIMITS.maxPoints);
+    const c = FEATURE_LIMITS.coordMax;
+    const pts = dedupePoints(ok.map((p) => ({ x: roundTo(clamp2(p.x, -c, c), 6), y: roundTo(clamp2(p.y, -c, c), 6) })));
+    if (shape === "point") return pts.length >= 1 ? [pts[0]] : null;
+    if (shape === "area" && pts.length > 1 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) <= 1e-6) pts.pop();
+    return pts.length >= minFeaturePoints(shape) ? pts : null;
+  }
+  var isColor = (v) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
+  var MAX_SIGN = 48;
+  var cleanSign = (v) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_SIGN) : "";
+  var cleanRoof = (type, v) => {
+    var _a;
+    return typeof v === "string" && ((_a = specOf(type).roofs) == null ? void 0 : _a.some((r) => r.id === v)) ? v : "";
+  };
+  function seedOf(id) {
+    let h = 2166136261;
+    for (let i = 0; i < id.length; i++) {
+      h ^= id.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  var axisCache = /* @__PURE__ */ new WeakMap();
+  function featureAxis(o) {
+    let a = axisCache.get(o);
+    if (!a) {
+      a = o.curved && o.points.length >= 3 ? smoothPolyline(o.points, shapeOf(o) === "area", 8) : o.points;
+      axisCache.set(o, a);
+    }
+    return a;
+  }
+  var featureLength = (o) => polylineLength(featureAxis(o));
+  var featureArea = (o) => polygonArea(featureAxis(o));
+  var isRec2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  var str2 = (v, d) => typeof v === "string" ? v : d;
+  function parseFeature(raw, projectId) {
+    var _a, _b, _c, _d;
+    if (!isRec2(raw) || raw.kind !== "feature" || typeof raw.id !== "string" || raw.id === "" || raw.projectId !== projectId) return null;
+    if (!isFeatureType(raw.type)) return null;
+    const type = raw.type;
+    const s2 = specOf(type);
+    if (!Array.isArray(raw.points)) return null;
+    const points = cleanPoints(raw.points.filter((p) => isRec2(p) && typeof p.x === "number" && typeof p.y === "number"), s2.shape);
+    if (!points) return null;
+    const variant = (_c = (_a = s2.variants) == null ? void 0 : _a.find((v) => v.id === raw.variant)) != null ? _c : (_b = s2.variants) == null ? void 0 : _b[0];
+    const base = { ...s2.defaults, ...variant == null ? void 0 : variant.set };
+    const nums = {};
+    for (const k of NUM_KEYS) {
+      const v = raw[k];
+      const [min, max] = limitsOf(type, k);
+      nums[k] = typeof v === "number" && Number.isFinite(v) ? s2.fields[k] ? clamp2(v, min, max) : clamp2(v, HARD[k][0], HARD[k][1]) : base[k];
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    return {
+      id: raw.id,
+      projectId,
+      kind: "feature",
+      type,
+      variant: (_d = variant == null ? void 0 : variant.id) != null ? _d : "",
+      name: str2(raw.name, s2.name).slice(0, 120) || s2.name,
+      points,
+      rotation: typeof raw.rotation === "number" && Number.isFinite(raw.rotation) ? normalizeAngle(raw.rotation) : 0,
+      ...nums,
+      curved: raw.curved === true && !!s2.canCurve,
+      color: isColor(raw.color) ? raw.color : "",
+      sign: typeof raw.sign === "string" ? cleanSign(raw.sign) : base.sign,
+      accent: isColor(raw.accent) ? raw.accent : "",
+      roof: cleanRoof(type, raw.roof),
+      blank: s2.walls && typeof raw.blank === "string" ? cleanBlankWalls(raw.blank.split(",")).join(",") : "",
+      seed: typeof raw.seed === "number" && Number.isFinite(raw.seed) ? raw.seed >>> 0 : seedOf(raw.id),
+      ...parseLifecycle(raw),
+      createdAt: str2(raw.createdAt, now),
+      updatedAt: str2(raw.updatedAt, now),
+      rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0,
+      deletedAt: typeof raw.deletedAt === "string" ? raw.deletedAt : null
+    };
+  }
+
+  // src/modules/buildings/building.ts
+  var LIMITS = {
+    sideMin: 0.5,
+    sideMax: 2e3,
+    floorsMin: 1,
+    floorsMax: 200,
+    floorHeightMin: 0.5,
+    floorHeightMax: 10,
+    countMax: 100,
+    yearMin: 1e3,
+    yearMax: 2200,
+    coordMax: 1e6
+  };
+  var CATEGORIES = ["residential", "public", "industrial", "transport"];
+  var MATERIALS = ["panel", "brick", "monolith", "block", "metal", "other"];
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var clamp3 = (v, min, max) => Math.min(max, Math.max(min, v));
+  function sanitizePatch(p) {
+    const out = { ...p };
+    if (out.length !== void 0) out.length = roundTo(clamp3(out.length, LIMITS.sideMin, LIMITS.sideMax), 3);
+    if (out.width !== void 0) out.width = roundTo(clamp3(out.width, LIMITS.sideMin, LIMITS.sideMax), 3);
+    if (out.floors !== void 0) out.floors = clamp3(Math.round(out.floors), LIMITS.floorsMin, LIMITS.floorsMax);
+    if (out.floorHeight !== void 0) out.floorHeight = roundTo(clamp3(out.floorHeight, LIMITS.floorHeightMin, LIMITS.floorHeightMax), 2);
+    if (out.rotation !== void 0) out.rotation = normalizeAngle(roundTo(out.rotation, 3));
+    if (out.sections !== void 0) out.sections = clamp3(Math.round(out.sections), 1, LIMITS.countMax);
+    if (out.entrances !== void 0) out.entrances = clamp3(Math.round(out.entrances), 1, LIMITS.countMax);
+    if (out.yearBuilt !== void 0 && out.yearBuilt !== null) {
+      out.yearBuilt = clamp3(Math.round(out.yearBuilt), LIMITS.yearMin, LIMITS.yearMax);
+    }
+    if (out.center !== void 0) {
+      const { x, y } = out.center;
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        out.center = { x: roundTo(clamp3(x, -LIMITS.coordMax, LIMITS.coordMax), 6), y: roundTo(clamp3(y, -LIMITS.coordMax, LIMITS.coordMax), 6) };
+      } else {
+        delete out.center;
+      }
+    }
+    if (out.residents !== void 0 && out.residents !== null) out.residents = Math.min(1e5, Math.max(0, Math.round(out.residents)));
+    if (out.blankWalls !== void 0) out.blankWalls = cleanBlankWalls(out.blankWalls);
+    if (out.blankCells !== void 0) out.blankCells = cleanBlankCells(out.blankCells);
+    if (out.name !== void 0) out.name = out.name.trim().slice(0, 120);
+    if (out.facadeColor !== void 0 && !HEX.test(out.facadeColor)) delete out.facadeColor;
+    return sanitizeLifecycle(out);
+  }
+  var isRec3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  var fin2 = (v) => typeof v === "number" && Number.isFinite(v);
+  var s = (v, d) => typeof v === "string" ? v : d;
+  function parseBuilding(raw, projectId) {
+    if (!isRec3(raw) || raw.kind !== "building" || typeof raw.id !== "string" || raw.id === "") return null;
+    if (raw.projectId !== projectId) return null;
+    const c = raw.center;
+    if (!isRec3(c) || !fin2(c.x) || !fin2(c.y) || !fin2(raw.length) || !fin2(raw.width) || raw.length <= 0 || raw.width <= 0) return null;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const base = {
+      id: raw.id,
+      projectId,
+      kind: "building",
+      name: s(raw.name, "Здание"),
+      category: CATEGORIES.includes(raw.category) ? raw.category : "residential",
+      templateId: typeof raw.templateId === "string" ? raw.templateId : null,
+      center: { x: c.x, y: c.y },
+      rotation: fin2(raw.rotation) ? raw.rotation : 0,
+      length: raw.length,
+      width: raw.width,
+      floors: fin2(raw.floors) ? raw.floors : 1,
+      floorHeight: fin2(raw.floorHeight) ? raw.floorHeight : 2.8,
+      ...parseLifecycle(raw),
+      residents: fin2(raw.residents) ? raw.residents : null,
+      material: MATERIALS.includes(raw.material) ? raw.material : "other",
+      facadeColor: typeof raw.facadeColor === "string" && HEX.test(raw.facadeColor) ? raw.facadeColor : "#a8a8a8",
+      ...isFacadeStyle(raw.facadeStyle) ? { facadeStyle: raw.facadeStyle } : {},
+      ...cleanBlankWalls(raw.blankWalls).length ? { blankWalls: cleanBlankWalls(raw.blankWalls) } : {},
+      ...cleanBlankCells(raw.blankCells).length ? { blankCells: cleanBlankCells(raw.blankCells) } : {},
+      sections: fin2(raw.sections) ? raw.sections : 1,
+      entrances: fin2(raw.entrances) ? raw.entrances : 1,
+      createdAt: s(raw.createdAt, now),
+      updatedAt: s(raw.updatedAt, now),
+      rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0,
+      deletedAt: typeof raw.deletedAt === "string" ? raw.deletedAt : null
+    };
+    return { ...base, ...sanitizePatch({ ...base, name: base.name || "Здание" }) };
+  }
+
+  // src/modules/linear/linear.ts
+  var ROAD_CATEGORIES = ["yard", "street", "collector", "arterial", "highway"];
+  var ROAD_SURFACES = ["asphalt", "concrete", "cobble", "gravel", "dirt"];
+  var LINEAR_LEVELS = ["ground", "bridge", "tunnel"];
+  var RAIL_PURPOSES = ["main", "station", "siding", "industrial", "yard", "depot"];
+  var ELECTRIFICATIONS = ["none", "dc3000", "ac25000"];
+  var RAIL_TYPES = ["R50", "R65", "R75"];
+  var SLEEPER_TYPES = ["concrete", "wood"];
+  var GAUGES = [1520, 1435, 1067, 1e3, 750];
+  var LINEAR_LIMITS = {
+    lanesMin: 1,
+    lanesMax: 12,
+    laneWidthMin: 2.5,
+    laneWidthMax: 5,
+    medianMax: 20,
+    sidewalkMax: 15,
+    widthMin: 1,
+    widthMax: 150,
+    tracksMin: 1,
+    tracksMax: 12,
+    spacingMin: 3.5,
+    spacingMax: 15,
+    maxPoints: 5e3,
+    coordMax: 1e6,
+    yearMin: 1e3,
+    yearMax: 2200
+  };
+  var clamp4 = (v, min, max) => Math.min(max, Math.max(min, v));
+  function centerline(o) {
+    const closed = o.kind === "road" && o.closed;
+    return o.curved ? smoothPolyline(o.points, closed, 8) : o.points;
+  }
+  var linearLength = (o) => polylineLength(centerline(o), o.kind === "road" && o.closed);
+  function cleanPoints2(raw, closed) {
+    const ok = raw.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).slice(0, LINEAR_LIMITS.maxPoints);
+    const pts = dedupePoints(ok.map((p) => ({ x: roundTo(clamp4(p.x, -LINEAR_LIMITS.coordMax, LINEAR_LIMITS.coordMax), 6), y: roundTo(clamp4(p.y, -LINEAR_LIMITS.coordMax, LINEAR_LIMITS.coordMax), 6) })));
+    return pts.length >= (closed ? 3 : 2) ? pts : null;
+  }
+  function sanitizeRoadPatch(p, closed = false) {
+    var _a;
+    const out = { ...p };
+    if (out.points !== void 0) {
+      const pts = cleanPoints2(out.points, (_a = out.closed) != null ? _a : closed);
+      if (pts) out.points = pts;
+      else delete out.points;
+    }
+    if (out.lanes !== void 0) out.lanes = clamp4(Math.round(out.lanes), LINEAR_LIMITS.lanesMin, LINEAR_LIMITS.lanesMax);
+    if (out.laneWidth !== void 0) out.laneWidth = roundTo(clamp4(out.laneWidth, LINEAR_LIMITS.laneWidthMin, LINEAR_LIMITS.laneWidthMax), 2);
+    if (out.median !== void 0) out.median = roundTo(clamp4(out.median, 0, LINEAR_LIMITS.medianMax), 2);
+    if (out.sidewalk !== void 0) out.sidewalk = roundTo(clamp4(out.sidewalk, 0, LINEAR_LIMITS.sidewalkMax), 2);
+    if (out.widthOverride !== void 0 && out.widthOverride !== null) out.widthOverride = roundTo(clamp4(out.widthOverride, LINEAR_LIMITS.widthMin, LINEAR_LIMITS.widthMax), 2);
+    if (out.yearBuilt !== void 0 && out.yearBuilt !== null) out.yearBuilt = clamp4(Math.round(out.yearBuilt), LINEAR_LIMITS.yearMin, LINEAR_LIMITS.yearMax);
+    if (out.name !== void 0) out.name = out.name.trim().slice(0, 120);
+    return sanitizeLifecycle(out);
+  }
+  function sanitizeRailPatch(p) {
+    const out = { ...p };
+    if (out.points !== void 0) {
+      const pts = cleanPoints2(out.points, false);
+      if (pts) out.points = pts;
+      else delete out.points;
+    }
+    if (out.trackCount !== void 0) out.trackCount = clamp4(Math.round(out.trackCount), LINEAR_LIMITS.tracksMin, LINEAR_LIMITS.tracksMax);
+    if (out.trackSpacing !== void 0) out.trackSpacing = roundTo(clamp4(out.trackSpacing, LINEAR_LIMITS.spacingMin, LINEAR_LIMITS.spacingMax), 2);
+    if (out.gauge !== void 0) out.gauge = GAUGES.includes(out.gauge) ? out.gauge : 1520;
+    if (out.yearBuilt !== void 0 && out.yearBuilt !== null) out.yearBuilt = clamp4(Math.round(out.yearBuilt), LINEAR_LIMITS.yearMin, LINEAR_LIMITS.yearMax);
+    if (out.name !== void 0) out.name = out.name.trim().slice(0, 120);
+    return sanitizeLifecycle(out);
+  }
+  var isRec4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  var fin3 = (v) => typeof v === "number" && Number.isFinite(v);
+  var str3 = (v, d) => typeof v === "string" ? v : d;
+  var oneOf2 = (v, list, d) => list.includes(v) ? v : d;
+  function readPoints(raw, closed) {
+    if (!Array.isArray(raw)) return null;
+    return cleanPoints2(raw.filter((p) => isRec4(p) && fin3(p.x) && fin3(p.y)), closed);
+  }
+  function parseRoad(raw, projectId) {
+    if (!isRec4(raw) || raw.kind !== "road" || typeof raw.id !== "string" || raw.id === "" || raw.projectId !== projectId) return null;
+    const closed = raw.closed === true;
+    const points = readPoints(raw.points, closed);
+    if (!points) return null;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const base = {
+      id: raw.id,
+      projectId,
+      kind: "road",
+      name: str3(raw.name, "Дорога") || "Дорога",
+      category: oneOf2(raw.category, ROAD_CATEGORIES, "street"),
+      points,
+      closed,
+      curved: raw.curved === true,
+      lanes: fin3(raw.lanes) ? raw.lanes : 2,
+      laneWidth: fin3(raw.laneWidth) ? raw.laneWidth : 3.5,
+      median: fin3(raw.median) ? raw.median : 0,
+      widthOverride: fin3(raw.widthOverride) ? raw.widthOverride : null,
+      sidewalk: fin3(raw.sidewalk) ? raw.sidewalk : 0,
+      surface: oneOf2(raw.surface, ROAD_SURFACES, "asphalt"),
+      oneWay: raw.oneWay === true,
+      lighting: raw.lighting === true,
+      level: oneOf2(raw.level, LINEAR_LEVELS, "ground"),
+      ...parseLifecycle(raw),
+      createdAt: str3(raw.createdAt, now),
+      updatedAt: str3(raw.updatedAt, now),
+      rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0,
+      deletedAt: typeof raw.deletedAt === "string" ? raw.deletedAt : null
+    };
+    return { ...base, ...sanitizeRoadPatch({ ...base, points: base.points }, closed) };
+  }
+  function parseRailway(raw, projectId) {
+    if (!isRec4(raw) || raw.kind !== "railway" || typeof raw.id !== "string" || raw.id === "" || raw.projectId !== projectId) return null;
+    const points = readPoints(raw.points, false);
+    if (!points) return null;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const base = {
+      id: raw.id,
+      projectId,
+      kind: "railway",
+      name: str3(raw.name, "Путь") || "Путь",
+      purpose: oneOf2(raw.purpose, RAIL_PURPOSES, "main"),
+      points,
+      curved: raw.curved === true,
+      trackCount: fin3(raw.trackCount) ? raw.trackCount : 1,
+      trackSpacing: fin3(raw.trackSpacing) ? raw.trackSpacing : 4.1,
+      gauge: fin3(raw.gauge) ? raw.gauge : 1520,
+      railType: oneOf2(raw.railType, RAIL_TYPES, "R65"),
+      sleepers: oneOf2(raw.sleepers, SLEEPER_TYPES, "concrete"),
+      electrification: oneOf2(raw.electrification, ELECTRIFICATIONS, "none"),
+      ...parseLifecycle(raw),
+      createdAt: str3(raw.createdAt, now),
+      updatedAt: str3(raw.updatedAt, now),
+      rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0,
+      deletedAt: typeof raw.deletedAt === "string" ? raw.deletedAt : null
+    };
+    return { ...base, ...sanitizeRailPatch({ ...base, points: base.points }) };
+  }
+
+  // src/modules/city/objects.ts
+  function parseObject(raw, projectId) {
+    const kind = typeof raw === "object" && raw !== null ? raw.kind : void 0;
+    if (kind === "building") return parseBuilding(raw, projectId);
+    if (kind === "road") return parseRoad(raw, projectId);
+    if (kind === "railway") return parseRailway(raw, projectId);
+    if (kind === "district") return parseDistrict(raw, projectId);
+    if (kind === "enterprise") return parseEnterprise(raw, projectId);
+    if (kind === "feature") return parseFeature(raw, projectId);
+    return null;
+  }
+  function parseObjects(raw, projectId) {
+    const objects = [];
+    let skipped = 0;
+    for (const r of raw) {
+      const o = parseObject(r, projectId);
+      if (!o) {
+        skipped++;
+        continue;
+      }
+      if (o.deletedAt === null) objects.push(o);
+    }
+    return { objects, skipped };
+  }
+
+  // src/modules/city/stats.ts
+  var DEFAULT_POPULATION = { livingShare: 0.7, areaPerPerson: 12 };
+  var buildingFloorArea = (b) => b.length * b.width * b.floors;
+  function buildingResidents(b, s2) {
+    if (b.residents !== null) return b.residents;
+    if (b.category !== "residential") return 0;
+    return Math.round(buildingFloorArea(b) * s2.livingShare / s2.areaPerPerson);
+  }
+
+  // src/engine/camera/orbit.ts
+  var MIN_TILT = 0;
+  var MAX_TILT = 80;
+  var DEFAULT_TILT = 50;
+  var clampTilt = (t) => Math.min(MAX_TILT, Math.max(MIN_TILT, t));
+  var normalizeAzimuth = (a) => {
+    const r = (a % 360 + 360) % 360;
+    return r >= 360 ? 0 : r;
+  };
+
+  // src/modules/save/schema.ts
+  var CURRENT_SCHEMA_VERSION = 4;
+  var ProjectFormatError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "ProjectFormatError";
+    }
+  };
+  var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  var MIGRATIONS = {
+    // v1 → v2: поля для синхронизации (ревизия и владелец).
+    1: (doc) => ({ ...doc, schemaVersion: 2, rev: 0, ownerId: null }),
+    // v2 → v3: режим 2D/3D и углы наклонной камеры.
+    2: (doc) => ({
+      ...doc,
+      schemaVersion: 3,
+      view: { ...isRecord(doc.view) ? doc.view : {}, mode: "2d", azimuth: 0, tilt: DEFAULT_TILT }
+    }),
+    // v3 → v4: параметры расчёта населения в паспорте города.
+    3: (doc) => ({
+      ...doc,
+      schemaVersion: 4,
+      passport: { ...isRecord(doc.passport) ? doc.passport : {}, livingShare: DEFAULT_POPULATION.livingShare, areaPerPerson: DEFAULT_POPULATION.areaPerPerson }
+    })
+  };
+  var KINDS = ["city", "urbanSettlement", "town", "village"];
+  var isFiniteNum = (v) => typeof v === "number" && Number.isFinite(v);
+  var str4 = (v, fallback = "") => typeof v === "string" ? v : fallback;
+  var numOrNull = (v) => isFiniteNum(v) ? v : null;
+  function migrateProject(raw) {
+    if (!isRecord(raw)) throw new ProjectFormatError("Файл проекта повреждён: ожидался объект");
+    const version = raw.schemaVersion;
+    if (!Number.isInteger(version) || version < 1) {
+      throw new ProjectFormatError("Не указана версия формата проекта");
+    }
+    if (version > CURRENT_SCHEMA_VERSION) {
+      throw new ProjectFormatError("Проект создан в более новой версии URBANIST");
+    }
+    let doc = raw;
+    for (let v = version; v < CURRENT_SCHEMA_VERSION; v++) {
+      const step = MIGRATIONS[v];
+      if (!step) throw new ProjectFormatError(`Нет миграции с версии ${v}`);
+      doc = step(doc);
+    }
+    return validate(doc);
+  }
+  function validate(doc) {
+    if (typeof doc.id !== "string" || doc.id === "") throw new ProjectFormatError("У проекта нет идентификатора");
+    if (!isRecord(doc.passport)) throw new ProjectFormatError("Нет паспорта города");
+    if (!isRecord(doc.view)) throw new ProjectFormatError("Нет параметров вида");
+    const p = doc.passport;
+    const v = doc.view;
+    const center = v.center;
+    if (!isRecord(center) || !isFiniteNum(center.x) || !isFiniteNum(center.y)) {
+      throw new ProjectFormatError("Некорректный центр камеры");
+    }
+    if (!isFiniteNum(v.zoom) || v.zoom <= 0) throw new ProjectFormatError("Некорректный масштаб камеры");
+    const passport = {
+      name: str4(p.name),
+      region: str4(p.region),
+      country: str4(p.country),
+      foundedYear: numOrNull(p.foundedYear),
+      kind: KINDS.includes(p.kind) ? p.kind : "city",
+      history: str4(p.history),
+      initialPopulation: numOrNull(p.initialPopulation),
+      description: str4(p.description),
+      livingShare: isFiniteNum(p.livingShare) ? Math.min(1, Math.max(0.1, p.livingShare)) : DEFAULT_POPULATION.livingShare,
+      areaPerPerson: isFiniteNum(p.areaPerPerson) ? Math.min(200, Math.max(1, p.areaPerPerson)) : DEFAULT_POPULATION.areaPerPerson
+    };
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    return {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      id: doc.id,
+      name: str4(doc.name, passport.name),
+      createdAt: str4(doc.createdAt, now),
+      updatedAt: str4(doc.updatedAt, now),
+      rev: Number.isInteger(doc.rev) && doc.rev >= 0 ? doc.rev : 0,
+      ownerId: typeof doc.ownerId === "string" ? doc.ownerId : null,
+      passport,
+      view: {
+        center: { x: center.x, y: center.y },
+        zoom: v.zoom,
+        showGrid: v.showGrid !== false,
+        greenGround: v.greenGround !== false,
+        mode: v.mode === "3d" ? "3d" : "2d",
+        azimuth: isFiniteNum(v.azimuth) ? normalizeAzimuth(v.azimuth) : 0,
+        tilt: isFiniteNum(v.tilt) ? clampTilt(v.tilt) : DEFAULT_TILT
+      }
+    };
+  }
+
+  // src/modules/rating/snapshot.ts
+  var SNAPSHOT_FORMAT = "urbanist-city";
+  var MAX_SNAPSHOT_CHARS = 8e6;
+  var MAX_SNAPSHOT_OBJECTS = 2e4;
+  var MIN_PUBLISH_OBJECTS = 5;
+  function buildSnapshot(project, objects, publicId = "city") {
+    return {
+      format: SNAPSHOT_FORMAT,
+      project: { ...project, id: publicId, ownerId: null, rev: 0 },
+      objects: objects.filter((o) => o.deletedAt === null).map((o) => ({ ...o, projectId: publicId }))
+    };
+  }
+  var SnapshotError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "SnapshotError";
+    }
+  };
+  var isRec5 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  function parseSnapshot(raw) {
+    if (!isRec5(raw) || raw.format !== SNAPSHOT_FORMAT || !Array.isArray(raw.objects)) throw new SnapshotError("Это не снимок города URBANIST");
+    if (raw.objects.length > MAX_SNAPSHOT_OBJECTS) throw new SnapshotError(`В городе слишком много объектов: не больше ${MAX_SNAPSHOT_OBJECTS}`);
+    const project = migrateProject(raw.project);
+    const parsed = parseObjects(raw.objects, project.id);
+    const ids = /* @__PURE__ */ new Set();
+    const objects = parsed.objects.filter((o) => ids.has(o.id) ? false : (ids.add(o.id), true));
+    return { format: SNAPSHOT_FORMAT, project, objects };
+  }
+  var fnv = (s2, seed) => {
+    let h = seed >>> 0;
+    for (let i = 0; i < s2.length; i++) {
+      h ^= s2.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  };
+  var textHash = (s2) => fnv(s2, 2166136261) + fnv(s2, 2538058380);
+  var countChanges = (c) => {
+    const changed = c.upserts.filter((o) => c.baseHashes[o.id] !== void 0).length;
+    return { added: c.upserts.length - changed, changed, removed: c.deletes.length };
+  };
+  function parseChanges(raw, projectId) {
+    if (!isRec5(raw) || !Array.isArray(raw.upserts) || !Array.isArray(raw.deletes) || !isRec5(raw.baseHashes)) throw new SnapshotError("Повреждённый список правок");
+    if (raw.upserts.length + raw.deletes.length > MAX_SNAPSHOT_OBJECTS) throw new SnapshotError("Слишком много правок");
+    const upserts = parseObjects(raw.upserts.map((o) => isRec5(o) ? { ...o, projectId, deletedAt: null } : o), projectId).objects;
+    const deletes = raw.deletes.filter((id) => typeof id === "string" && id.length > 0 && id.length <= 100);
+    const baseHashes = {};
+    for (const [k, v] of Object.entries(raw.baseHashes)) if (typeof v === "string" && v.length <= 32) baseHashes[k] = v;
+    return { upserts, deletes, baseHashes };
+  }
+
+  // src/modules/rating/score.ts
+  var RULES = {
+    /** 1 балл за столько кубометров застройки. */
+    m3PerPoint: 100,
+    pointsPerBuilding: 5,
+    /** Пределы одного здания, учитываемые в объёме: площадь пятна, м², и высота этажа, м. */
+    maxFootprint: 2e4,
+    maxFloorHeight: 6,
+    maxHeight: 600,
+    roadPointsPerKm: 20,
+    railPointsPerKm: 40,
+    /** Без зданий засчитывается столько километров дорог и путей, дальше — по километру на каждые 10 зданий. */
+    freeRoadKm: 2,
+    freeRailKm: 1,
+    buildingsPerKm: 10,
+    /** Озеленение и сооружения: не больше доли от очков застройки плюс стартовый запас. */
+    greenShare: 0.25,
+    greenFree: 100,
+    structuresShare: 0.25,
+    structuresFree: 100,
+    districtPoints: 100,
+    districtMinBuildings: 5,
+    enterprisePoints: 150,
+    maxZones: 30,
+    bonusPerAchievement: 0.05
+  };
+  var CELL2 = 64;
+  var Footprints = class {
+    constructor() {
+      __publicField(this, "cells", /* @__PURE__ */ new Map());
+    }
+    keys(b) {
+      const c = rectCorners(b);
+      const xs = c.map((p) => p.x);
+      const ys = c.map((p) => p.y);
+      const out = [];
+      const x0 = Math.floor(Math.min(...xs) / CELL2);
+      const x1 = Math.min(x0 + 64, Math.floor(Math.max(...xs) / CELL2));
+      const y0 = Math.floor(Math.min(...ys) / CELL2);
+      const y1 = Math.min(y0 + 64, Math.floor(Math.max(...ys) / CELL2));
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push(`${x}:${y}`);
+      return out;
+    }
+    /** Доля пятна, свободная от ранее учтённых зданий (по контрольным точкам). */
+    freeShare(b) {
+      var _a;
+      const near = /* @__PURE__ */ new Set();
+      for (const k of this.keys(b)) for (const o of (_a = this.cells.get(k)) != null ? _a : []) near.add(o);
+      if (near.size === 0) return 1;
+      const a = b.rotation * Math.PI / 180;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const n = 6;
+      let free = 0;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const lx = ((i + 0.5) / n - 0.5) * b.length;
+          const ly = ((j + 0.5) / n - 0.5) * b.width;
+          const p = { x: b.center.x + lx * cos - ly * sin, y: b.center.y + lx * sin + ly * cos };
+          let covered = false;
+          for (const o of near) if (pointInRect(o, p, 0)) {
+            covered = true;
+            break;
+          }
+          if (!covered) free++;
+        }
+      }
+      return free / (n * n);
+    }
+    add(b) {
+      for (const k of this.keys(b)) {
+        const list = this.cells.get(k);
+        if (list) list.push(b);
+        else this.cells.set(k, [b]);
+      }
+    }
+  };
+  var standing = (o, year2) => o.deletedAt === null && (o.yearDemolished === null || o.yearDemolished > year2);
+  var round1 = (v) => Math.round(v * 10) / 10;
+  function scoreCity(all, year2 = (/* @__PURE__ */ new Date()).getFullYear()) {
+    const objects = all.filter((o) => standing(o, year2));
+    const buildings = objects.filter((o) => o.kind === "building").sort((a, b) => b.floors * b.floorHeight - a.floors * a.floorHeight || (a.id < b.id ? -1 : 1));
+    const taken = new Footprints();
+    let volume = 0;
+    let counted = 0;
+    let population = 0;
+    let maxHeight = 0;
+    let residential = 0;
+    let publicCount = 0;
+    let industrial = 0;
+    const standingBuildings = [];
+    for (const b of buildings) {
+      const share = taken.freeShare(b);
+      if (share < 0.25) continue;
+      taken.add(b);
+      const area = Math.min(RULES.maxFootprint, b.length * b.width);
+      const height2 = Math.min(RULES.maxHeight, b.floors * Math.min(RULES.maxFloorHeight, b.floorHeight));
+      volume += area * height2 * share;
+      counted += share;
+      maxHeight = Math.max(maxHeight, Math.min(RULES.maxHeight, b.floors * b.floorHeight));
+      population += Math.round(buildingResidents({ ...b, length: area, width: 1, residents: null }, DEFAULT_POPULATION) * share);
+      if (b.category === "residential") residential++;
+      else if (b.category === "public") publicCount++;
+      else if (b.category === "industrial") industrial++;
+      standingBuildings.push(b);
+    }
+    const volumePoints = volume / RULES.m3PerPoint;
+    const buildingPoints = counted * RULES.pointsPerBuilding;
+    const base = volumePoints + buildingPoints;
+    const seen = /* @__PURE__ */ new Set();
+    const once = (key) => seen.has(key) ? false : (seen.add(key), true);
+    const axisKey = (points) => {
+      const f2 = points.map((p) => `${Math.round(p.x / 4)},${Math.round(p.y / 4)}`);
+      const r = [...f2].reverse();
+      return f2.join(";") < r.join(";") ? f2.join(";") : r.join(";");
+    };
+    let roadKm = 0;
+    let railKm = 0;
+    let green = 0;
+    let structures = 0;
+    const districts = [];
+    const enterprises = [];
+    for (const o of objects) {
+      if (o.kind === "road") {
+        if (once(`road:${axisKey(o.points)}`)) roadKm += linearLength(o) / 1e3;
+      } else if (o.kind === "railway") {
+        if (once(`rail:${axisKey(o.points)}`)) railKm += linearLength(o) / 1e3;
+      } else if (o.kind === "district") districts.push(o.points);
+      else if (o.kind === "enterprise") enterprises.push(o.points);
+      else if (o.kind === "feature") {
+        const shape = shapeOf(o);
+        if (!once(`f:${o.type}:${axisKey(o.points)}`)) continue;
+        const layer = specOf(o.type).layer;
+        let pts;
+        if (shape === "point") pts = layer === "commerce" ? 25 : layer === "structures" ? 10 : layer === "yards" ? 2 : 1;
+        else if (shape === "line") pts = Math.min(5e3, featureLength(o)) / 100 * (layer === "nature" ? 3 : 1);
+        else pts = Math.min(1e5, featureArea(o)) / 1e3 * (layer === "nature" ? 3 : 2);
+        if (layer === "nature" || layer === "yards") green += pts;
+        else structures += pts;
+      }
+    }
+    const capped = [];
+    const cap = (value, limit, id) => {
+      if (value > limit + 1e-9) {
+        capped.push(id);
+        return limit;
+      }
+      return value;
+    };
+    const kmByBuildings = counted / RULES.buildingsPerKm;
+    const roadPoints = cap(roadKm, RULES.freeRoadKm + kmByBuildings, "roads") * RULES.roadPointsPerKm;
+    const railPoints = cap(railKm, RULES.freeRailKm + kmByBuildings, "rail") * RULES.railPointsPerKm;
+    const greenPoints = cap(green, RULES.greenFree + base * RULES.greenShare, "green");
+    const structurePoints = cap(structures, RULES.structuresFree + base * RULES.structuresShare, "structures");
+    const countZones = (zones, min, usedZones) => {
+      let n = 0;
+      for (const poly of zones.slice(0, 500)) {
+        if (n >= RULES.maxZones) break;
+        let inside = 0;
+        const members = [];
+        for (const b of standingBuildings) {
+          if (!usedZones.has(b.id) && pointInPolygon(b.center, poly)) {
+            inside++;
+            members.push(b.id);
+            if (inside >= min) break;
+          }
+        }
+        if (inside >= min) {
+          n++;
+          for (const id of members) usedZones.add(id);
+        }
+      }
+      return n;
+    };
+    const goodDistricts = countZones(districts, RULES.districtMinBuildings, /* @__PURE__ */ new Set());
+    const goodEnterprises = countZones(enterprises, 1, /* @__PURE__ */ new Set());
+    const zonePoints = goodDistricts * RULES.districtPoints + goodEnterprises * RULES.enterprisePoints;
+    const achievements = [
+      { id: "housing", name: "Жильё", hint: "10 жилых зданий", done: residential >= 10 },
+      { id: "public", name: "Общественный центр", hint: "3 общественных здания", done: publicCount >= 3 },
+      { id: "industry", name: "Рабочие места", hint: "2 промышленных здания или предприятие с корпусом", done: industrial >= 2 || goodEnterprises >= 1 },
+      { id: "transport", name: "Транспорт", hint: "1 км дорог или железнодорожных путей", done: roadKm + railKm >= 1 },
+      { id: "green", name: "Зелёный город", hint: "озеленение и дворы: не меньше 30 баллов", done: greenPoints >= 30 },
+      { id: "planning", name: "Планировка", hint: "район, внутри которого 5 зданий", done: goodDistricts >= 1 }
+    ];
+    const subtotal = base + roadPoints + railPoints + greenPoints + structurePoints + zonePoints;
+    const bonus = subtotal * achievements.filter((a) => a.done).length * RULES.bonusPerAchievement;
+    return {
+      score: Math.round(subtotal + bonus),
+      parts: {
+        volume: Math.round(volumePoints),
+        buildings: Math.round(buildingPoints),
+        roads: Math.round(roadPoints),
+        rail: Math.round(railPoints),
+        green: Math.round(greenPoints),
+        structures: Math.round(structurePoints),
+        zones: Math.round(zonePoints),
+        bonus: Math.round(bonus)
+      },
+      metrics: {
+        volume: Math.round(volume),
+        population,
+        buildings: standingBuildings.length,
+        roadKm: round1(roadKm),
+        railKm: round1(railKm),
+        maxHeight: round1(maxHeight),
+        greenPoints: Math.round(greenPoints),
+        objects: objects.length
+      },
+      achievements,
+      capped
+    };
+  }
+
+  // src/modules/rating/protocol.ts
+  var SORTS = ["score", "week", "population", "height", "green"];
+
+  // src/modules/rating/base64.ts
+  var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  function base64Url(bytes) {
+    let out = "";
+    let bits = 0;
+    let acc = 0;
+    for (const b of bytes) {
+      acc = acc << 8 | b & 255;
+      bits += 8;
+      while (bits >= 6) {
+        bits -= 6;
+        out += ALPHABET[acc >> bits & 63];
+      }
+      acc &= (1 << bits) - 1;
+    }
+    if (bits > 0) out += ALPHABET[acc << 6 - bits & 63];
+    return out;
+  }
+
+  // server/auth.ts
+  var ApiError = class extends Error {
+    constructor(code, message) {
+      super(message);
+      this.code = code;
+      this.name = "ApiError";
+    }
+  };
+  var MAX_SIGNATURE_AGE_S = 3 * 24 * 3600;
+  var hex = (bytes) => bytes.map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+  function sameText(a, b) {
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  }
+  function parseQuery(query) {
+    const dec = (s2) => decodeURIComponent(s2.replace(/\+/g, " "));
+    return query.replace(/^\?/, "").split("&").filter(Boolean).map((pair) => {
+      const i = pair.indexOf("=");
+      return i < 0 ? [dec(pair), ""] : [dec(pair.slice(0, i)), dec(pair.slice(i + 1))];
+    });
+  }
+  var fail = (message = "Не удалось подтвердить вход. Закройте приложение и откройте снова.") => {
+    throw new ApiError("auth", message);
+  };
+  function checkAge(seconds, nowS) {
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds - nowS > 600 || nowS - seconds > MAX_SIGNATURE_AGE_S) fail();
+  }
+  function verifyAuth(auth, cfg, crypto2, nowMs) {
+    var _a, _b, _c, _d;
+    const a = auth;
+    if (!a || typeof a.data !== "string" || a.data.length === 0 || a.data.length > 8192) return fail("Нет данных для входа");
+    const nowS = Math.floor(nowMs / 1e3);
+    if (a.type === "guest") {
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(a.data)) return fail();
+      return { id: `web:${hex(crypto2.sha256(crypto2.utf8(a.data))).slice(0, 40)}`, platform: "web" };
+    }
+    let pairs;
+    try {
+      pairs = parseQuery(a.data);
+    } catch {
+      return fail();
+    }
+    const map = new Map(pairs);
+    if (a.type === "telegram") {
+      if (!cfg.telegramBotToken) throw new ApiError("not_configured", "На сервере рейтинга не задан TELEGRAM_BOT_TOKEN");
+      const check = pairs.filter(([k]) => k !== "hash").sort((x, y) => x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0).map(([k, v]) => `${k}=${v}`).join("\n");
+      const secret = crypto2.hmacSha256(crypto2.utf8("WebAppData"), crypto2.utf8(cfg.telegramBotToken));
+      const expected = hex(crypto2.hmacSha256(secret, crypto2.utf8(check)));
+      if (!sameText(expected, ((_a = map.get("hash")) != null ? _a : "").toLowerCase())) return fail();
+      checkAge(Number(map.get("auth_date")), nowS);
+      let id;
+      try {
+        id = JSON.parse((_b = map.get("user")) != null ? _b : "").id;
+      } catch {
+        return fail();
+      }
+      if (!Number.isSafeInteger(id) || id <= 0) return fail();
+      return { id: `tg:${id}`, platform: "telegram" };
+    }
+    if (a.type === "vk") {
+      if (!cfg.vkSecureKey || !cfg.vkAppId) throw new ApiError("not_configured", "На сервере рейтинга не заданы VK_SECURE_KEY и VK_APP_ID");
+      const check = pairs.filter(([k]) => k.startsWith("vk_")).sort((x, y) => x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+      const expected = base64Url(crypto2.hmacSha256(crypto2.utf8(cfg.vkSecureKey), crypto2.utf8(check)));
+      if (!sameText(expected, (_c = map.get("sign")) != null ? _c : "")) return fail();
+      if (map.get("vk_app_id") !== String(cfg.vkAppId)) return fail();
+      checkAge(Number(map.get("vk_ts")), nowS);
+      const user = (_d = map.get("vk_user_id")) != null ? _d : "";
+      if (!/^[1-9]\d{0,15}$/.test(user)) return fail();
+      return { id: `vk:${user}`, platform: "vk" };
+    }
+    return fail("Неизвестный способ входа");
+  }
+
+  // server/core.ts
+  var TABLES = {
+    Cities: ["cityId", "cityName", "playerName", "score", "weekBase", "weekKey", "population", "maxHeight", "green", "buildings", "platform", "hidden", "version", "updatedAt", "createdAt", "publishedMs", "ownerId", "projectId", "fileId", "fingerprint"],
+    Players: ["accountId", "name", "platform", "createdAt", "banned"],
+    Links: ["identity", "accountId"],
+    LinkCodes: ["codeHash", "accountId", "expiresMs"],
+    Requests: ["requestId", "cityId", "fromId", "message", "status", "updatedAt"],
+    Proposals: ["proposalId", "cityId", "fromId", "note", "added", "changed", "removed", "baseVersion", "fileId", "status", "createdAt"]
+  };
+  var LIMITS2 = {
+    citiesPerPlayer: 10,
+    publishIntervalMs: 15e3,
+    pendingRequestsPerPlayer: 20,
+    pendingProposalsPerCity: 20,
+    topDefault: 50,
+    topMax: 100,
+    newGuestsPerHour: 300,
+    linkAttempts: 8,
+    linkCodeTtlMs: 10 * 60 * 1e3
+  };
+  var MAX_BODY_CHARS = MAX_SNAPSHOT_CHARS + 1e5;
+  var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["ping", "top", "city", "me", "myCity", "proposal"]);
+  function weekKey(ms) {
+    const d = new Date(ms);
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+    return d.toISOString().slice(0, 10);
+  }
+  function cleanText(v, max) {
+    if (typeof v !== "string") return "";
+    return v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  }
+  function fingerprint(objects) {
+    const blds = objects.filter((o) => o.kind === "building");
+    if (blds.length < 15) return "";
+    let minX = Infinity;
+    let minY = Infinity;
+    for (const b of blds) if (b.kind === "building") {
+      minX = Math.min(minX, b.center.x);
+      minY = Math.min(minY, b.center.y);
+    }
+    const parts = [];
+    for (const b of blds) if (b.kind === "building") parts.push(`${Math.round(b.length)},${Math.round(b.width)},${b.floors},${Math.round(b.center.x - minX)},${Math.round(b.center.y - minY)}`);
+    return textHash(parts.sort().join(";"));
+  }
+  var str5 = (v) => String(v != null ? v : "");
+  var num = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+  var flag = (v) => v === true || ["1", "true", "да", "TRUE"].includes(str5(v).trim());
+  var isId = (v) => typeof v === "string" && v.length > 0 && v.length <= 100;
+  function createServer(deps2) {
+    const { store } = deps2;
+    const iso = () => new Date(deps2.now()).toISOString();
+    const find = (table, key) => store.all(table).find((r) => str5(r[TABLES[table][0]]) === key);
+    const hexHash = (text2) => deps2.crypto.sha256(deps2.crypto.utf8(text2)).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+    const bannedAccounts = () => new Set(store.all("Players").filter((p) => flag(p.banned)).map((p) => str5(p.accountId)));
+    const gainOf = (r, week) => str5(r.weekKey) === week ? Math.max(0, num(r.score) - num(r.weekBase)) : 0;
+    function ranked(sort) {
+      const week = weekKey(deps2.now());
+      const banned = bannedAccounts();
+      const rows = store.all("Cities").filter((r) => !flag(r.hidden) && !banned.has(str5(r.ownerId))).map((r) => ({
+        place: 0,
+        cityId: str5(r.cityId),
+        cityName: str5(r.cityName),
+        playerName: str5(r.playerName),
+        platform: str5(r.platform),
+        score: num(r.score),
+        weekGain: gainOf(r, week),
+        population: num(r.population),
+        maxHeight: num(r.maxHeight),
+        green: num(r.green),
+        buildings: num(r.buildings),
+        updatedAt: str5(r.updatedAt)
+      }));
+      const value = (r) => sort === "week" ? r.weekGain : sort === "population" ? r.population : sort === "height" ? r.maxHeight : sort === "green" ? r.green : r.score;
+      const list = sort === "score" ? rows : rows.filter((r) => value(r) > 0);
+      list.sort((a, b) => value(b) - value(a) || b.score - a.score || (a.updatedAt < b.updatedAt ? -1 : a.updatedAt > b.updatedAt ? 1 : 0));
+      list.forEach((r, i) => {
+        r.place = i + 1;
+      });
+      return list;
+    }
+    function top(body) {
+      const sort = SORTS.includes(body.sort) ? body.sort : "score";
+      const limit = Math.min(LIMITS2.topMax, Math.max(1, Math.floor(Number(body.limit)) || LIMITS2.topDefault));
+      const focusIds = new Set(Array.isArray(body.focus) ? body.focus.slice(0, 20).filter(isId) : []);
+      const list = ranked(sort);
+      return { rows: list.slice(0, limit), total: list.length, focus: list.filter((r) => focusIds.has(r.cityId)) };
+    }
+    const visibleCity = (cityId) => {
+      const row = isId(cityId) ? find("Cities", cityId) : void 0;
+      if (!row || flag(row.hidden) || bannedAccounts().has(str5(row.ownerId))) throw new ApiError("not_found", "Город не найден: возможно, автор снял его с рейтинга");
+      return row;
+    };
+    function city(body) {
+      const row = visibleCity(body.cityId);
+      const info = ranked("score").find((r) => r.cityId === str5(row.cityId));
+      return { info, version: num(row.version), snapshot: JSON.parse(store.readFile(str5(row.fileId))) };
+    }
+    const accountOf = (who) => {
+      var _a;
+      return str5((_a = find("Links", who.id)) == null ? void 0 : _a.accountId) || who.id;
+    };
+    function ensurePlayer(accountId, platform, rawName) {
+      const name = cleanText(rawName, 40);
+      const existing = find("Players", accountId);
+      if (existing && flag(existing.banned)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
+      if (existing) {
+        if (name && name !== str5(existing.name)) {
+          store.update("Players", accountId, { name });
+          for (const c of store.all("Cities")) if (str5(c.ownerId) === accountId) store.update("Cities", str5(c.cityId), { playerName: name });
+        }
+        return name || str5(existing.name);
+      }
+      if (name.length < 2) throw new ApiError("name_required", "Укажите имя игрока (не короче 2 символов)");
+      if (platform === "web" && deps2.hit("new-guests", 3600) > LIMITS2.newGuestsPerHour) throw new ApiError("busy", "Слишком много новых игроков за последний час. Попробуйте позже.");
+      store.insert("Players", { accountId, name, platform, createdAt: iso() });
+      return name;
+    }
+    const nameOf = (accountId) => {
+      var _a;
+      return str5((_a = find("Players", accountId)) == null ? void 0 : _a.name) || "Игрок";
+    };
+    const ownCity = (accountId, cityId) => {
+      const row = isId(cityId) ? find("Cities", cityId) : void 0;
+      if (!row || str5(row.ownerId) !== accountId) throw new ApiError("forbidden", "Это не ваш город");
+      return row;
+    };
+    function publish(accountId, platform, body) {
+      var _a, _b, _c;
+      const projectId = body.projectId;
+      if (!isId(projectId)) throw new ApiError("bad_request", "Нет идентификатора проекта");
+      const text2 = JSON.stringify((_a = body.snapshot) != null ? _a : null);
+      if (text2.length > MAX_SNAPSHOT_CHARS) throw new ApiError("too_large", "Город слишком большой для рейтинга");
+      const parsed = parseSnapshot(body.snapshot);
+      if (parsed.objects.length < MIN_PUBLISH_OBJECTS) throw new ApiError("too_small", `Для участия постройте хотя бы ${MIN_PUBLISH_OBJECTS} объектов`);
+      if (parsed.project.passport.history.startsWith("Синтетический город")) throw new ApiError("synthetic", "Тестовые города не участвуют в рейтинге");
+      const cityName = cleanText(parsed.project.passport.name || parsed.project.name, 60);
+      if (!cityName) throw new ApiError("bad_request", "У города должно быть название");
+      const cities = store.all("Cities");
+      const existing = cities.find((c) => str5(c.ownerId) === accountId && str5(c.projectId) === projectId);
+      if (existing) {
+        if (deps2.now() - num(existing.publishedMs) < LIMITS2.publishIntervalMs) throw new ApiError("too_often", "Слишком часто. Повторите через несколько секунд.");
+        if (body.force !== true && Number(body.baseVersion) !== num(existing.version)) {
+          throw new ApiError("conflict", "В рейтинге лежит другая версия этого города (например, опубликованная с другого устройства)");
+        }
+      } else if (body.force !== true && Number(body.baseVersion) > 0) {
+        throw new ApiError("conflict", "Этот город снят с рейтинга (возможно, с другого устройства)");
+      } else if (cities.filter((c) => str5(c.ownerId) === accountId).length >= LIMITS2.citiesPerPlayer) {
+        throw new ApiError("limit", `Не больше ${LIMITS2.citiesPerPlayer} городов от одного игрока`);
+      }
+      const print = fingerprint(parsed.objects);
+      if (print && cities.some((c) => str5(c.fingerprint) === print && str5(c.ownerId) !== accountId)) {
+        throw new ApiError("copy", "Такой город уже есть в рейтинге у другого игрока. Копии чужих городов не принимаются.");
+      }
+      const playerName = ensurePlayer(accountId, platform, body.playerName);
+      const cityId = existing ? str5(existing.cityId) : deps2.uuid();
+      const details = scoreCity(parsed.objects, new Date(deps2.now()).getUTCFullYear());
+      const snapshot = buildSnapshot({ ...parsed.project, passport: { ...parsed.project.passport, name: cityName } }, parsed.objects, cityId);
+      const fileId = store.writeFile(JSON.stringify(snapshot));
+      const week = weekKey(deps2.now());
+      const weekBase = !existing ? details.score : str5(existing.weekKey) === week ? num(existing.weekBase) : num(existing.score);
+      const version = existing ? num(existing.version) + 1 : 1;
+      const fields = {
+        cityName,
+        playerName,
+        score: details.score,
+        weekBase,
+        weekKey: week,
+        population: details.metrics.population,
+        maxHeight: details.metrics.maxHeight,
+        green: details.metrics.greenPoints,
+        buildings: details.metrics.buildings,
+        version,
+        updatedAt: iso(),
+        publishedMs: deps2.now(),
+        fileId,
+        fingerprint: print
+      };
+      if (existing) {
+        store.update("Cities", cityId, fields);
+        store.deleteFile(str5(existing.fileId));
+      } else {
+        store.insert("Cities", { cityId, platform, hidden: "", createdAt: iso(), ownerId: accountId, projectId, ...fields });
+      }
+      const list = ranked("score");
+      return { cityId, version, score: details.score, details, place: (_c = (_b = list.find((r) => r.cityId === cityId)) == null ? void 0 : _b.place) != null ? _c : 0, total: list.length };
+    }
+    function removeProposal(p) {
+      if (str5(p.fileId)) store.deleteFile(str5(p.fileId));
+      store.remove("Proposals", str5(p.proposalId));
+    }
+    function unpublish(accountId, body) {
+      const row = ownCity(accountId, body.cityId);
+      const cityId = str5(row.cityId);
+      if (flag(row.hidden)) throw new ApiError("hidden", "Город скрыт модератором. Снять и опубликовать его заново нельзя.");
+      for (const r of store.all("Requests")) if (str5(r.cityId) === cityId) store.remove("Requests", str5(r.requestId));
+      for (const p of store.all("Proposals")) if (str5(p.cityId) === cityId) removeProposal(p);
+      store.deleteFile(str5(row.fileId));
+      store.remove("Cities", cityId);
+      return { ok: true };
+    }
+    function requestAccess(accountId, platform, body) {
+      const row = visibleCity(body.cityId);
+      if (str5(row.ownerId) === accountId) throw new ApiError("own_city", "Это ваш собственный город");
+      ensurePlayer(accountId, platform, body.playerName);
+      const requests = store.all("Requests");
+      const mine = requests.find((r) => str5(r.cityId) === str5(row.cityId) && str5(r.fromId) === accountId);
+      if (mine && (str5(mine.status) === "pending" || str5(mine.status) === "approved")) return { requestId: str5(mine.requestId), status: str5(mine.status) };
+      if (requests.filter((r) => str5(r.fromId) === accountId && str5(r.status) === "pending").length >= LIMITS2.pendingRequestsPerPlayer) {
+        throw new ApiError("limit", "Слишком много запросов без ответа");
+      }
+      if (mine && deps2.now() - Date.parse(str5(mine.updatedAt)) < 24 * 3600 * 1e3) throw new ApiError("too_often", "Автор уже ответил на ваш запрос. Повторить можно через сутки.");
+      const message = cleanText(body.message, 300);
+      if (mine) {
+        store.update("Requests", str5(mine.requestId), { message, status: "pending", updatedAt: iso() });
+        return { requestId: str5(mine.requestId), status: "pending" };
+      }
+      const requestId = deps2.uuid();
+      store.insert("Requests", { requestId, cityId: str5(row.cityId), fromId: accountId, message, status: "pending", updatedAt: iso() });
+      return { requestId, status: "pending" };
+    }
+    function resolveRequest(accountId, body) {
+      const req = isId(body.requestId) ? find("Requests", body.requestId) : void 0;
+      if (!req) throw new ApiError("not_found", "Запрос не найден");
+      ownCity(accountId, str5(req.cityId));
+      const next = { approve: "approved", deny: "denied", revoke: "revoked" };
+      const status = next[str5(body.decision)];
+      const from = str5(req.status);
+      if (!status || (status === "revoked" ? from !== "approved" : from !== "pending")) throw new ApiError("bad_request", "Это действие сейчас недоступно");
+      store.update("Requests", str5(req.requestId), { status, updatedAt: iso() });
+      if (status === "revoked") {
+        for (const p of store.all("Proposals")) if (str5(p.cityId) === str5(req.cityId) && str5(p.fromId) === str5(req.fromId) && str5(p.status) === "pending") removeProposal(p);
+      }
+      return { status };
+    }
+    const hasAccess = (accountId, cityId) => store.all("Requests").some((r) => str5(r.cityId) === cityId && str5(r.fromId) === accountId && str5(r.status) === "approved");
+    function submitProposal(accountId, body) {
+      var _a;
+      const row = visibleCity(body.cityId);
+      const cityId = str5(row.cityId);
+      if (bannedAccounts().has(accountId)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
+      if (!hasAccess(accountId, cityId)) throw new ApiError("forbidden", "Автор не давал вам разрешение на редактирование этого города");
+      if (JSON.stringify((_a = body.changes) != null ? _a : null).length > MAX_SNAPSHOT_CHARS) throw new ApiError("too_large", "Слишком большой объём правок");
+      const changes = parseChanges(body.changes, cityId);
+      const counts = countChanges(changes);
+      if (counts.added + counts.changed + counts.removed === 0) throw new ApiError("empty", "Изменений нет");
+      const proposals = store.all("Proposals");
+      for (const p of proposals) if (str5(p.cityId) === cityId && str5(p.fromId) === accountId) removeProposal(p);
+      if (proposals.filter((p) => str5(p.cityId) === cityId && str5(p.fromId) !== accountId && str5(p.status) === "pending").length >= LIMITS2.pendingProposalsPerCity) {
+        throw new ApiError("limit", "У автора слишком много нерассмотренных правок");
+      }
+      const proposalId = deps2.uuid();
+      store.insert("Proposals", {
+        proposalId,
+        cityId,
+        fromId: accountId,
+        note: cleanText(body.note, 300),
+        ...counts,
+        baseVersion: Math.max(0, Math.floor(Number(body.baseVersion)) || 0),
+        fileId: store.writeFile(JSON.stringify(changes)),
+        status: "pending",
+        createdAt: iso()
+      });
+      return { proposalId };
+    }
+    function ownProposal(accountId, proposalId) {
+      const p = isId(proposalId) ? find("Proposals", proposalId) : void 0;
+      if (!p) throw new ApiError("not_found", "Правки не найдены: возможно, соавтор прислал новые");
+      ownCity(accountId, str5(p.cityId));
+      if (str5(p.status) !== "pending") throw new ApiError("bad_request", "Эти правки уже рассмотрены");
+      return p;
+    }
+    function proposal(accountId, body) {
+      const p = ownProposal(accountId, body.proposalId);
+      return { changes: JSON.parse(store.readFile(str5(p.fileId))) };
+    }
+    function resolveProposal(accountId, body) {
+      const p = ownProposal(accountId, body.proposalId);
+      if (body.decision !== "accept" && body.decision !== "reject") throw new ApiError("bad_request", "Неизвестное решение");
+      store.deleteFile(str5(p.fileId));
+      store.update("Proposals", str5(p.proposalId), { status: body.decision === "accept" ? "accepted" : "rejected", fileId: "" });
+      return { ok: true };
+    }
+    function me(accountId) {
+      var _a;
+      const cities = store.all("Cities");
+      const byId = new Map(cities.map((c) => [str5(c.cityId), c]));
+      const toRequest = (r) => {
+        const c = byId.get(str5(r.cityId));
+        return {
+          requestId: str5(r.requestId),
+          cityId: str5(r.cityId),
+          cityName: str5(c == null ? void 0 : c.cityName),
+          ownerName: str5(c == null ? void 0 : c.playerName),
+          fromName: nameOf(str5(r.fromId)),
+          message: str5(r.message),
+          status: str5(r.status),
+          updatedAt: str5(r.updatedAt)
+        };
+      };
+      const toProposal = (p) => {
+        var _a2;
+        return {
+          proposalId: str5(p.proposalId),
+          cityId: str5(p.cityId),
+          cityName: str5((_a2 = byId.get(str5(p.cityId))) == null ? void 0 : _a2.cityName),
+          fromName: nameOf(str5(p.fromId)),
+          note: str5(p.note),
+          added: num(p.added),
+          changed: num(p.changed),
+          removed: num(p.removed),
+          status: str5(p.status),
+          createdAt: str5(p.createdAt)
+        };
+      };
+      const isMyCity = (r) => {
+        var _a2;
+        return str5((_a2 = byId.get(str5(r.cityId))) == null ? void 0 : _a2.ownerId) === accountId;
+      };
+      const requests = store.all("Requests").filter((r) => byId.has(str5(r.cityId)));
+      const proposals = store.all("Proposals").filter((r) => byId.has(str5(r.cityId)));
+      return {
+        name: str5((_a = find("Players", accountId)) == null ? void 0 : _a.name),
+        cities: cities.filter((c) => str5(c.ownerId) === accountId).map((c) => ({
+          cityId: str5(c.cityId),
+          projectId: str5(c.projectId),
+          cityName: str5(c.cityName),
+          score: num(c.score),
+          version: num(c.version),
+          updatedAt: str5(c.updatedAt),
+          hidden: flag(c.hidden)
+        })),
+        incoming: requests.filter((r) => isMyCity(r) && str5(r.status) === "pending").map(toRequest),
+        granted: requests.filter((r) => isMyCity(r) && str5(r.status) === "approved").map(toRequest),
+        proposals: proposals.filter((p) => isMyCity(p) && str5(p.status) === "pending").map(toProposal),
+        outgoing: requests.filter((r) => str5(r.fromId) === accountId).map(toRequest),
+        myProposals: proposals.filter((p) => str5(p.fromId) === accountId).map(toProposal)
+      };
+    }
+    function myCity(accountId, body) {
+      const row = ownCity(accountId, body.cityId);
+      return { version: num(row.version), projectId: str5(row.projectId), snapshot: JSON.parse(store.readFile(str5(row.fileId))) };
+    }
+    const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    function linkCreate(accountId, platform, body) {
+      ensurePlayer(accountId, platform, body.playerName);
+      for (const c of store.all("LinkCodes")) if (str5(c.accountId) === accountId || num(c.expiresMs) < deps2.now()) store.remove("LinkCodes", str5(c.codeHash));
+      const random = deps2.randomHex();
+      let code = "";
+      for (let i = 0; i < 10; i++) code += CODE_ALPHABET[parseInt(random.slice(i * 2, i * 2 + 2), 16) % CODE_ALPHABET.length];
+      const expiresMs = deps2.now() + LIMITS2.linkCodeTtlMs;
+      store.insert("LinkCodes", { codeHash: hexHash(code), accountId, expiresMs });
+      return { code, expiresAt: new Date(expiresMs).toISOString() };
+    }
+    function linkUse(who, accountId, body) {
+      if (deps2.hit(`link:${who.id}`, 600) > LIMITS2.linkAttempts) throw new ApiError("too_often", "Слишком много попыток. Подождите 10 минут.");
+      const code = str5(body.code).toUpperCase().replace(/[\s-]+/g, "");
+      const found = find("LinkCodes", hexHash(code));
+      if (!found || num(found.expiresMs) < deps2.now()) throw new ApiError("bad_code", "Код недействителен или истёк");
+      const target = str5(found.accountId);
+      if (target === accountId) throw new ApiError("same_account", "Это код той же самой учётной записи");
+      const name = nameOf(target);
+      const banned = bannedAccounts();
+      if (banned.has(accountId) || banned.has(target)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
+      for (const c of store.all("Cities")) if (str5(c.ownerId) === accountId) store.update("Cities", str5(c.cityId), { ownerId: target, playerName: name });
+      const cities = new Map(store.all("Cities").map((c) => [str5(c.cityId), str5(c.ownerId)]));
+      for (const r of store.all("Requests")) {
+        if (str5(r.fromId) !== accountId) continue;
+        const duplicate = store.all("Requests").some((x) => str5(x.fromId) === target && str5(x.cityId) === str5(r.cityId));
+        if (duplicate || cities.get(str5(r.cityId)) === target) store.remove("Requests", str5(r.requestId));
+        else store.update("Requests", str5(r.requestId), { fromId: target });
+      }
+      for (const p of store.all("Proposals")) {
+        if (str5(p.fromId) !== accountId) continue;
+        if (cities.get(str5(p.cityId)) === target) removeProposal(p);
+        else store.update("Proposals", str5(p.proposalId), { fromId: target });
+      }
+      for (const l of store.all("Links")) if (str5(l.accountId) === accountId) store.update("Links", str5(l.identity), { accountId: target });
+      for (const identity of /* @__PURE__ */ new Set([who.id, accountId])) {
+        if (identity === target) continue;
+        if (find("Links", identity)) store.update("Links", identity, { accountId: target });
+        else store.insert("Links", { identity, accountId: target });
+      }
+      if (find("Players", accountId)) store.remove("Players", accountId);
+      store.remove("LinkCodes", str5(found.codeHash));
+      return { name };
+    }
+    function dispatch(body) {
+      const action = str5(body.action);
+      if (action === "ping") return { service: "urbanist-rating", version: 1 };
+      if (action === "top") return top(body);
+      if (action === "city") return city(body);
+      const who = verifyAuth(body.auth, deps2.config, deps2.crypto, deps2.now());
+      const accountId = accountOf(who);
+      switch (action) {
+        case "me":
+          return me(accountId);
+        case "setName":
+          return { name: ensurePlayer(accountId, who.platform, body.playerName) };
+        case "publish":
+          return publish(accountId, who.platform, body);
+        case "unpublish":
+          return unpublish(accountId, body);
+        case "myCity":
+          return myCity(accountId, body);
+        case "requestAccess":
+          return requestAccess(accountId, who.platform, body);
+        case "resolveRequest":
+          return resolveRequest(accountId, body);
+        case "submitProposal":
+          return submitProposal(accountId, body);
+        case "proposal":
+          return proposal(accountId, body);
+        case "resolveProposal":
+          return resolveProposal(accountId, body);
+        case "linkCreate":
+          return linkCreate(accountId, who.platform, body);
+        case "linkUse":
+          return linkUse(who, accountId, body);
+        default:
+          throw new ApiError("bad_request", "Неизвестное действие");
+      }
+    }
+    return {
+      handle(body) {
+        try {
+          return { ok: true, data: dispatch(body) };
+        } catch (e) {
+          if (e instanceof ApiError) return { ok: false, error: { code: e.code, message: e.message } };
+          if (e instanceof Error && (e.name === "SnapshotError" || e.name === "ProjectFormatError")) return { ok: false, error: { code: "bad_request", message: e.message } };
+          return { ok: false, error: { code: "server", message: "Ошибка сервера рейтинга" } };
+        }
+      }
+    };
+  }
+
+  // server/gas.ts
+  var FOLDER_PROPERTY = "CITY_FOLDER_ID";
+  var toCell = (v) => typeof v === "string" && v !== "" ? `'${v}` : v;
+  function sheetStore() {
+    const book = SpreadsheetApp.getActiveSpreadsheet();
+    const cache = /* @__PURE__ */ new Map();
+    const open = (table) => {
+      let t = cache.get(table);
+      if (t) return t;
+      let sheet = book.getSheetByName(table);
+      if (!sheet) {
+        sheet = book.insertSheet(table);
+        sheet.appendRow([...TABLES[table]]);
+        sheet.setFrozenRows(1);
+      }
+      const values = sheet.getDataRange().getValues();
+      const header = values[0].map(String);
+      const rows = values.slice(1).map((line) => Object.fromEntries(header.map((h, i) => [h, line[i]])));
+      t = { sheet, header, rows };
+      cache.set(table, t);
+      return t;
+    };
+    const indexOf = (table, key) => {
+      const t = open(table);
+      return t.rows.findIndex((r) => String(r[TABLES[table][0]]) === key);
+    };
+    const folder = () => {
+      const props = PropertiesService.getScriptProperties();
+      const id = props.getProperty(FOLDER_PROPERTY);
+      if (id) return DriveApp.getFolderById(id);
+      const created = DriveApp.createFolder("URBANIST — города рейтинга");
+      props.setProperty(FOLDER_PROPERTY, created.getId());
+      return created;
+    };
+    return {
+      all: (table) => open(table).rows.map((r) => ({ ...r })),
+      insert(table, row) {
+        const t = open(table);
+        t.sheet.appendRow(t.header.map((h) => {
+          var _a;
+          return toCell((_a = row[h]) != null ? _a : "");
+        }));
+        t.rows.push({ ...row });
+      },
+      update(table, key, patch) {
+        const i = indexOf(table, key);
+        if (i < 0) return;
+        const t = open(table);
+        t.rows[i] = { ...t.rows[i], ...patch };
+        t.sheet.getRange(i + 2, 1, 1, t.header.length).setValues([t.header.map((h) => {
+          var _a;
+          return toCell((_a = t.rows[i][h]) != null ? _a : "");
+        })]);
+      },
+      remove(table, key) {
+        const i = indexOf(table, key);
+        if (i < 0) return;
+        const t = open(table);
+        t.sheet.deleteRow(i + 2);
+        t.rows.splice(i, 1);
+      },
+      writeFile: (content) => folder().createFile(`city-${Utilities.getUuid()}.json`, content, "application/json").getId(),
+      readFile: (id) => DriveApp.getFileById(id).getBlob().getDataAsString("UTF-8"),
+      deleteFile(id) {
+        try {
+          DriveApp.getFileById(id).setTrashed(true);
+        } catch {
+        }
+      }
+    };
+  }
+  function deps() {
+    const props = PropertiesService.getScriptProperties();
+    const signed = (bytes) => bytes.map((b) => b > 127 ? b - 256 : b);
+    const unsigned = (bytes) => bytes.map((b) => b & 255);
+    return {
+      store: sheetStore(),
+      crypto: {
+        utf8: (text2) => unsigned(Utilities.newBlob(text2).getBytes()),
+        hmacSha256: (key, message) => unsigned(Utilities.computeHmacSha256Signature(signed(message), signed(key))),
+        sha256: (message) => unsigned(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, signed(message)))
+      },
+      config: {
+        telegramBotToken: props.getProperty("TELEGRAM_BOT_TOKEN") || void 0,
+        vkSecureKey: props.getProperty("VK_SECURE_KEY") || void 0,
+        vkAppId: props.getProperty("VK_APP_ID") || void 0
+      },
+      now: () => Date.now(),
+      uuid: () => Utilities.getUuid(),
+      randomHex: () => `${Utilities.getUuid()}${Utilities.getUuid()}`.replace(/-/g, ""),
+      hit(key, ttlSeconds) {
+        const cache = CacheService.getScriptCache();
+        const next = Number(cache.get(`hit:${key}`) || 0) + 1;
+        cache.put(`hit:${key}`, String(next), ttlSeconds);
+        return next;
+      }
+    };
+  }
+  var reply = (value) => ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+  var failure = (code, message) => reply({ ok: false, error: { code, message } });
+  function doGet() {
+    return reply({ ok: true, data: { service: "urbanist-rating", version: 1 } });
+  }
+  function doPost(e) {
+    var _a, _b;
+    const text2 = (_b = (_a = e == null ? void 0 : e.postData) == null ? void 0 : _a.contents) != null ? _b : "";
+    if (text2.length > MAX_BODY_CHARS) return failure("too_large", "Слишком большой запрос");
+    let body;
+    try {
+      body = JSON.parse(text2);
+    } catch {
+      return failure("bad_request", "Некорректный запрос");
+    }
+    if (!body || typeof body !== "object") return failure("bad_request", "Некорректный запрос");
+    const lock = READ_ONLY_ACTIONS.has(String(body.action)) ? null : LockService.getScriptLock();
+    if (lock && !lock.tryLock(25e3)) return failure("busy", "Сервер занят. Повторите через минуту.");
+    try {
+      const result = createServer(deps()).handle(body);
+      if (lock) SpreadsheetApp.flush();
+      return reply(result);
+    } catch {
+      return failure("server", "Ошибка сервера рейтинга");
+    } finally {
+      lock == null ? void 0 : lock.releaseLock();
+    }
+  }
+  function setup() {
+    const store = sheetStore();
+    for (const table of Object.keys(TABLES)) store.all(table);
+    const id = store.writeFile("{}");
+    store.deleteFile(id);
+  }
+  return __toCommonJS(gas_exports);
+})();
+
+function doGet() { return UrbanistServer.doGet(); }
+function doPost(e) { return UrbanistServer.doPost(e); }
+function setup() { UrbanistServer.setup(); }

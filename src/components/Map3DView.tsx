@@ -42,7 +42,7 @@ export function Map3DView() {
       pick: (p, tolerance) => renderer.pick(p, tolerance),
       distance: () => renderer.viewDistance(),
     });
-    const updateGizmo = () => setGizmo(editor.gizmo());
+    const updateGizmo = () => setGizmo(store.getState().readOnly ? null : editor.gizmo());
     renderer.onResize = updateGizmo;
     updateGizmo();
 
@@ -60,10 +60,11 @@ export function Map3DView() {
       setAngles: (a) => store.getState().setAngles(a.azimuth, a.tilt),
       getViewport: viewport,
       onCursor: (p) => store.getState().setCursor(p ? renderer.groundPoint(p) : null),
-      beginPointer: (p, e) => editor.beginPointer(p, e),
+      beginPointer: (p, e) => (store.getState().readOnly ? null : editor.beginPointer(p, e)),
       onTap: (p, e) => {
         const st = store.getState();
         const hit = renderer.pick(p, e.pointerType === 'touch' ? 10 : 4);
+        if (st.readOnly) { st.setSelection(hit ? [hit.id] : []); return; }
         if (tapClosesPanels(!!hit)) return;
         if (st.tool === 'draw') return; // рисование линий — в режиме 2D
         if (st.tool === 'place') {

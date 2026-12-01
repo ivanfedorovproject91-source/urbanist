@@ -1,3 +1,9 @@
+import { CityRatingCard } from '@/components/rating/CityRatingCard';
+import { Inbox } from '@/components/rating/Inbox';
+import { Leaderboard } from '@/components/rating/Leaderboard';
+import { Profile } from '@/components/rating/Profile';
+import { ratingMeta } from '@/modules/rating/meta';
+import { useRatingStore } from '@/stores/ratingStore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CityForm } from '@/components/CityForm';
@@ -33,6 +39,16 @@ export function HomePage() {
   }, [t]);
 
   useEffect(() => { void reload(); }, [reload, dataVersion]);
+
+  const [ratingOpen, setRatingOpen] = useState<string | null>(null);
+  // Запросы соавторов проверяются, пока открыта главная страница.
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === 'visible') void useRatingStore.getState().refreshMe(); };
+    check();
+    void useRatingStore.getState().syncPublished();
+    const timer = setInterval(check, 90_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const create = async (passport: PassportInput) => {
     try {
@@ -77,8 +93,11 @@ export function HomePage() {
   };
 
   const remove = async (p: ProjectSummary) => {
-    if (!window.confirm(fmt(t.home.confirmRemove, { name: p.name || p.cityName }))) return;
+    const inRating = await ratingMeta.published(p.id);
+    const note = inRating ? '\n\nГород останется в общем рейтинге. Чтобы убрать его оттуда, сначала нажмите «Рейтинг» → «Снять».' : '';
+    if (!window.confirm(fmt(t.home.confirmRemove, { name: p.name || p.cityName }) + note)) return;
     await projectRepository.remove(p.id);
+    await ratingMeta.forget(p.id);
     await reload();
   };
 
@@ -87,6 +106,8 @@ export function HomePage() {
       <div className="mx-auto max-w-2xl px-4 py-10">
         <h1 className="text-xl font-semibold tracking-wide text-ink-100">{t.appName}</h1>
         <p className="mb-8 text-ink-400">{t.appSubtitle}</p>
+
+        <Inbox onChanged={() => void reload()} />
 
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-[11px] uppercase tracking-wide text-ink-400">{t.home.title}</h2>
@@ -111,7 +132,8 @@ export function HomePage() {
         {projects && projects.length === 0 && !creating && <p className="text-ink-400">{t.home.empty}</p>}
         <ul className="divide-y divide-ink-700 rounded border border-ink-700">
           {(projects ?? []).map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 bg-ink-800 px-3 py-2.5">
+            <li key={p.id} className="bg-ink-800 px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="truncate text-ink-100">{p.name || p.cityName}</div>
                 <div className="text-[12px] text-ink-400">
@@ -120,9 +142,16 @@ export function HomePage() {
               </div>
               <div className="flex shrink-0 gap-2">
                 <button onClick={() => navigate(`/project/${p.id}`)} className="rounded border border-ink-600 px-2.5 py-1 hover:bg-ink-700">{t.home.open}</button>
+                <button onClick={() => setRatingOpen(ratingOpen === p.id ? null : p.id)} aria-expanded={ratingOpen === p.id} className="rounded border border-ink-600 px-2.5 py-1 hover:bg-ink-700">🏆<span className="sr-only">Рейтинг</span></button>
                 <button onClick={() => void exportOne(p)} className="rounded border border-ink-600 px-2.5 py-1 hover:bg-ink-700">{t.cloud.exportShort}</button>
                 <button onClick={() => void remove(p)} className="rounded border border-ink-600 px-2.5 py-1 text-red-300 hover:bg-ink-700">{t.home.remove}</button>
               </div>
+              </div>
+              {ratingOpen === p.id && (
+                <div className="mt-3 border-t border-ink-700 pt-3">
+                  <CityRatingCard projectId={p.id} onOpenProject={(id) => navigate(`/project/${id}`)} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -140,6 +169,9 @@ export function HomePage() {
           </div>
           {building && <p className="mt-2 text-[12px] text-ink-300">{t.home.perfBuilding}</p>}
         </details>
+
+        <Profile localIds={new Set((projects ?? []).map((p) => p.id))} onChanged={() => void reload()} />
+        <Leaderboard />
       </div>
     </div>
   );

@@ -63,12 +63,14 @@ export function Map2DView() {
       getViewport: viewport,
       onCursor: (p) => {
         store.getState().setCursor(p ? screenToWorld(store.getState().camera, viewport(), p) : null);
-        editor.onHover(p);
+        if (!store.getState().readOnly) editor.onHover(p);
       },
-      beginPointer: (p, e) => editor.beginPointer(p, e),
+      beginPointer: (p, e) => (store.getState().readOnly ? null : editor.beginPointer(p, e)),
       onTap: (p, e) => {
         const cam = store.getState().camera;
         const hit = cityModel.pickAt(screenToWorld(cam, viewport(), p), (e.pointerType === 'touch' ? 8 : 3) / cam.zoom);
+        // при прогулке касание только показывает сведения об объекте
+        if (store.getState().readOnly) { store.getState().setSelection(hit ? [hit.id] : []); return; }
         if (!tapClosesPanels(!!hit)) editor.onTap(p, e);
       },
     });

@@ -6,6 +6,7 @@ export interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { start_param?: string };
   platform: string;
+  openTelegramLink?: (url: string) => void;
   version: string;
   viewportHeight: number;
   viewportStableHeight?: number;

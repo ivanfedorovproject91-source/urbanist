@@ -1,5 +1,7 @@
 import { browserBridge, createTelegramBridge, isTelegramEnvironment, type PlatformBridge } from './bridge';
 import { createMockBridge } from './mock';
+import vkBridge from '@vkontakte/vk-bridge';
+import { createVkBridge, readVkLaunch, type VkSdk } from '@/modules/vk/bridge';
 
 let current: PlatformBridge = browserBridge;
 
@@ -12,10 +14,14 @@ export function initPlatform(): PlatformBridge {
   if (isMockRequested()) {
     current = createMockBridge();
   } else {
+    const setCssVar = (n: string, v: string): void => { document.documentElement.style.setProperty(n, v); };
     const tg = window.Telegram?.WebApp;
-    current = isTelegramEnvironment(tg)
-      ? createTelegramBridge(tg, (n, v) => document.documentElement.style.setProperty(n, v))
-      : browserBridge;
+    let storage: Storage | null = null;
+    try { storage = window.sessionStorage; } catch { /* хранилище запрещено настройками браузера */ }
+    const vkLaunch = readVkLaunch(window.location.search, storage);
+    if (isTelegramEnvironment(tg)) current = createTelegramBridge(tg, setCssVar);
+    else if (vkLaunch) current = createVkBridge({ sdk: vkBridge as unknown as VkSdk, launchParams: vkLaunch, hash: window.location.hash, setCssVar });
+    else current = browserBridge;
   }
   current.init();
   return current;
