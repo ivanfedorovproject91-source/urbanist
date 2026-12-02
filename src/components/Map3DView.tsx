@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { PlayOverlay } from '@/components/play/PlayOverlay';
+import { usePlayStore } from '@/stores/playStore';
 import { Camera3DController } from '@/engine/camera/Camera3DController';
 import { Renderer3D, type Render3DState } from '@/engine/rendering3d/Renderer3D';
 import { Editor3DController } from '@/engine/editor/Editor3DController';
@@ -18,12 +20,15 @@ export function Map3DView() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const [gizmo, setGizmo] = useState<Gizmo | null>(null);
+  const [renderer3d, setRenderer3d] = useState<Renderer3D | null>(null);
+  const playing = usePlayStore((s) => s.active);
 
   useEffect(() => {
     const host = hostRef.current!;
     const store = useEditorStore;
     const renderer = new Renderer3D(cityModel);
-    if (!renderer.init(host)) { setFailed(true); return; }
+    if (!renderer.init(host)) { setFailed(true); usePlayStore.getState().exit(); return; }
+    setRenderer3d(renderer);
     renderer.setState(state3d());
 
     const viewport = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -80,6 +85,7 @@ export function Map3DView() {
     controller.attach();
 
     return () => {
+      setRenderer3d(null);
       unsubscribe();
       unsubscribeModel();
       controller.detach();
@@ -90,7 +96,8 @@ export function Map3DView() {
   return (
     <>
       <div ref={hostRef} data-map-host className="absolute inset-0 cursor-grab touch-none overflow-hidden" />
-      {!failed && <Gizmo3DOverlay gizmo={gizmo} />}
+      {!failed && !playing && <Gizmo3DOverlay gizmo={gizmo} />}
+      {playing && renderer3d && <PlayOverlay renderer={renderer3d} />}
       {failed && (
         <div className="absolute inset-0 flex items-center justify-center bg-ink-900 p-6 text-center text-ink-300">
           3D недоступен: браузер не предоставил WebGL. Вернитесь в режим 2D.

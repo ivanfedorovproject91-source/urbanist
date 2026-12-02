@@ -1,0 +1,109 @@
+/**
+ * Связь кубиков с городом конструктора. Здания и капитальные объекты в игре твёрдые (по крышам можно ходить,
+ * к стенам — пристраивать блоки), но сломать их из игры нельзя. Под объектами, лежащими на земле, не копают:
+ * иначе дорога или здание повисли бы над ямой. Модель города здесь только читается.
+ */
+import { worldToLocal, type RectGeom } from '@/engine/geometry/rect';
+import { totalHeight } from '@/modules/buildings/building';
+import type { CityModel } from '@/modules/city/model';
+import { hitTestObject, rectOf } from '@/modules/city/objects';
+import { shapeOf } from '@/modules/features/feature';
+import type { FeatureType } from '@/modules/features/catalog';
+import type { CityObject } from '@/types/objects';
+import { rayBox, type BoxHit } from './raycast';
+import type { V3 } from './shapes';
+import { columnKey } from './world';
+
+/** Точечные объекты окружения со стенами: сквозь них не пройти. Площадки, стадионы, деревья — проходимы. */
+const SOLID_FEATURES = new Set<FeatureType>([
+  'garage', 'garageRow', 'garageCoop', 'rakushka', 'kiosk', 'shop', 'mall', 'fastfood', 'service', 'railStation',
+  'icePalace', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
+]);
+
+/** Площадные и линейные объекты без собственной поверхности на земле — под ними копать можно. */
+const DIGGABLE = new Set<FeatureType>(['forest', 'fence', 'powerLine', 'utilityLine', 'lampLine', 'pipeRack', 'heatPipe', 'conveyor', 'craneTrestle', 'radioCenter']);
+
+export interface CitySolid extends RectGeom { height: number; name: string }
+
+export function solidOf(o: CityObject): CitySolid | null {
+  if (o.kind === 'building') return { center: o.center, length: o.length, width: o.width, rotation: o.rotation, height: totalHeight(o), name: o.name };
+  if (o.kind === 'feature' && SOLID_FEATURES.has(o.type)) {
+    const r = rectOf(o);
+    return r ? { ...r, height: o.height, name: o.name } : null;
+  }
+  return null;
+}
+
+/** Мешает ли объект копать в этой точке. */
+function coversGround(o: CityObject, x: number, y: number): boolean {
+  if (o.kind === 'district' || o.kind === 'enterprise') return false;
+  if ((o.kind === 'road' || o.kind === 'railway') && 'level' in o && o.level !== 'ground') return false;
+  if (o.kind === 'feature' && DIGGABLE.has(o.type)) return false;
+  // точечные мелочи (скамейка, фонарь) тоже стоят на земле
+  const tolerance = o.kind === 'feature' && shapeOf(o) === 'point' ? 0.3 : 0.6;
+  return hitTestObject(o, { x, y }, tolerance);
+}
+
+export class CityColliders {
+  private covered = new Map<number, string | null>();
+  private unsubscribe: () => void;
+
+  constructor(private model: CityModel) {
+    this.unsubscribe = model.subscribe(() => this.covered.clear());
+  }
+
+  destroy(): void { this.unsubscribe(); }
+
+  /** Твёрдые объекты рядом с точкой. */
+  solidsNear(x: number, y: number, radius: number): CitySolid[] {
+    const out: CitySolid[] = [];
+    for (const o of this.model.query({ minX: x - radius, maxX: x + radius, minY: y - radius, maxY: y + radius })) {
+      if (!this.model.isVisible(o)) continue;
+      const s = solidOf(o);
+      if (s) out.push(s);
+    }
+    return out;
+  }
+
+  /** Название объекта города, под которым находится столбец ячеек, или null. */
+  coveredBy(i: number, j: number): string | null {
+    const key = columnKey(i, j);
+    let name = this.covered.get(key);
+    if (name === undefined) {
+      name = null;
+      for (const o of this.model.query({ minX: i - 1, maxX: i + 2, minY: j - 1, maxY: j + 2 })) {
+        if (this.model.isVisible(o) && coversGround(o, i + 0.5, j + 0.5)) { name = o.name; break; }
+      }
+      this.covered.set(key, name);
+    }
+    return name;
+  }
+
+  /** Ближайшее попадание луча в стену или крышу объекта города. */
+  raycast(origin: V3, dir: V3, maxDistance: number): BoxHit | null {
+    let best: BoxHit | null = null;
+    for (const s of this.solidsNear(origin[0], origin[1], maxDistance + 1)) {
+      const t = (s.rotation * Math.PI) / 180;
+      const c = Math.cos(t); const sn = Math.sin(t);
+      const lo = worldToLocal(s, { x: origin[0], y: origin[1] });
+      const ld: V3 = [dir[0] * c + dir[1] * sn, -dir[0] * sn + dir[1] * c, dir[2]];
+      const hit = rayBox([lo.x, lo.y, origin[2]], ld, [-s.length / 2, -s.width / 2, 0], [s.length / 2, s.width / 2, s.height]);
+      if (!hit || hit.distance > maxDistance || (best && hit.distance >= best.distance)) continue;
+      const [nx, ny, nz] = hit.normal;
+      best = { distance: hit.distance, normal: [nx * c - ny * sn, nx * sn + ny * c, nz] };
+    }
+    return best;
+  }
+}
+
+import type { PhysicsWorld } from './physics';
+import type { VoxelWorld } from './world';
+
+/** Мир для физики: кубики плюс твёрдые объекты города. */
+export function physicsFor(world: VoxelWorld, city: CityColliders): PhysicsWorld {
+  return {
+    get: (i, j, k) => world.get(i, j, k),
+    solids: (x, y, r) => city.solidsNear(x, y, r),
+    lid: (i, j) => city.coveredBy(i, j) !== null,
+  };
+}

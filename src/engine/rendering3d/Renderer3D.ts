@@ -6,6 +6,8 @@ import { rayBoxDistance, rayGround } from '@/engine/geometry/ray';
 import { InstancedBuildings } from '@/engine/rendering3d/InstancedBuildings';
 import { FeatureLayer3D, HOLE_STENCIL } from '@/engine/rendering3d/FeatureLayer3D';
 import { DetailedBuildings } from '@/engine/rendering3d/DetailedBuildings';
+import { VoxelLayer } from '@/engine/voxel/VoxelLayer';
+import { voxelWorld } from '@/modules/voxel/session';
 import { createGroundTexture, GROUND_COLORS, GROUND_TILE_M } from '@/engine/rendering/ground';
 import { LinearMeshes3D } from '@/engine/rendering3d/LinearMeshes3D';
 import { centerline } from '@/modules/linear/linear';
@@ -73,6 +75,9 @@ export class Renderer3D {
   private linear: LinearMeshes3D | null = null;
   private detailed: DetailedBuildings | null = null;
   private features: FeatureLayer3D | null = null;
+  private voxels: VoxelLayer | null = null;
+  private play = false;
+  private highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.85 }));
   private unsubscribeDetail: (() => void) | null = null;
   private grass: THREE.Texture | null = null;
   private green: boolean | null = null;
@@ -146,6 +151,12 @@ export class Renderer3D {
     this.features = new FeatureLayer3D(this.model, Math.min(8, r.capabilities.getMaxAnisotropy()));
     this.features.onChange = () => { this.dirty = true; this.refreshOutlines(); };
     this.scene.add(this.features.group);
+    this.voxels = new VoxelLayer(voxelWorld, Math.min(8, r.capabilities.getMaxAnisotropy()));
+    this.voxels.onChange = () => { this.dirty = true; };
+    this.scene.add(this.voxels.group);
+    this.highlight.visible = false;
+    this.highlight.renderOrder = 5;
+    this.scene.add(this.highlight);
     // подписка после простых объёмов: сначала обновляются они, затем подробные фасады
     this.unsubscribeDetail = this.model.subscribe((e) => {
       if (e.type === 'changed') this.detailed?.sync(e.ids);
@@ -161,6 +172,8 @@ export class Renderer3D {
       if (this.destroyed) return;
       if (this.detailed?.step()) this.dirty = true;
       if (this.features?.step()) this.dirty = true;
+      if (this.voxels?.step()) this.dirty = true;
+      if (this.play) this.dirty = true;
       if (this.dirty) { this.dirty = false; this.render(); }
       this.raf = requestAnimationFrame(loop);
     };
@@ -196,6 +209,7 @@ export class Renderer3D {
   }
 
   private applyPose(): void {
+    if (this.play) return;
     const { camera, azimuth, tilt, showGrid } = this.state;
     const pose = cameraPose(camera, azimuth, tilt, this.height);
     const d = pose.distance;
@@ -212,16 +226,7 @@ export class Renderer3D {
     this.applyEnvironment();
     this.linear?.setRailDetail(d < 1500);
 
-    const far = this.camera.far;
-    this.ground.position.x = camera.center.x;
-    this.ground.position.y = camera.center.y;
-    this.ground.scale.set(far * 2, far * 2, 1);
-    if (this.grass) {
-      // плитка травы привязана к мировым координатам, а не к камере
-      const size = far * 2;
-      this.grass.repeat.set(size / GROUND_TILE_M, size / GROUND_TILE_M);
-      this.grass.offset.set(((camera.center.x - far) / GROUND_TILE_M) % 1, ((camera.center.y - far) / GROUND_TILE_M) % 1);
-    }
+    this.layoutGround(camera.center.x, camera.center.y, this.camera.far);
     const sky = this.state.greenGround ? GROUND_COLORS.sky : SKY;
     const fog = this.scene.fog as THREE.Fog | null;
     if (fog) { fog.near = d * 3; fog.far = d * 22; fog.color.set(sky); } else this.scene.fog = new THREE.Fog(sky, d * 3, d * 22);
@@ -237,6 +242,75 @@ export class Renderer3D {
       this.minor.set(gridLines(cx - r, cx + r, minor).filter(notMajor), gridLines(cy - r, cy + r, minor).filter(notMajor), cx, cy, r, 0.02);
       this.major.set(gridLines(cx - r, cx + r, major), gridLines(cy - r, cy + r, major), cx, cy, r, 0.03);
     }
+  }
+
+  private layoutGround(cx: number, cy: number, far: number): void {
+    this.ground.position.x = cx;
+    this.ground.position.y = cy;
+    this.ground.scale.set(far * 2, far * 2, 1);
+    if (this.grass) {
+      // плитка травы привязана к мировым координатам, а не к камере
+      const size = far * 2;
+      this.grass.repeat.set(size / GROUND_TILE_M, size / GROUND_TILE_M);
+      this.grass.offset.set(((cx - far) / GROUND_TILE_M) % 1, ((cy - far) / GROUND_TILE_M) % 1);
+    }
+  }
+
+  /** Режим игры: камера от первого лица, сетка и выделение скрыты. */
+  enterPlay(): void {
+    if (this.play) return;
+    this.play = true;
+    this.camera.fov = 72;
+    this.camera.near = 0.05;
+    this.camera.far = 900;
+    this.camera.up.set(0, 0, 1);
+    this.camera.updateProjectionMatrix();
+    this.minor.object.visible = false;
+    this.major.object.visible = false;
+    this.axes.visible = false;
+    this.lineOutlines.visible = false;
+    for (const l of this.outlines) l.visible = false;
+    const sky = this.state.greenGround ? GROUND_COLORS.sky : SKY;
+    this.scene.fog = new THREE.Fog(sky, 140, 560);
+    this.dirty = true;
+  }
+
+  exitPlay(): void {
+    if (!this.play) return;
+    this.play = false;
+    this.highlight.visible = false;
+    this.camera.fov = FOV_DEG;
+    this.axes.visible = true;
+    this.lineOutlines.visible = true;
+    this.scene.fog = null;
+    this.applyPose();
+    this.refreshOutlines();
+    this.dirty = true;
+  }
+
+  /** Положение глаз игрока: yaw — от севера по часовой стрелке, pitch — вверх. */
+  setPlayCamera(p: { x: number; y: number; z: number; yaw: number; pitch: number }): void {
+    if (!this.play) return;
+    const cp = Math.cos(p.pitch);
+    this.camera.position.set(p.x, p.y, p.z);
+    this.camera.lookAt(p.x + Math.sin(p.yaw) * cp, p.y + Math.cos(p.yaw) * cp, p.z + Math.sin(p.pitch));
+    this.camera.updateMatrixWorld(true);
+    const focus = { x: p.x, y: p.y, distance: 200 };
+    this.detailed?.setFocus(focus);
+    this.features?.setFocus(focus);
+    this.layoutGround(p.x, p.y, 900);
+    this.dirty = true;
+  }
+
+  /** Рамка вокруг блока под прицелом: [x0, y0, z0, x1, y1, z1] в метрах или null. */
+  setHighlight(b: [number, number, number, number, number, number] | null): void {
+    this.highlight.visible = !!b && this.play;
+    if (b) {
+      const e = 0.004;
+      this.highlight.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+      this.highlight.scale.set(b[3] - b[0] + e, b[4] - b[1] + e, b[5] - b[2] + e);
+    }
+    this.dirty = true;
   }
 
   /** Земля, небо и цвет сетки: рабочий тёмный фон или приглушённое зелёное поле. */
@@ -290,7 +364,7 @@ export class Renderer3D {
     }
     this.outlines.forEach((l, i) => {
       const o = objs[i];
-      l.visible = !!o;
+      l.visible = !!o && !this.play;
       if (!o) return;
       l.position.set(o.center.x, o.center.y, 0);
       l.rotation.set(0, 0, (o.rotation * Math.PI) / 180);
@@ -356,6 +430,9 @@ export class Renderer3D {
     this.unsubscribeDetail?.();
     this.detailed?.destroy();
     this.features?.destroy();
+    this.voxels?.destroy();
+    this.highlight.geometry.dispose();
+    (this.highlight.material as THREE.Material).dispose();
     this.buildings?.destroy();
     this.grass?.dispose();
     this.linear?.destroy();

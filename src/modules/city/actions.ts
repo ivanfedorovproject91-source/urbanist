@@ -12,6 +12,7 @@ import { getMacro, getRailPreset, getRoadPreset } from '@/modules/library/linear
 import { getTemplate } from '@/modules/library/templates';
 import { createRailway, createRoad } from '@/modules/linear/linear';
 import { useEditorStore } from '@/stores/editorStore';
+import { usePlayStore } from '@/stores/playStore';
 import { useProjectStore } from '@/stores/projectStore';
 import type { CityObject } from '@/types/objects';
 import type { Vec2 } from '@/types/project';
@@ -179,6 +180,8 @@ function isEditableTarget(t: EventTarget | null): boolean {
 
 /** Горячие клавиши редактора. Возвращает true, если событие обработано. */
 export function handleShortcut(e: KeyboardEvent): boolean {
+  // в кубическом режиме клавиши принадлежат игре
+  if (usePlayStore.getState().active) return false;
   if (isEditableTarget(e.target)) return false;
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
