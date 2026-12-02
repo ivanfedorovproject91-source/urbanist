@@ -8,6 +8,8 @@ export interface OutboxRow extends OutboxEntry { key: string; queuedAt: string }
 export interface CursorRow { key: string; cursor: Cursor }
 /** Сведения о городе в общем рейтинге: публикация, копия соавтора. Только на этом устройстве, в облако не уходят. */
 export interface RatingMetaRow { key: string; value: unknown }
+/** Кубики одного проекта (кубический режим). Хранятся отдельно от объектов конструктора. */
+export interface VoxelRow { projectId: string; data: unknown; updatedAt: string }
 
 /**
  * Локальная база (IndexedDB).
@@ -16,6 +18,7 @@ export interface RatingMetaRow { key: string; value: unknown }
  * v4: очередь отправки в облако (outbox) и курсоры получения изменений. При обновлении с версии 3 существующие
  *     данные сразу ставятся в очередь, поэтому при первом входе в облако отправляется всё накопленное.
  * v5: сведения об общем рейтинге.
+ * v6: кубики кубического режима (пока только на этом устройстве, в облако не уходят).
  */
 export class UrbanistDB extends Dexie {
   projects!: Table<CityProject, string>;
@@ -25,6 +28,7 @@ export class UrbanistDB extends Dexie {
   outbox!: Table<OutboxRow, string>;
   syncCursors!: Table<CursorRow, string>;
   ratingMeta!: Table<RatingMetaRow, string>;
+  voxels!: Table<VoxelRow, string>;
 
   constructor(name = 'urbanist') {
     super(name);
@@ -48,6 +52,7 @@ export class UrbanistDB extends Dexie {
         if (rows.length > 0) await tx.table('outbox').bulkPut(rows);
       });
     this.version(5).stores({ ratingMeta: 'key' });
+    this.version(6).stores({ voxels: 'projectId' });
   }
 }
 

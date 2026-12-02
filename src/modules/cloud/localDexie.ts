@@ -53,7 +53,8 @@ export function createDexieLocal(): LocalStore {
     },
 
     async deleteProjectLocal(id: string): Promise<void> {
-      await db.transaction('rw', db.projects, db.objects, db.outbox, async () => {
+      await db.transaction('rw', db.projects, db.objects, db.outbox, db.voxels, async () => {
+        await db.voxels.delete(id);
         await db.objects.where('projectId').equals(id).delete();
         await db.projects.delete(id);
         await db.outbox.where('projectId').equals(id).delete();

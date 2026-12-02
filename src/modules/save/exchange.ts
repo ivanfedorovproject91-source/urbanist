@@ -2,6 +2,7 @@ import { parseObjects } from '@/modules/city/objects';
 import type { BuildingTemplate } from '@/modules/library/templates';
 import { parseTemplate } from '@/modules/library/userTemplates';
 import { migrateProject, ProjectFormatError } from '@/modules/save/schema';
+import { parseVoxelData, type VoxelData } from '@/modules/voxel/world';
 import type { CityObject } from '@/types/objects';
 import type { CityProject } from '@/types/project';
 
@@ -25,6 +26,8 @@ export interface ExportFile {
   project: CityProject;
   objects: CityObject[];
   templates: BuildingTemplate[];
+  /** Кубики кубического режима; в файлах без них поля нет. */
+  blocks?: VoxelData;
 }
 
 export class ImportError extends Error {
@@ -35,7 +38,7 @@ export class ImportError extends Error {
 }
 
 /** Экспортируются только живые объекты и неудалённые шаблоны. */
-export function buildExport(project: CityProject, objects: CityObject[], templates: BuildingTemplate[], now = new Date()): ExportFile {
+export function buildExport(project: CityProject, objects: CityObject[], templates: BuildingTemplate[], now = new Date(), blocks: VoxelData | null = null): ExportFile {
   return {
     format: EXPORT_FORMAT,
     formatVersion: EXPORT_VERSION,
@@ -44,6 +47,7 @@ export function buildExport(project: CityProject, objects: CityObject[], templat
     project,
     objects: objects.filter((o) => o.deletedAt === null),
     templates: templates.filter((t) => !t.deletedAt),
+    ...(blocks && blocks.cells.length > 0 ? { blocks } : {}),
   };
 }
 
@@ -62,6 +66,7 @@ export interface ImportResult {
   templates: BuildingTemplate[];
   skippedObjects: number;
   skippedTemplates: number;
+  blocks: VoxelData | null;
   warnings: string[];
 }
 
@@ -102,10 +107,12 @@ export function parseImport(text: string): ImportResult {
   const warnings: string[] = [];
   if (parsed.skipped > 0) warnings.push(`Пропущено повреждённых объектов: ${parsed.skipped}`);
   if (skippedTemplates > 0) warnings.push(`Пропущено повреждённых шаблонов: ${skippedTemplates}`);
-  return { project, objects: parsed.objects, templates, skippedObjects: parsed.skipped, skippedTemplates, warnings };
+  const blocks = raw.blocks === undefined ? null : parseVoxelData(raw.blocks);
+  if (raw.blocks !== undefined && !blocks) warnings.push('Кубики из файла повреждены и пропущены');
+  return { project, objects: parsed.objects, templates, skippedObjects: parsed.skipped, skippedTemplates, blocks, warnings };
 }
 
-export interface PreparedImport { project: CityProject; objects: CityObject[]; templates: BuildingTemplate[] }
+export interface PreparedImport { project: CityProject; objects: CityObject[]; templates: BuildingTemplate[]; blocks: VoxelData | null }
 
 /**
  * Импорт всегда создаёт НОВЫЙ проект: у проекта и объектов новые идентификаторы, поэтому импорт никогда не
@@ -120,5 +127,5 @@ export function prepareImport(res: ImportResult, opts: { existingTemplateIds?: I
   const objects = res.objects.map((o) => ({ ...o, id: newId(), projectId, rev: 0 }) as CityObject);
   const existing = new Set(opts.existingTemplateIds ?? []);
   const templates = res.templates.filter((t) => !existing.has(t.id));
-  return { project, objects, templates };
+  return { project, objects, templates, blocks: res.blocks };
 }

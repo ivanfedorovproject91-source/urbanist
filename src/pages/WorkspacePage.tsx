@@ -10,6 +10,9 @@ import { StatusBar } from '@/components/StatusBar';
 import { TimelineBar } from '@/components/TimelineBar';
 import { TopBar } from '@/components/TopBar';
 import { View3DControls } from '@/components/View3DControls';
+import { PlayToggle } from '@/components/play/PlayToggle';
+import { usePlayStore } from '@/stores/playStore';
+import { voxelSession } from '@/modules/voxel/session';
 import { useT } from '@/i18n/ru';
 import { handleShortcut } from '@/modules/city/actions';
 import { getPlatform } from '@/modules/telegram';
@@ -26,6 +29,7 @@ export function WorkspacePage() {
   const leftOpen = useEditorStore((s) => s.leftOpen);
   const rightOpen = useEditorStore((s) => s.rightOpen);
   const mode = useEditorStore((s) => s.mode);
+  const playing = usePlayStore((s) => s.active);
   const navigate = useNavigate();
   const status = useProjectStore((s) => s.status);
   const platform = getPlatform();
@@ -48,7 +52,8 @@ export function WorkspacePage() {
   useEffect(() => {
     if (!id) return;
     void useProjectStore.getState().open(id);
-    return () => { void useProjectStore.getState().close(); };
+    void voxelSession.open(id);
+    return () => { usePlayStore.getState().exit(); void useProjectStore.getState().close(); void voxelSession.close(); };
   }, [id]);
 
   // Восстановление вида из проекта и сохранение изменений вида.
@@ -70,6 +75,16 @@ export function WorkspacePage() {
       }
     });
   }, [loadState, id]);
+
+  // Кубический режим: выход из него возвращает панели; при переключении в 2D он выключается.
+  useEffect(() => {
+    if (!playing) return;
+    if (mode === '2d') { usePlayStore.getState().exit(); return; }
+    return () => {
+      const saved = usePlayStore.getState().panels;
+      if (saved) useEditorStore.getState().setPanels(saved.left, saved.right);
+    };
+  }, [playing, mode]);
 
   // Ctrl/Cmd+S.
   useEffect(() => {
@@ -100,19 +115,20 @@ export function WorkspacePage() {
 
   return (
     <div className="flex h-full flex-col bg-ink-950">
-      <TopBar />
+      {!playing && <TopBar />}
       <div className="relative flex min-h-0 flex-1">
         {leftOpen && <div className="absolute inset-y-0 left-0 z-20 md:static"><LeftPanel /></div>}
         <main className="relative min-w-0 flex-1">
           <MapView />
-          {mode === '2d' ? <ScaleBar /> : <View3DControls />}
-          <DrawingBar />
-          <TimelineBar />
+          {!playing && (mode === '2d' ? <ScaleBar /> : <View3DControls />)}
+          {!playing && <DrawingBar />}
+          {!playing && <TimelineBar />}
+          {!playing && <PlayToggle />}
           {new URLSearchParams(window.location.search).get('perf') === '1' && <PerfOverlay />}
         </main>
         {rightOpen && <div className="absolute inset-y-0 right-0 z-20 md:static"><RightPanel /></div>}
       </div>
-      <StatusBar />
+      {!playing && <StatusBar />}
     </div>
   );
 }

@@ -43,7 +43,8 @@ export const projectRepository = {
     });
   },
   async remove(id: string): Promise<void> {
-    await db.transaction('rw', db.projects, db.objects, db.outbox, async () => {
+    await db.transaction('rw', db.projects, db.objects, db.outbox, db.voxels, async () => {
+      await db.voxels.delete(id);
       await db.objects.where('projectId').equals(id).delete();
       await db.projects.delete(id);
       // накопленные отправки этого проекта больше не нужны; вместо них — удаление проекта в облаке
