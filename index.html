@@ -9,6 +9,24 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Экран загрузки и аварийный экран: показываются, пока интерфейс не отрисован; убираются из main.tsx. -->
+    <div id="boot-screen" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#101214;color:#e8edf2;font:16px system-ui,sans-serif;text-align:center;padding:24px;z-index:99999">
+      <div style="font-weight:700;letter-spacing:.3em">URBANIST</div>
+      <div id="boot-text" style="color:#8a94a0">Загрузка…</div>
+      <button id="boot-retry" style="display:none;min-height:48px;padding:0 24px;border-radius:8px;border:0;background:#2f6fcc;color:#fff;font-size:16px" onclick="location.reload()">Повторить</button>
+    </div>
+    <script>
+      (function () {
+        function fail(msg) {
+          if (window.__urbanistBooted) return;
+          var t = document.getElementById('boot-text'), b = document.getElementById('boot-retry');
+          if (t) t.textContent = msg; if (b) b.style.display = 'block';
+        }
+        window.addEventListener('error', function () { fail('Не удалось запустить приложение. Проверьте подключение и повторите.'); });
+        window.addEventListener('unhandledrejection', function () { fail('Не удалось запустить приложение. Проверьте подключение и повторите.'); });
+        setTimeout(function () { fail('Запуск занимает слишком долго. Повторите попытку.'); }, 20000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

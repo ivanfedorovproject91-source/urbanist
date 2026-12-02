@@ -7,7 +7,7 @@ import { BLOCKS, blockById, CATEGORY_NAMES, CATEGORY_ORDER, type BlockCategory }
 import { CityColliders } from '@/modules/voxel/city';
 import { voxelSession, voxelWorld } from '@/modules/voxel/session';
 import { cityModel } from '@/modules/city/model';
-import { getPlatform } from '@/modules/telegram';
+import { usesSystemBack } from '@/modules/telegram';
 import { useBackButton } from '@/modules/telegram/useBackButton';
 import { HOTBAR_SIZE, usePlayStore } from '@/stores/playStore';
 import { useEditorStore } from '@/stores/editorStore';
@@ -118,7 +118,7 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
   const saveFailed = useSyncExternalStore(voxelSession.subscribe, () => voxelSession.saveFailed);
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
-  useBackButton(getPlatform().isTelegram ? () => store.getState().exit() : null);
+  useBackButton(usesSystemBack() ? () => store.getState().exit() : null);
 
   useEffect(() => {
     const colliders = new CityColliders(cityModel);

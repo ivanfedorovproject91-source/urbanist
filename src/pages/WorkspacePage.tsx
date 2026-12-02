@@ -15,7 +15,7 @@ import { usePlayStore } from '@/stores/playStore';
 import { voxelSession } from '@/modules/voxel/session';
 import { useT } from '@/i18n/ru';
 import { handleShortcut } from '@/modules/city/actions';
-import { getPlatform } from '@/modules/telegram';
+import { getPlatform, usesSystemBack } from '@/modules/telegram';
 import { useBackButton } from '@/modules/telegram/useBackButton';
 import { useEditorStore } from '@/stores/editorStore';
 import { useLibraryStore } from '@/stores/libraryStore';
@@ -36,7 +36,7 @@ export function WorkspacePage() {
 
   // Telegram: системная кнопка «Назад» возвращает к списку проектов после записи изменений.
   useBackButton(
-    platform.isTelegram
+    usesSystemBack()
       ? () => { void useProjectStore.getState().close().then(() => navigate('/')); }
       : null,
   );

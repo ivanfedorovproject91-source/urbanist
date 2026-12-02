@@ -172,6 +172,11 @@ export function HomePage() {
 
         <Profile localIds={new Set((projects ?? []).map((p) => p.id))} onChanged={() => void reload()} />
         <Leaderboard />
+
+        <p className="mt-8 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-ink-400">
+          <a href={`${import.meta.env.BASE_URL}privacy.html`} className="inline-flex min-h-[44px] items-center underline">{t.legal.privacy}</a>
+          <a href={`${import.meta.env.BASE_URL}terms.html`} className="inline-flex min-h-[44px] items-center underline">{t.legal.terms}</a>
+        </p>
       </div>
     </div>
   );

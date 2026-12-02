@@ -4,7 +4,7 @@ import { inputClass } from '@/components/Field';
 import { fmt, useT } from '@/i18n/ru';
 import { exportProjectToFile, importProjectText } from '@/modules/save/exchangeStorage';
 import { linkDeepLink, readBotLink } from '@/modules/cloud/client';
-import { getPlatform } from '@/modules/telegram';
+import { getPlatform, usesSystemBack } from '@/modules/telegram';
 import { useBackButton } from '@/modules/telegram/useBackButton';
 import { useCloudStore } from '@/stores/cloudStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -25,7 +25,7 @@ export function CloudDialog({ onClose }: { onClose: () => void }) {
   const [opened, setOpened] = useState<string | null>(null);
   const inTelegram = getPlatform().kind === 'telegram';
   const [codeInput, setCodeInput] = useState('');
-  useBackButton(getPlatform().isTelegram ? onClose : null); // «Назад» в Telegram закрывает диалог
+  useBackButton(usesSystemBack() ? onClose : null); // «Назад» (Telegram, Android) закрывает диалог
 
   useEffect(() => { if (projectId && cloud.auth === 'signedIn') void cloud.loadBackups(projectId); }, [projectId, cloud.auth]); // eslint-disable-line react-hooks/exhaustive-deps
 

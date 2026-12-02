@@ -1,6 +1,6 @@
 import type { TelegramWebApp, TgInsets } from './types';
 
-export type PlatformKind = 'browser' | 'telegram' | 'vk' | 'mock';
+export type PlatformKind = 'browser' | 'telegram' | 'vk' | 'mock' | 'android';
 
 /**
  * Единственная точка контакта приложения с платформой (Telegram, ВКонтакте, обычный сайт). Остальной код
@@ -9,6 +9,8 @@ export type PlatformKind = 'browser' | 'telegram' | 'vk' | 'mock';
 export interface PlatformBridge {
   readonly kind: PlatformKind;
   readonly isTelegram: boolean;
+  /** Есть системная кнопка/жест «Назад», которой нужны обработчики (Telegram, Android). По умолчанию — как isTelegram. */
+  readonly hasSystemBack?: boolean;
   init(): void;
   /**
    * Добавить обработчик системной кнопки «Назад» (стек: срабатывает последний добавленный; кнопка видна, пока
@@ -24,6 +26,8 @@ export interface PlatformBridge {
   getStartParam(): string | null;
   /** Имя пользователя для подсказки в рейтинге (только ВК: в Telegram имя есть в initData). */
   getUserName?(): Promise<string>;
+  /** Интерфейс отрисован (Android: убрать экран запуска). */
+  onReady?(): void;
   /** Системное окно «Поделиться ссылкой»; false — не получилось. */
   shareLink?(link: string): Promise<boolean>;
 }
@@ -87,6 +91,7 @@ export function createTelegramBridge(tg: TelegramWebApp, setCssVar: (name: strin
   return {
     kind: 'telegram',
     isTelegram: true,
+    hasSystemBack: true,
 
     init() {
       tg.ready();
