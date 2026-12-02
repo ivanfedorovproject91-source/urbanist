@@ -1,3 +1,5 @@
+import { isAndroidApp } from '@/platform/detect';
+
 export type SaveMode = 'shared' | 'downloaded' | 'cancelled';
 
 interface ShareNavigator {
@@ -10,6 +12,10 @@ interface ShareNavigator {
  * Telegram), открывается оно — обычная ссылка скачивания там часто не срабатывает. Иначе — обычное скачивание.
  */
 export async function saveTextFile(fileName: string, text: string): Promise<SaveMode> {
+  if (isAndroidApp()) {
+    const { saveTextFileAndroid } = await import('@/platform/android/files');
+    return saveTextFileAndroid(fileName, text);
+  }
   const nav = navigator as Navigator & ShareNavigator;
   const file = new File([text], fileName, { type: 'application/json' });
   if (nav.canShare && nav.share && window.matchMedia('(pointer: coarse)').matches && nav.canShare({ files: [file] })) {

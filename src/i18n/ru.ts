@@ -2,6 +2,7 @@
 export const ru = {
   appName: 'URBANIST',
   appSubtitle: 'City Construction Workspace',
+  legal: { privacy: 'Политика конфиденциальности', terms: 'Пользовательские условия' },
   home: {
     title: 'Ваши города',
     empty: 'Пока нет ни одного города. Создайте первый.',

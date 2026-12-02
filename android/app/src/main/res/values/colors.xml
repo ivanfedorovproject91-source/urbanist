@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#16181B</color>
+    <color name="colorPrimaryDark">#16181B</color>
+    <color name="colorAccent">#4C9AFF</color>
+    <color name="urbanistBackground">#101214</color>
+</resources>

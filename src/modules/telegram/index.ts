@@ -1,6 +1,8 @@
 import { browserBridge, createTelegramBridge, isTelegramEnvironment, type PlatformBridge } from './bridge';
 import { createMockBridge } from './mock';
 import vkBridge from '@vkontakte/vk-bridge';
+import { createAndroidBridge } from '@/platform/android/bridge';
+import { isAndroidApp } from '@/platform/detect';
 import { createVkBridge, readVkLaunch, type VkSdk } from '@/modules/vk/bridge';
 
 let current: PlatformBridge = browserBridge;
@@ -13,6 +15,8 @@ export function isMockRequested(): boolean {
 export function initPlatform(): PlatformBridge {
   if (isMockRequested()) {
     current = createMockBridge();
+  } else if (isAndroidApp()) {
+    current = createAndroidBridge();
   } else {
     const setCssVar = (n: string, v: string): void => { document.documentElement.style.setProperty(n, v); };
     const tg = window.Telegram?.WebApp;
@@ -29,3 +33,6 @@ export function initPlatform(): PlatformBridge {
 
 export const getPlatform = (): PlatformBridge => current;
 export type { PlatformBridge, PlatformKind } from './bridge';
+
+/** Нужны ли обработчикам диалогов и страниц системная кнопка «Назад» (Telegram, Android). */
+export const usesSystemBack = (): boolean => { const p = getPlatform(); return p.hasSystemBack ?? p.isTelegram; };

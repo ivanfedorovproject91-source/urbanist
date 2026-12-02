@@ -1,0 +1,124 @@
+name: Android (сборка APK)
+
+# Отдельный процесс от публикации сайта (deploy.yml) и общей проверки (ci.yml). Ничего не публикует: APK сохраняются как артефакты.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Собрать подписанный release APK для RuStore (нужны секреты ANDROID_*)'
+        type: boolean
+        default: false
+  push:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'src/platform/**'
+      - 'assets/**'
+      - '.github/workflows/android-build.yml'
+      - 'scripts/*android*'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'src/platform/**'
+      - 'assets/**'
+      - '.github/workflows/android-build.yml'
+      - 'scripts/*android*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Публичные значения (адрес проекта Supabase и ключ anon), те же, что у сайта. Секретные ключи сюда не помещаются.
+  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+  VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+  VITE_TELEGRAM_BOT_LINK: ${{ vars.VITE_TELEGRAM_BOT_LINK }}
+  VITE_RATING_URL: ${{ vars.VITE_RATING_URL }}
+  VITE_VK_APP_ID: ${{ vars.VITE_VK_APP_ID }}
+
+jobs:
+  debug:
+    name: Проверка и debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Версия не должна меняться без роста versionCode (сравнение с главной веткой).
+      - run: node scripts/check-android-version.mjs origin/main
+      # production-сборка веба (VITE_BASE=/) + синхронизация Capacitor
+      - run: npm run build:android
+      - name: Сборка debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urbanist-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Подписанный release APK (RuStore)
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: debug
+    runs-on: ubuntu-latest
+    environment: android-release   # защищённое окружение: секреты подписи доступны только ему
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm run build:android
+      - name: Ключ подписи
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "::error::Не задан секрет ANDROID_KEYSTORE_BASE64"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/urbanist-release.jks"
+      - name: Сборка release APK
+        working-directory: android
+        env:
+          URBANIST_KEYSTORE_FILE: ${{ runner.temp }}/urbanist-release.jks
+          URBANIST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          URBANIST_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          URBANIST_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Проверка подписи
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort | tail -1)
+          "$APKSIGNER" verify --verbose android/app/build/outputs/apk/release/*.apk
+      - name: Удаление ключа с раннера
+        if: always()
+        run: rm -f "$RUNNER_TEMP/urbanist-release.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urbanist-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 90

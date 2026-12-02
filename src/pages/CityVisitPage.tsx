@@ -20,7 +20,7 @@ import type { LeaderRow } from '@/modules/rating/protocol';
 import { createCollabCopy, fetchCity, previewProposal } from '@/modules/rating/service';
 import { shareCity } from '@/modules/rating/share';
 import type { CitySnapshot } from '@/modules/rating/snapshot';
-import { getPlatform } from '@/modules/telegram';
+import { getPlatform, usesSystemBack } from '@/modules/telegram';
 import { useBackButton } from '@/modules/telegram/useBackButton';
 import { useCityStore } from '@/stores/cityStore';
 import { useEditorStore } from '@/stores/editorStore';
@@ -54,7 +54,7 @@ export function CityVisitPage() {
   const setMode = useEditorStore((s) => s.setMode);
   const platform = getPlatform();
 
-  useBackButton(platform.isTelegram ? () => navigate('/') : null);
+  useBackButton(usesSystemBack() ? () => navigate('/') : null);
 
   useEffect(() => {
     let alive = true;

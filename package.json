@@ -11,9 +11,20 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:server": "node server/build.mjs",
-    "dev:rating": "vite-node tests/helpers/devRatingServer.ts"
+    "dev:rating": "vite-node tests/helpers/devRatingServer.ts",
+    "build:android": "node scripts/build-android.mjs",
+    "android:sync": "cap sync android",
+    "android:version-check": "node scripts/check-android-version.mjs"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/network": "^8.0.1",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
     "@supabase/supabase-js": "^2.45.0",
     "@vkontakte/vk-bridge": "^2.15.12",
     "dexie": "^4.0.8",
@@ -25,6 +36,9 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@types/node": "^22.9.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
