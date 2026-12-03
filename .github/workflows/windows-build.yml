@@ -32,6 +32,10 @@ permissions:
   contents: read
 
 env:
+  # Сеть бывает нестабильной: пакеты скачиваются с повторами и коротким ожиданием вместо зависания на минуты.
+  npm_config_fetch_retries: 5
+  npm_config_fetch_retry_mintimeout: 10000
+  npm_config_fetch_timeout: 60000
   VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
   VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
   VITE_TELEGRAM_BOT_LINK: ${{ vars.VITE_TELEGRAM_BOT_LINK }}
@@ -48,6 +52,10 @@ jobs:
     permissions:
       contents: write   # публикация файлов в релиз
     steps:
+      # Git на Windows превращает LF в CRLF при получении файлов, и тест «собранный сервер соответствует исходникам»
+      # (tests/ratingGas.test.ts) видит различие. Отключаем преобразование до получения кода.
+      - run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
