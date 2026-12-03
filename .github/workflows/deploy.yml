@@ -17,6 +17,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Сеть бывает нестабильной: пакеты скачиваются с повторами и коротким ожиданием вместо зависания на минуты.
+      npm_config_fetch_retries: 5
+      npm_config_fetch_retry_mintimeout: 10000
+      npm_config_fetch_timeout: 60000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
