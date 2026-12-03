@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5f2">
+  <meta name="description" content="Urbanist — конструктор городов. Создавайте реалистичные российские города: от хрущёвок до современной архитектуры.">
+  <title>Urbanist — создавай свой город</title>
+  <link rel="icon" href="https://raw.githubusercontent.com/ivanfedorovproject91-source/urbanist/main/assets/icon-only.png">
+  <style>
+    :root{color-scheme:light;--bg:#f5f5f2;--paper:#fff;--ink:#171916;--muted:#6d726b;--line:#e4e6df;--accent:#426b52;--accent-dark:#31533f;--soft:#eaf0e9;--radius:22px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+    .nav{height:78px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.04em;font-size:21px}.brand img{width:34px;height:34px;object-fit:contain;border-radius:10px}.navlinks{display:flex;gap:28px;color:var(--muted);font-size:14px}.navlinks a:hover{color:var(--ink)}.nav-cta{padding:10px 17px;border-radius:999px;background:var(--ink);color:white;font-size:14px;font-weight:650}
+    .hero{padding:76px 0 66px;display:grid;grid-template-columns:1.04fr .96fr;gap:48px;align-items:center}.eyebrow{display:inline-flex;gap:9px;align-items:center;color:var(--accent);font-size:12px;font-weight:750;letter-spacing:.13em;text-transform:uppercase}.dot{width:7px;height:7px;background:#6c9878;border-radius:50%}h1{font-size:clamp(48px,6.4vw,78px);line-height:.99;letter-spacing:-.075em;margin:21px 0 24px;font-weight:760}h1 span{color:var(--accent)}.lead{max-width:510px;color:#62675f;font-size:18px;line-height:1.65;margin:0 0 30px}.actions{display:flex;flex-wrap:wrap;gap:12px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 19px;border-radius:13px;font-weight:680;font-size:14px;transition:transform .18s,background .18s}.btn:hover{transform:translateY(-2px)}.primary{background:var(--accent);color:white}.primary:hover{background:var(--accent-dark)}.secondary{background:white;border:1px solid var(--line)}.tiny-note{font-size:12px;color:#858a82;margin-top:15px}
+    .visual{position:relative;min-height:410px;border-radius:28px;background:#e8ede7;overflow:hidden;border:1px solid #dfe5dc;display:flex;align-items:center;justify-content:center}.visual:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(67,100,75,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(67,100,75,.08) 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(135deg,#000,transparent 85%)}.visual-label{position:absolute;left:22px;top:20px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#7a897b;font-weight:750}.city{position:relative;width:100%;max-width:480px;padding:35px 20px 10px;filter:drop-shadow(0 22px 18px rgba(37,54,39,.12))}.city svg{width:100%;height:auto}.visual-caption{position:absolute;right:20px;bottom:18px;background:rgba(255,255,255,.82);backdrop-filter:blur(8px);padding:9px 13px;border-radius:11px;font-size:11px;color:#657064}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:0 0 90px}.metric{background:var(--paper);padding:21px 24px}.metric strong{display:block;font-size:21px;letter-spacing:-.04em}.metric span{font-size:12px;color:var(--muted)}
+    section{padding:0 0 88px}.section-head{max-width:620px;margin-bottom:30px}.kicker{color:var(--accent);font-size:11px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}.section-head h2{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.06em;margin:11px 0 12px}.section-head p{margin:0;color:var(--muted);font-size:15px}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.feature{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:23px;min-height:185px}.feature-icon{width:38px;height:38px;display:grid;place-items:center;background:var(--soft);border-radius:12px;color:var(--accent);font-size:18px;margin-bottom:20px}.feature h3{font-size:17px;margin:0 0 7px;letter-spacing:-.03em}.feature p{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
+    .download{background:#202820;color:white;border-radius:26px;padding:38px;display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:center}.download .kicker{color:#a7c3ab}.download h2{font-size:clamp(30px,4vw,42px);line-height:1.08;letter-spacing:-.06em;margin:12px 0}.download p{color:#c3ccc2;font-size:14px;max-width:420px}.download-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.download-item{padding:16px;background:#303b31;border:1px solid #435044;border-radius:14px;display:flex;align-items:center;gap:12px;min-height:76px}.download-item strong{display:block;font-size:13px}.download-item small{display:block;color:#aab7a9;font-size:11px}.download-item .ico{font-size:20px}.download-item.disabled{opacity:.55;cursor:not-allowed}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.step{border-top:1px solid var(--line);padding:18px 4px}.step b{font-size:12px;color:var(--accent)}.step h3{font-size:16px;margin:10px 0 6px}.step p{font-size:13px;color:var(--muted);margin:0}
+    .footer{border-top:1px solid var(--line);padding:25px 0 35px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}.footer-links{display:flex;gap:20px}.footer a:hover{color:var(--ink)}
+    @media(max-width:800px){.hero{grid-template-columns:1fr;gap:30px;padding:54px 0}.visual{min-height:320px}.metrics{margin-bottom:70px}.features{grid-template-columns:1fr 1fr}.download{grid-template-columns:1fr;padding:28px}.navlinks{display:none}}
+    @media(max-width:520px){.wrap{width:min(100% - 28px,1120px)}.hero{padding:43px 0 48px}h1{font-size:52px}.lead{font-size:16px}.visual{min-height:260px}.metrics{grid-template-columns:1fr}.metric{padding:15px 19px}.features,.steps{grid-template-columns:1fr}.feature{min-height:0}.download-list{grid-template-columns:1fr}.footer{align-items:flex-start;gap:18px;flex-direction:column}.footer-links{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <header class="wrap nav">
+    <a class="brand" href="#" aria-label="Urbanist — главная"><img src="https://raw.githubusercontent.com/ivanfedorovproject91-source/urbanist/main/assets/icon-only.png" alt="">urbanist</a>
+    <nav class="navlinks" aria-label="Основная навигация"><a href="#about">О проекте</a><a href="#features">Возможности</a><a href="#start">Как начать</a></nav>
+    <a class="nav-cta" href="https://ivanfedorovproject91-source.github.io/urbanist/">Открыть конструктор ↗</a>
+  </header>
+
+  <main>
+    <div class="wrap hero" id="about">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> Конструктор городов</div>
+        <h1>Город начинается<br><span>с твоей идеи.</span></h1>
+        <p class="lead">Urbanist — конструктор, в котором можно собрать собственный город: от знакомых российских кварталов до современных районов и необычных архитектурных решений.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://ivanfedorovproject91-source.github.io/urbanist/">Запустить в браузере <span>↗</span></a>
+          <a class="btn secondary" href="#platforms">Все способы запуска ↓</a>
+        </div>
+        <div class="tiny-note">Бесплатный доступ · Гибкие настройки · Твой собственный город</div>
+      </div>
+      <div class="visual" aria-label="Иллюстрация городского квартала">
+        <div class="visual-label">URBANIST / CITY BUILDER</div>
+        <div class="city">
+          <svg viewBox="0 0 520 390" role="img" aria-label="Схематичный городской квартал">
+            <defs><linearGradient id="b1" x2="0" y2="1"><stop stop-color="#f8faf5"/><stop offset="1" stop-color="#cbd7c9"/></linearGradient><linearGradient id="b2" x2="0" y2="1"><stop stop-color="#dce6da"/><stop offset="1" stop-color="#a9bca9"/></linearGradient></defs>
+            <path d="M25 295 258 164 494 293 260 383Z" fill="#c6d2c4"/>
+            <path d="M25 295 260 383 260 355 25 268Z" fill="#aebead"/>
+            <path d="M260 383 494 293 494 265 260 355Z" fill="#b9c9b8"/>
+            <path d="M62 284 257 175 455 283 259 363Z" fill="#e5e9df"/>
+            <path d="M92 276 258 184 422 276 258 343Z" fill="#d2dccf"/>
+            <g stroke="#91a58f" stroke-width="1.5">
+              <path d="M110 266 275 174M147 282 312 190M184 298 349 206M221 314 386 222"/>
+              <path d="M145 248 310 338M183 227 348 318M220 206 385 297M257 185 422 276"/>
+            </g>
+            <g>
+              <path d="M80 211 137 179 196 211 138 245Z" fill="#a9bba8"/><path d="M80 211 138 245 138 291 80 258Z" fill="#849a86"/><path d="M138 245 196 211 196 258 138 291Z" fill="#718a76"/>
+              <path d="M89 199 137 172 187 199 138 227Z" fill="#f3f5ef"/><path d="M89 199 138 227 138 245 89 218Z" fill="#c4d1c2"/><path d="M138 227 187 199 187 218 138 245Z" fill="#9daf9d"/>
+              <path d="M205 160 260 128 318 160 261 193Z" fill="#c4d0c0"/><path d="M205 160 261 193 261 283 205 251Z" fill="#8ca18d"/><path d="M261 193 318 160 318 250 261 283Z" fill="#728a76"/>
+              <path d="M215 149 260 123 308 149 261 177Z" fill="#f7f8f3"/><path d="M215 149 261 177 261 193 215 166Z" fill="#d5dfd3"/><path d="M261 177 308 149 308 166 261 193Z" fill="#b5c5b4"/>
+              <path d="M330 207 382 177 435 207 383 238Z" fill="#aabca9"/><path d="M330 207 383 238 383 287 330 257Z" fill="#829984"/><path d="M383 238 435 207 435 256 383 287Z" fill="#6d866f"/>
+              <path d="M339 196 382 171 426 196 383 222Z" fill="#f7f8f3"/><path d="M339 196 383 222 383 238 339 212Z" fill="#d1ddcf"/><path d="M383 222 426 196 426 212 383 238Z" fill="#b2c3b0"/>
+            </g>
+            <g fill="#e8eee5" opacity=".9"><path d="M224 210h10v13h-10zM243 221h10v13h-10zM274 204h10v13h-10zM293 193h10v13h-10zM101 222h9v12h-9zM122 235h9v12h-9zM351 224h9v12h-9zM400 236h9v12h-9z"/></g>
+            <g fill="#78927b"><circle cx="66" cy="275" r="10"/><circle cx="67" cy="266" r="8"/><circle cx="460" cy="271" r="11"/><circle cx="460" cy="260" r="8"/><circle cx="302" cy="307" r="9"/><circle cx="302" cy="299" r="7"/></g>
+          </svg>
+        </div>
+        <div class="visual-caption">Твой город. Твои правила.</div>
+      </div>
+    </div>
+
+    <div class="wrap metrics" aria-label="Особенности проекта">
+      <div class="metric"><strong>Свободное строительство</strong><span>Создавай город по своему замыслу</span></div>
+      <div class="metric"><strong>Российская архитектура</strong><span>Знакомые типы домов и застройки</span></div>
+      <div class="metric"><strong>Несколько платформ</strong><span>Браузер, Telegram и другие способы</span></div>
+    </div>
+
+    <section class="wrap" id="features">
+      <div class="section-head"><div class="kicker">Возможности</div><h2>Не просто здания.<br>Целый город.</h2><p>Настраивай пространство и постепенно превращай пустую площадку в собственный городской мир.</p></div>
+      <div class="features">
+        <article class="feature"><div class="feature-icon">⌂</div><h3>Разнообразная застройка</h3><p>Хрущёвки, брежневки, современные российские дома и другие варианты зданий.</p></article>
+        <article class="feature"><div class="feature-icon">▦</div><h3>Гибкие настройки</h3><p>Большой выбор опций помогает подстраивать строительство под свой замысел.</p></article>
+        <article class="feature"><div class="feature-icon">⌖</div><h3>Твой собственный город</h3><p>Сочетай разные типы застройки и создавай городскую среду на свой вкус.</p></article>
+      </div>
+    </section>
+
+    <section class="wrap" id="platforms">
+      <div class="download">
+        <div><div class="kicker">Начни строить</div><h2>Выбери, где<br>тебе удобнее.</h2><p>Запускай Urbanist в браузере или выбери приложение для своего устройства. Некоторые версии ещё готовятся к публикации.</p></div>
+        <div class="download-list">
+          <a class="download-item" href="https://github.com/ivanfedorovproject91-source/urbanist/releases/download/windows-latest/Urbanist-Setup.exe"><span class="ico">▣</span><span><strong>Скачать на Windows</strong><small>Установщик · версия 1.0.2</small></span></a>
+          <div class="download-item disabled" aria-disabled="true"><span class="ico">▯</span><span><strong>Android</strong><small>Публикация готовится</small></span></div>
+          <a class="download-item" href="https://ivanfedorovproject91-source.github.io/urbanist/"><span class="ico">◎</span><span><strong>Запустить в браузере</strong><small>Открыть конструктор</small></span></a>
+          <a class="download-item" href="https://t.me/urbanist_program_bot" target="_blank" rel="noopener"><span class="ico">➤</span><span><strong>Запустить через Telegram</strong><small>Открыть бота</small></span></a>
+          <div class="download-item disabled" aria-disabled="true"><span class="ico">ВК</span><span><strong>ВКонтакте</strong><small>Ссылка будет добавлена</small></span></div>
+          <a class="download-item" href="https://www.youtube.com/@UrbanistConstruktor" target="_blank" rel="noopener"><span class="ico">▶</span><span><strong>YouTube</strong><small>Видео о проекте</small></span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="start">
+      <div class="section-head"><div class="kicker">Три шага</div><h2>Начать очень просто.</h2></div>
+      <div class="steps">
+        <div class="step"><b>01 / ВЫБЕРИ ПЛАТФОРМУ</b><h3>Открой Urbanist</h3><p>Запусти конструктор в браузере или перейди в Telegram.</p></div>
+        <div class="step"><b>02 / ИССЛЕДУЙ ИНСТРУМЕНТЫ</b><h3>Освой возможности</h3><p>Посмотри доступные здания, опции и настройки.</p></div>
+        <div class="step"><b>03 / СОЗДАЙ СВОЙ ГОРОД</b><h3>Воплоти идею</h3><p>Сочетай застройку и строй город таким, каким ты его представляешь.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <span>© <span id="year"></span> Urbanist. Конструктор городов.</span>
+    <div class="footer-links"><a href="https://github.com/ivanfedorovproject91-source/urbanist">GitHub</a><a href="https://t.me/urbanist_program_bot">Telegram</a><a href="https://www.youtube.com/@UrbanistConstruktor">YouTube</a></div>
+  </footer>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>
