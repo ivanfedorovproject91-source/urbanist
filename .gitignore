@@ -4,3 +4,7 @@ dist/
 .env.*
 !.env.example
 *.log
+
+# Приложение для Windows
+desktop/web/
+desktop/dist/

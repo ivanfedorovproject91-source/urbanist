@@ -9,6 +9,7 @@ import { importProjectText, loadProjectExport } from '@/modules/save/exchangeSto
 import { onLocalCommit } from '@/modules/save/events';
 import { getPlatform } from '@/modules/telegram';
 import { useProjectStore } from '@/stores/projectStore';
+import { AUTH_REDIRECT_URL, parseAuthLink } from '@/platform/windows/authLink';
 
 export type AuthState = 'unknown' | 'signedOut' | 'signingIn' | 'signedIn';
 export type SyncState = 'off' | 'idle' | 'syncing' | 'pending' | 'offline' | 'error';
@@ -49,6 +50,8 @@ interface CloudState {
   init: () => Promise<void>;
   signInTelegram: () => Promise<void>;
   signInEmail: (email: string) => Promise<void>;
+  /** Завершить вход по ссылке urbanist://auth#… из письма (приложение для Windows). */
+  completeEmailSignIn: (url: string) => Promise<void>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
   createBackup: (projectId: string) => Promise<void>;
@@ -207,6 +210,9 @@ export const useCloudStore = create<CloudState>()((set, get) => {
       applySession(data.session);
       client.auth.onAuthStateChange((_event, session) => applySession(session));
 
+      // Приложение для Windows: ссылка из письма приходит как urbanist://auth#… (см. desktop/main.cjs).
+      window.urbanistDesktop?.onAuthCallback((url) => { void get().completeEmailSignIn(url); });
+
       onLocalCommit(() => schedule(AUTO_SYNC_DELAY_MS));
       window.addEventListener('online', () => schedule(500));
       window.addEventListener('offline', () => { if (get().auth === 'signedIn') set({ sync: 'offline' }); });
@@ -243,9 +249,23 @@ export const useCloudStore = create<CloudState>()((set, get) => {
       const e = email.trim();
       if (!EMAIL_RE.test(e)) { set({ error: 'Введите корректный адрес электронной почты', notice: null }); return; }
       set({ error: null, notice: null });
-      const { error } = await client.auth.signInWithOtp({ email: e, options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` } });
+      const desktop = getPlatform().kind === 'windows';
+      const emailRedirectTo = desktop ? AUTH_REDIRECT_URL : `${window.location.origin}${import.meta.env.BASE_URL}`;
+      const { error } = await client.auth.signInWithOtp({ email: e, options: { emailRedirectTo } });
       if (error) set({ error: `Не удалось отправить ссылку: ${error.message}` });
-      else set({ notice: 'Ссылка для входа отправлена на почту. Откройте её в этом же браузере.' });
+      else set({ notice: desktop
+        ? 'Ссылка для входа отправлена на почту. Откройте её: браузер предложит открыть Urbanist, и вход завершится сам.'
+        : 'Ссылка для входа отправлена на почту. Откройте её в этом же браузере.' });
+    },
+
+    completeEmailSignIn: async (url) => {
+      const link = parseAuthLink(url);
+      if (!client || !link) return;
+      if (link.kind === 'error') { set({ auth: 'signedOut', error: `Вход по ссылке не удался: ${link.message}`, notice: null }); return; }
+      set({ auth: 'signingIn', error: null, notice: null });
+      const { error } = await client.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
+      // При успехе onAuthStateChange сам переведёт состояние в signedIn и запустит синхронизацию.
+      if (error) set({ auth: 'signedOut', error: `Вход по ссылке не удался: ${error.message}` });
     },
 
     signOut: async () => {

@@ -14,7 +14,8 @@
     "dev:rating": "vite-node tests/helpers/devRatingServer.ts",
     "build:android": "node scripts/build-android.mjs",
     "android:sync": "cap sync android",
-    "android:version-check": "node scripts/check-android-version.mjs"
+    "android:version-check": "node scripts/check-android-version.mjs",
+    "build:desktop": "node scripts/build-desktop.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",
