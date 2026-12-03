@@ -1,0 +1,133 @@
+name: Windows
+
+# Каждое изменение основной ветки, затрагивающее конструктор или оболочку, собирает установщик для Windows и
+# выкладывает его в постоянный релиз «windows-latest». Установленные программы сверяются с этим релизом и обновляются сами.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - 'desktop/**'
+      - 'scripts/build-desktop.mjs'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Выложить в релиз windows-latest (иначе только сохранить установщик как файл сборки)'
+        type: boolean
+        default: true
+
+# Сборки идут по очереди: релиз не должен получать файлы двух сборок одновременно.
+concurrency:
+  group: windows-build
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+  VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+  VITE_TELEGRAM_BOT_LINK: ${{ vars.VITE_TELEGRAM_BOT_LINK }}
+  VITE_RATING_URL: ${{ vars.VITE_RATING_URL }}
+  VITE_VK_APP_ID: ${{ vars.VITE_VK_APP_ID }}
+  # Адрес сайта для ссылок «Поделиться». Если переменная не задана, берётся адрес GitHub Pages этого репозитория.
+  VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+
+jobs:
+  installer:
+    name: Установщик Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # публикация файлов в релиз
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Проверка (типы и тесты)
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Номер версии
+        shell: bash
+        run: |
+          BASE=$(node -p "require('./desktop/package.json').version.split('.').slice(0,2).join('.')")
+          # Третья цифра растёт с каждой сборкой, поэтому программа всегда видит новую версию новее прежней.
+          echo "VERSION=$BASE.${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Подпись установщика (если заданы секреты)
+        shell: bash
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if [ -n "$WIN_CSC_LINK" ]; then
+            echo "CSC_LINK=$WIN_CSC_LINK" >> "$GITHUB_ENV"
+            echo "CSC_KEY_PASSWORD=$WIN_CSC_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Подпись включена"
+          else
+            echo "Секрет WIN_CSC_LINK не задан: установщик будет без цифровой подписи"
+          fi
+
+      - name: Веб-сборка (VITE_BASE=/) и копирование в desktop/web
+        run: node scripts/build-desktop.mjs
+
+      - name: Установщик
+        working-directory: desktop
+        run: |
+          npm ci
+          npx electron-builder --win --publish never "-c.extraMetadata.version=${{ env.VERSION }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urbanist-windows-installer
+          path: |
+            desktop/dist/Urbanist-Setup-*.exe
+            desktop/dist/latest.yml
+          if-no-files-found: error
+
+      - name: Публикация в релиз windows-latest
+        if: github.event_name == 'push' || inputs.publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd desktop/dist
+          EXE="Urbanist-Setup-${VERSION}.exe"
+          test -f "$EXE" && test -f "$EXE.blockmap" && test -f latest.yml
+
+          if ! gh release view windows-latest >/dev/null 2>&1; then
+            gh release create windows-latest --title "Urbanist для Windows" --latest=false \
+              --notes "Установщик для Windows. Скачайте Urbanist-Setup.exe; установленная программа обновляется сама."
+          fi
+
+          # Постоянное имя для ссылки «Скачать».
+          cp "$EXE" Urbanist-Setup.exe
+
+          # Сначала установщик, и только потом latest.yml: программы не должны увидеть версию, файла которой ещё нет.
+          gh release upload windows-latest "$EXE" "$EXE.blockmap" Urbanist-Setup.exe --clobber
+          gh release upload windows-latest latest.yml --clobber
+
+          # Хранятся пять последних версий (прежние нужны для скачивания только изменённых частей).
+          OLD=$(gh release view windows-latest --json assets --jq '.assets[].name' \
+            | sed -nE 's/^Urbanist-Setup-([0-9]+\.[0-9]+\.[0-9]+)\.exe(\.blockmap)?$/\1/p' | sort -uV | head -n -5)
+          for v in $OLD; do
+            gh release delete-asset windows-latest "Urbanist-Setup-$v.exe" -y || true
+            gh release delete-asset windows-latest "Urbanist-Setup-$v.exe.blockmap" -y || true
+          done
+          echo "Опубликована версия $VERSION"

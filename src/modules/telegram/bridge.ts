@@ -1,6 +1,6 @@
 import type { TelegramWebApp, TgInsets } from './types';
 
-export type PlatformKind = 'browser' | 'telegram' | 'vk' | 'mock' | 'android';
+export type PlatformKind = 'browser' | 'telegram' | 'vk' | 'mock' | 'android' | 'windows';
 
 /**
  * Единственная точка контакта приложения с платформой (Telegram, ВКонтакте, обычный сайт). Остальной код

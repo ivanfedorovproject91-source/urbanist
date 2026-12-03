@@ -2,7 +2,8 @@ import { browserBridge, createTelegramBridge, isTelegramEnvironment, type Platfo
 import { createMockBridge } from './mock';
 import vkBridge from '@vkontakte/vk-bridge';
 import { createAndroidBridge } from '@/platform/android/bridge';
-import { isAndroidApp } from '@/platform/detect';
+import { createWindowsBridge } from '@/platform/windows/bridge';
+import { isAndroidApp, isWindowsApp } from '@/platform/detect';
 import { createVkBridge, readVkLaunch, type VkSdk } from '@/modules/vk/bridge';
 
 let current: PlatformBridge = browserBridge;
@@ -17,6 +18,8 @@ export function initPlatform(): PlatformBridge {
     current = createMockBridge();
   } else if (isAndroidApp()) {
     current = createAndroidBridge();
+  } else if (isWindowsApp()) {
+    current = createWindowsBridge();
   } else {
     const setCssVar = (n: string, v: string): void => { document.documentElement.style.setProperty(n, v); };
     const tg = window.Telegram?.WebApp;

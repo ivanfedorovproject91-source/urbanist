@@ -1,0 +1,21 @@
+{
+  "name": "urbanist-desktop",
+  "productName": "Urbanist",
+  "version": "1.0.0",
+  "description": "Urbanist — конструктор городов (приложение для Windows)",
+  "author": "Urbanist",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,44 @@
+# Сборка установщика Windows (NSIS). Запуск: scripts/build-desktop.mjs --installer или .github/workflows/windows-build.yml
+appId: ru.urbanist.app
+productName: Urbanist
+copyright: Urbanist
+
+directories:
+  output: dist
+  buildResources: build
+
+# Код оболочки внутри архива app.asar; веб-сборка лежит рядом обычными файлами (extraResources) и открывается быстрее.
+files:
+  - "**/*"
+  - "!web/**"
+  - "!dist/**"
+  - "!build/icon.png"
+extraResources:
+  - from: web
+    to: web
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Urbanist-Setup-${version}.exe
+
+nsis:
+  oneClick: false                          # обычный мастер установки с выбором папки
+  perMachine: false                        # установка для текущего пользователя: права администратора не нужны
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Urbanist
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false          # города и настройки остаются при удалении программы
+  language: "1049"                         # русский язык установщика
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+
+# Источник автообновления: постоянный релиз «windows-latest», в который каждая сборка выкладывает latest.yml и установщик.
+publish:
+  - provider: generic
+    url: https://github.com/ivanfedorovproject91-source/urbanist/releases/download/windows-latest

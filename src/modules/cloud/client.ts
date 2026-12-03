@@ -16,6 +16,8 @@ export interface CloudClient {
     onAuthStateChange(cb: (event: string, session: CloudSession | null) => void): unknown;
     signInWithOtp(args: { email: string; options?: { emailRedirectTo?: string } }): Promise<{ error: Err }>;
     verifyOtp(args: { token_hash: string; type: 'magiclink' }): Promise<{ error: Err }>;
+    /** Вход по токенам из ссылки в письме (приложение для Windows). */
+    setSession(args: { access_token: string; refresh_token: string }): Promise<{ error: Err }>;
     signOut(): Promise<{ error: Err }>;
   };
   functions: { invoke(name: string, opts: { body: unknown }): Promise<{ data: unknown; error: (Err & { context?: unknown }) | null }> };
