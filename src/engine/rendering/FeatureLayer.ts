@@ -7,6 +7,7 @@ import type { Bounds } from '@/engine/camera/camera';
 import { planTriangles } from '@/engine/rendering/featurePlan';
 import { crownTint, treeTextures } from '@/engine/rendering/treeSprites';
 import { buildFeature, originOf } from '@/engine/rendering3d/features/build';
+import { dugaLayout } from '@/engine/rendering3d/features/duga';
 import type { FeatureScene, TreeInstance } from '@/engine/rendering3d/features/kit';
 import { spansOf } from '@/engine/rendering3d/features/lines';
 import { FENCE_COLORS } from '@/engine/rendering3d/features/fences';
@@ -34,7 +35,7 @@ interface Item {
 const TREE_TYPES = new Set(['tree', 'treeRow', 'forest']);
 const GROUND_ORDER: Partial<Record<FeatureObject['type'], number>> = { field: 0, meadow: 1, sand: 2, quarry: 3, river: 4, lake: 5, surface: 6, path: 7 };
 /** Решётчатые сооружения сверху выглядят кашей из линий — для них рисуется условный знак. */
-const SYMBOLIC = new Set(['guyedMast', 'radioCenter', 'latticeTower', 'shukhov', 'powerLine']);
+const SYMBOLIC = new Set(['guyedMast', 'radioCenter', 'latticeTower', 'shukhov', 'powerLine', 'duga']);
 
 /** Низкие конструкции не перекрывают здания. */
 const LOW_STRUCTURES = new Set(['heatPipe', 'tank', 'excavator', 'dumpTruck']);
@@ -163,6 +164,8 @@ export class FeatureLayer {
       for (const s of spansOf(featureAxis(o), o.spacing).stations) g.circle(s.x - origin.x, s.y - origin.y, Math.max(0.35, 2 * px)).fill(0x3a3f43);
     }
     if (scene && scene.wires.length > 0 && zoom > 0.2) this.wires(g, scene.wires, px, 0.65);
+    // деревья участка рисуются спрайтами поверх земли
+    if (scene && o.type === 'dachaPlot' && scene.trees.length > 0) this.addTrees(it.root, scene.trees, zoom);
     this.title(it.root, o, zoom);
     // точечный объект, который сверху почти не виден (тонкий столб), получает отметку
     if (o.type === 'lamp') g.circle(0, 0, Math.max(0.25, 2.2 * px)).fill(0xe9d98c).stroke({ width: px, color: 0x3a3f43 });
@@ -214,6 +217,22 @@ export class FeatureLayer {
         g.moveTo(x + Math.sin(a) * h, y - Math.cos(a) * h).lineTo(x - Math.sin(a) * h, y + Math.cos(a) * h).stroke({ width: Math.max(0.5, 2 * px), color: 0x8d969c });
         mark(x, y, o.height * 0.14, 0x9aa1a6);
       }
+      return;
+    }
+    if (o.type === 'duga') {
+      // полотна: линия колонн с контрфорсами назад и отдельная мачта
+      const lay = dugaLayout(o);
+      const steel = 0x8a6a52;
+      for (const a of lay.arrays) {
+        g.rect(a.x0, lay.front - lay.side / 2, a.x1 - a.x0, lay.side).fill({ color: steel, alpha: 0.55 }).stroke({ width: Math.max(0.3, px), color: 0x4a3a30 });
+        for (const [i, x] of a.masts.entries()) {
+          const s = Math.max(lay.side + 1, 5 * px);
+          g.rect(x - s / 2, lay.front - s / 2, s, s).fill(0x6c5646).stroke({ width: px, color: 0x2a2c2e });
+          if (i % 2 === 0 || i === a.masts.length - 1) g.moveTo(x, lay.front).lineTo(x, a.back).stroke({ width: Math.max(0.2, px), color: 0x6c5646, alpha: 0.8 });
+        }
+        g.moveTo(a.x0, a.back).lineTo(a.x1, a.back).stroke({ width: Math.max(0.2, px), color: 0x6c5646, alpha: 0.6 });
+      }
+      mark(lay.tower.x, lay.tower.y, lay.side * 1.4, 0xb23a2c);
       return;
     }
     if (o.type === 'latticeTower' || o.type === 'shukhov') {

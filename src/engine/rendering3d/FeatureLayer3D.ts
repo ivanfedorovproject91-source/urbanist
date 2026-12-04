@@ -191,7 +191,12 @@ export class FeatureLayer3D {
     item.group.rotation.set(0, 0, point ? (o.rotation * Math.PI) / 180 : 0);
     const trees = isForest
       ? forestTrees(this.model, o)
-      : shape.trees.map((t) => ({ ...t, x: t.x + origin.x, y: t.y + origin.y, rot: t.rot + (o.type === 'tree' ? (o.rotation * Math.PI) / 180 : 0) }));
+      : shape.trees.map((t) => {
+        // деревья внутри повёрнутого точечного объекта (участок) поворачиваются вместе с ним
+        const a = o.type !== 'tree' && shapeOf(o) === 'point' ? (o.rotation * Math.PI) / 180 : 0;
+        const c = Math.cos(a); const sn = Math.sin(a);
+        return { ...t, x: origin.x + t.x * c - t.y * sn, y: origin.y + t.x * sn + t.y * c, rot: t.rot + (o.type === 'tree' ? (o.rotation * Math.PI) / 180 : 0) };
+      });
     if (trees.length > 0 || item.trees.length > 0) this.treesDirty = true;
     item.trees = trees;
     const b = featureBounds(o);

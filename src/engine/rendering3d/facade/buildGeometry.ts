@@ -20,7 +20,7 @@ const BRICK_RED = 0x8e5343;
 const BALCONY_COLORS = [0x7a4a3c, 0x66705f, 0x7d8794, 0x8c867a, 0x6d4f45, 0x9a968c];
 /** Предел ячеек «окно» на здание: у гигантских объектов пролёты укрупняются. */
 const MAX_CELLS = 16000;
-const OLD_STYLES: FacadeStyle[] = ['khrushchev-brick', 'khrushchev-panel', 'panel-low', 'panel-high', 'brezhnev', 'stalin', 'house'];
+const OLD_STYLES: FacadeStyle[] = ['khrushchev-brick', 'khrushchev-panel', 'panel-low', 'panel-high', 'brezhnev', 'stalin', 'stalin-portico', 'house'];
 
 /** Плоскость одного фасада: u — вдоль стены слева направо (если смотреть снаружи), off — наружу. */
 interface Face { ox: number; oy: number; ux: number; uy: number; nx: number; ny: number; len: number }
@@ -131,7 +131,7 @@ function windowCell(c: Ctx, f: Face, side: number, floor: number, bay: number, b
   const u = bay * bayW + (bayW - w) / 2;
   const z = floor * c.fh + (c.fh - h) * 0.58;
   if (hidden(c, f, u + w / 2, z + h / 2)) return;
-  if (c.style === 'brezhnev' || c.style === 'stalin' || c.style === 'civic' || c.style === 'station' || c.style === 'palace') {
+  if (c.style === 'brezhnev' || c.style === 'stalin' || c.style === 'civic' || c.style === 'station' || c.style === 'palace' || c.style === 'palace-empire' || c.style === 'stalin-portico') {
     rect(c, f, u - 0.14, u + w + 0.14, z + h, z + h + Math.min(0.2, c.fh * 0.07), 0.05, c.style === 'brezhnev' ? CONCRETE : TRIM);
     rect(c, f, u - 0.08, u + w + 0.08, z - 0.09, z, 0.07, c.style === 'brezhnev' ? CONCRETE : TRIM);
   } else if (OLD_STYLES.includes(c.style)) {
@@ -541,7 +541,7 @@ function pitchedRoof(c: Ctx, hip: boolean, chimneys: boolean): void {
     }
   }
   // свес: тёмный лобовой карниз по периметру
-  const fascia = c.style === 'palace' || c.style === 'stalin' ? TRIM : RUST_DARK;
+  const fascia = c.style === 'palace' || c.style === 'palace-empire' || c.style === 'stalin' || c.style === 'stalin-portico' ? TRIM : RUST_DARK;
   const edge = [P(-ea, -eb, 0), P(ea, -eb, 0), P(ea, eb, 0), P(-ea, eb, 0)];
   for (let i = 0; i < 4; i++) {
     const a = edge[i]; const b = edge[(i + 1) % 4];
@@ -919,6 +919,35 @@ export function buildGeometry(b: GeometrySource, variant: number): MeshBuilder {
       c.m.box(0.06, -0.02, H + 6.6, 2.1, 0.02, H + 7.27, 0xdedbd3);
       c.m.box(0.06, -0.025, H + 7.27, 2.1, 0.025, H + 7.94, 0x9d3b32);
       c.m.box(0.06, -0.015, H + 6.6, 2.1, 0.015, H + 6.61, 0x9d3b32);
+      break;
+    }
+    case 'palace-empire': {
+      // Дворец культуры: центральный портик из восьми колонн, пилястры на крыльях, аттик
+      const pw = Math.min(c.L * 0.5, 34);
+      windowGrid(c, { skip: (face, bay, _fl, n) => face === 'front' && Math.abs((bay + 0.5) * (c.L / n) - c.L / 2) < pw / 2 });
+      portico(c, pw, 8);
+      const n = baysOf(c, front.len); const bw = front.len / n;
+      for (let b = 0; b <= n; b++) {
+        const u = b * bw;
+        if (Math.abs(u - c.L / 2) < pw / 2 + 0.5) continue;
+        ledge(c, front, u - 0.25, u + 0.25, 0, H - 0.9, 0.18, TRIM);
+      }
+      for (let i = 0; i < 3; i++) {
+        const u = c.L / 2 + (i - 1) * (pw / 4);
+        tile(c, front, u - 1, u + 1, H * 0.48, H * 0.78, 0.05, 'tall');
+      }
+      cornice(c, H - 0.9, 0.9, 0.4, TRIM);
+      break;
+    }
+    case 'stalin-portico': {
+      // жилой дом с магазинами внизу: руст первого этажа, четырёхколонный портик с фронтоном
+      const pw = Math.min(c.L * 0.3, 14);
+      windowGrid(c, { skip: (face, bay, _fl, n) => face === 'front' && Math.abs((bay + 0.5) * (c.L / n) - c.L / 2) < pw / 2 });
+      for (const f of [front, back, c.faces.left, c.faces.right]) rect(c, f, 0, f.len, 0, c.fh, 0.03, shade(c.color, -0.12), 'plaster');
+      portico(c, pw, 4);
+      cornice(c, H - 0.35, 0.35, 0.3, TRIM);
+      if (c.floors > 2) cornice(c, c.fh - 0.12, 0.2, 0.14, TRIM);
+      drainpipes(c);
       break;
     }
     case 'palace': {

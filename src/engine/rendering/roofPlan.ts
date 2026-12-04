@@ -101,7 +101,7 @@ export function drawBuildingPlan(g: Graphics, b: BuildingObject, detailed: boole
     g.poly(flat(outer)).stroke(outline);
     const count = Math.max(1, Math.min(24, Math.round((A * 2) / 12)));
     const span = Math.max(r, A * 0.55);
-    if (!['depot', 'warehouse', 'workshop', 'station', 'palace'].includes(style)) {
+    if (!['depot', 'warehouse', 'workshop', 'station', 'palace', 'palace-empire'].includes(style)) {
       for (let i = 0; i < count; i++) {
         const a = -span + ((i + 0.5) * span * 2) / count;
         const c = (i % 2 === 0 ? 1 : -1) * B * 0.3;

@@ -8,9 +8,9 @@ import type { BuildingMaterial, BuildingObject } from '@/types/objects';
  */
 export const FACADE_STYLES = [
   // жилые
-  'khrushchev-brick', 'khrushchev-panel', 'brick-five', 'brick-nine', 'brick-tower', 'panel-low', 'panel-high', 'brezhnev', 'stalin', 'modern', 'tower', 'skyscraper', 'house',
+  'khrushchev-brick', 'khrushchev-panel', 'brick-five', 'brick-nine', 'brick-tower', 'panel-low', 'panel-high', 'brezhnev', 'stalin', 'stalin-portico', 'modern', 'tower', 'skyscraper', 'house',
   // общественные
-  'school', 'hospital', 'civic', 'palace', 'cinema', 'mall', 'sports', 'fire',
+  'school', 'hospital', 'civic', 'palace', 'palace-empire', 'cinema', 'mall', 'sports', 'fire',
   // промышленные
   'factory', 'workshop', 'warehouse', 'logistics', 'hangar', 'chp', 'boiler', 'substation', 'chimney', 'tank',
   // транспортные
@@ -28,6 +28,7 @@ export const FACADE_STYLE_NAMES: Record<FacadeStyle, string> = {
   'panel-high': 'Многоэтажная «панелька»',
   brezhnev: 'Брежневка с лоджиями',
   stalin: 'Сталинский кирпичный дом',
+  'stalin-portico': 'Сталинка с колонным портиком',
   modern: 'Современный жилой дом',
   tower: 'Высотка',
   skyscraper: 'Небоскрёб (стекло)',
@@ -36,6 +37,7 @@ export const FACADE_STYLE_NAMES: Record<FacadeStyle, string> = {
   hospital: 'Больница / поликлиника',
   civic: 'Административное здание',
   palace: 'Дом культуры (колонны)',
+  'palace-empire': 'Дворец культуры (сталинский ампир)',
   cinema: 'Кинотеатр',
   mall: 'Торговый центр',
   sports: 'Спортивный комплекс',
@@ -64,7 +66,7 @@ const BY_TEMPLATE: Record<string, FacadeStyle> = {
   'khrushchevka-4': 'khrushchev-brick', 'khrushchevka-5': 'khrushchev-panel',
   'panel-5': 'panel-low', 'panel-9': 'panel-high', 'panel-12': 'panel-high', 'panel-16': 'panel-high', 'panel-17': 'panel-high',
   'brick-residential': 'stalin', brezhnevka: 'brezhnev', 'modern-apartment': 'modern', highrise: 'tower', skyscraper: 'skyscraper',
-  school: 'school', kindergarten: 'school', hospital: 'hospital', polyclinic: 'hospital', 'culture-house': 'palace', cinema: 'cinema',
+  school: 'school', kindergarten: 'school', hospital: 'hospital', polyclinic: 'hospital', 'culture-house': 'palace', 'palace-empire': 'palace-empire', 'stalin-portico': 'stalin-portico', cinema: 'cinema',
   mall: 'mall', administration: 'civic', 'sports-complex': 'sports', 'fire-station': 'fire',
   'factory-building': 'factory', workshop: 'workshop', warehouse: 'warehouse', hangar: 'hangar', 'boiler-house': 'boiler', chp: 'chp',
   substation: 'substation', chimney: 'chimney', tank: 'tank', 'pump-station': 'boiler', 'rail-warehouse': 'warehouse', 'logistics-complex': 'logistics',
@@ -141,6 +143,7 @@ export const STYLE_SPECS: Record<FacadeStyle, StyleSpec> = {
   'panel-high': spec('flat', BITUMEN, 'plastic', 3.2, 0.52, 0.54, true, 'loggia'),
   brezhnev: spec('flat', BITUMEN, 'plastic', 3.3, 0.42, 0.55, true, 'loggia', '#74604d'),
   stalin: spec('hip', RUST, 'tall', 3.5, 0.4, 0.62, true, 'balcony', '#6d625a'),
+  'stalin-portico': spec('hip', RUST, 'tall', 3.6, 0.4, 0.62, true, 'none', '#6d625a'),
   modern: spec('flat', BITUMEN, 'wide', 3.6, 0.62, 0.66, true, 'loggia', '#46494d'),
   tower: spec('flat', BITUMEN, 'wide', 3.4, 0.68, 0.64, true, 'none', '#4a4d52'),
   skyscraper: spec('flat', BITUMEN, 'curtain', 2.4, 1, 1, false, 'none', '#3c4046'),
@@ -148,6 +151,7 @@ export const STYLE_SPECS: Record<FacadeStyle, StyleSpec> = {
   school: spec('flat', BITUMEN, 'wide', 3.8, 0.74, 0.58),
   hospital: spec('flat', BITUMEN, 'plastic', 3.4, 0.54, 0.56),
   civic: spec('hip', LIGHT_METAL, 'tall', 3.6, 0.44, 0.62),
+  'palace-empire': spec('flat', '#6b6f73', 'tall', 4.4, 0.4, 0.66, false, 'none', '#8a8174'),
   palace: spec('gable', RUST, 'tall', 4.2, 0.42, 0.64, false, 'none', '#7c746a'),
   cinema: spec('flat', BITUMEN, 'ribbon', 4, 1, 0.5),
   mall: spec('flat', '#6b6f73', 'ribbon', 6, 1, 0.3, false, 'none', '#45484c'),

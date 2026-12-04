@@ -17,7 +17,7 @@ import { columnKey } from './world';
 /** Точечные объекты окружения со стенами: сквозь них не пройти. Площадки, стадионы, деревья — проходимы. */
 const SOLID_FEATURES = new Set<FeatureType>([
   'garage', 'garageRow', 'garageCoop', 'rakushka', 'kiosk', 'shop', 'mall', 'fastfood', 'service', 'railStation',
-  'icePalace', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
+  'icePalace', 'izba', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
 ]);
 
 /** Площадные и линейные объекты без собственной поверхности на земле — под ними копать можно. */

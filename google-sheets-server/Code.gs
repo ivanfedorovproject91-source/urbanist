@@ -262,6 +262,7 @@ var UrbanistServer = (() => {
     { ...tpl("brick-nine", "Кирпичная девятиэтажка", "residential", 96, 13, 9, 2.8, 5, 5, "brick", "#b9a084", 1978, "Торцы без окон; вернуть их можно в свойствах дома, в разделе «Окна и глухие стены»."), blankWalls: ["left", "right"] },
     tpl("brick-tower-17", "Кирпичная многоэтажка, 17 этажей", "residential", 66, 16, 17, 2.9, 4, 4, "brick", "#e0c68c", 2012),
     tpl("brick-residential", "Кирпичный жилой дом", "residential", 70, 14, 5, 3, 4, 5, "brick", "#a8705a", 1955),
+    tpl("stalin-portico", "Сталинка с портиком и магазинами", "residential", 60, 18, 5, 3.6, 3, 4, "brick", "#8fa68a", 1953),
     tpl("brezhnevka", "Брежневка", "residential", 66, 13, 9, 2.8, 4, 4, "brick", "#c9a165", 1972),
     tpl("modern-apartment", "Современный многоквартирный дом", "residential", 80, 18, 12, 3, 4, 4, "monolith", "#d3cfc4", 2015),
     tpl("highrise", "Высотное здание", "residential", 45, 25, 25, 3, 1, 4, "monolith", "#c5c8c9", 2010),
@@ -273,6 +274,7 @@ var UrbanistServer = (() => {
     tpl("hospital", "Больница", "public", 90, 20, 5, 3.6, 1, 2, "brick", "#cfc8b6", 1970),
     tpl("polyclinic", "Поликлиника", "public", 60, 18, 4, 3.6, 1, 2, "brick", "#c6bda9", 1975),
     tpl("culture-house", "Дом культуры", "public", 50, 30, 2, 5, 1, 3, "other", "#d2bd8e", 1965),
+    tpl("palace-empire", "Дворец культуры (ампир)", "public", 90, 32, 3, 5.5, 1, 3, "other", "#e3c46a", 1954),
     tpl("cinema", "Кинотеатр", "public", 45, 30, 2, 5.5, 1, 2, "other", "#c9bfa9", 1968),
     tpl("mall", "Торговый центр", "public", 120, 80, 3, 5, 1, 6, "monolith", "#c4c5c3", 2005),
     tpl("administration", "Здание администрации", "public", 50, 18, 4, 3.6, 1, 2, "other", "#cdb98f", 1962),
@@ -314,6 +316,7 @@ var UrbanistServer = (() => {
     "panel-high",
     "brezhnev",
     "stalin",
+    "stalin-portico",
     "modern",
     "tower",
     "skyscraper",
@@ -323,6 +326,7 @@ var UrbanistServer = (() => {
     "hospital",
     "civic",
     "palace",
+    "palace-empire",
     "cinema",
     "mall",
     "sports",
@@ -361,6 +365,7 @@ var UrbanistServer = (() => {
     "panel-high": spec("flat", BITUMEN, "plastic", 3.2, 0.52, 0.54, true, "loggia"),
     brezhnev: spec("flat", BITUMEN, "plastic", 3.3, 0.42, 0.55, true, "loggia", "#74604d"),
     stalin: spec("hip", RUST, "tall", 3.5, 0.4, 0.62, true, "balcony", "#6d625a"),
+    "stalin-portico": spec("hip", RUST, "tall", 3.6, 0.4, 0.62, true, "none", "#6d625a"),
     modern: spec("flat", BITUMEN, "wide", 3.6, 0.62, 0.66, true, "loggia", "#46494d"),
     tower: spec("flat", BITUMEN, "wide", 3.4, 0.68, 0.64, true, "none", "#4a4d52"),
     skyscraper: spec("flat", BITUMEN, "curtain", 2.4, 1, 1, false, "none", "#3c4046"),
@@ -368,6 +373,7 @@ var UrbanistServer = (() => {
     school: spec("flat", BITUMEN, "wide", 3.8, 0.74, 0.58),
     hospital: spec("flat", BITUMEN, "plastic", 3.4, 0.54, 0.56),
     civic: spec("hip", LIGHT_METAL, "tall", 3.6, 0.44, 0.62),
+    "palace-empire": spec("flat", "#6b6f73", "tall", 4.4, 0.4, 0.66, false, "none", "#8a8174"),
     palace: spec("gable", RUST, "tall", 4.2, 0.42, 0.64, false, "none", "#7c746a"),
     cinema: spec("flat", BITUMEN, "ribbon", 4, 1, 0.5),
     mall: spec("flat", "#6b6f73", "ribbon", 6, 1, 0.3, false, "none", "#45484c"),
@@ -423,6 +429,60 @@ var UrbanistServer = (() => {
     { id: "bush", name: "Куст", set: { height: 1.8, length: 2.4, width: 2.4 } }
   ];
   var FEATURE_SPECS = {
+    // ---------- деревня и дачи ----------
+    izba: spec2({
+      name: "Изба",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Вид избы",
+      variants: [
+        { id: "log", name: "Рубленая изба (сруб в обло)", set: { length: 10, width: 6.4, height: 2.6, tiers: 1 } },
+        { id: "board", name: "Изба, обшитая тёсом, с резными наличниками", set: { length: 9, width: 6, height: 2.6, tiers: 1 } },
+        { id: "merchant", name: "Двухэтажный купеческий дом (низ оштукатурен)", set: { length: 15, width: 11, height: 6.4, tiers: 2 } }
+      ],
+      defaults: { length: 10, width: 6.4, height: 2.6, tiers: 1 },
+      fields: { length: f("Длина дома, м", 4, 24), width: f("Ширина дома, м", 3.4, 16), height: height(2, 8, "Высота стен, м"), tiers: f("Этажей", 1, 2) },
+      roofs: [
+        { id: "slate", name: "Шифер (серая)" },
+        { id: "green", name: "Металл зелёный" },
+        { id: "red", name: "Металл красный" },
+        { id: "brown", name: "Металл коричневый" },
+        { id: "tes", name: "Тёс (старая доска)" }
+      ],
+      hasColor: true,
+      colorLabel: "Цвет стен (брёвна, обшивка)",
+      accentLabel: "Цвет наличников и резьбы",
+      walls: true,
+      align: "road",
+      note: "Брёвна, окна и резьба достраиваются по размерам. Конёк идёт вдоль длины, крыльцо — на передней стороне."
+    }),
+    dachaPlot: spec2({
+      name: "Дачный участок",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Вид участка",
+      variants: [
+        { id: "dacha", name: "Дачный участок, 6 соток (домик, теплица, грядки)", set: { length: 24, width: 25, density: 0.6 } },
+        { id: "village", name: "Деревенская усадьба (изба, баня, огород)", set: { length: 22, width: 38, density: 0.6 } },
+        { id: "izbaDacha", name: "Дача в избе (обшитый дом, баня, сад)", set: { length: 28, width: 30, density: 0.6 } },
+        { id: "garden", name: "Огородный участок (сарайчик, грядки)", set: { length: 16, width: 25, density: 0.7 } }
+      ],
+      defaults: { length: 24, width: 25, density: 0.6 },
+      fields: { length: f("Ширина по улице, м", 8, 90), width: f("Глубина участка, м", 10, 120), density: f("Густота посадок, %", 0.1, 1) },
+      roofs: [
+        { id: "slate", name: "Шифер (серая)" },
+        { id: "green", name: "Металл зелёный" },
+        { id: "red", name: "Металл красный" },
+        { id: "brown", name: "Металл коричневый" },
+        { id: "tes", name: "Тёс (старая доска)" }
+      ],
+      hasColor: true,
+      colorLabel: "Цвет ограды",
+      align: "road",
+      note: "Ограда с воротами и калиткой, дорожка к крыльцу, постройки, грядки и деревья. Передняя сторона — к дороге; чем больше участок, тем больше на нём всего."
+    }),
     // ---------- природа ----------
     tree: spec2({
       name: "Дерево",
@@ -633,6 +693,28 @@ var UrbanistServer = (() => {
       align: "road",
       defaults: { length: 5.4, width: 2.4, height: 2.7, sign: "УЛ. МИРА" },
       note: "Рядом с дорогой сама разворачивается к проезжей части."
+    }),
+    duga: spec2({
+      name: "Загоризонтная РЛС «Дуга»",
+      shape: "point",
+      layer: "structures",
+      tab: "towers",
+      variantLabel: "Состояние",
+      variants: [
+        { id: "rusty", name: "Заброшенная, ржавая (как в Чернобыле-2)" },
+        { id: "galv", name: "Действующая, оцинкованная" }
+      ],
+      defaults: { length: 780, width: 100, height: 150, tiers: 2 },
+      fields: {
+        length: f("Общая длина, м", 160, 1500),
+        width: f("Глубина с контрфорсами, м", 40, 300),
+        height: height(40, 220, "Высота большого полотна, м"),
+        tiers: f("Полотен (1 или 2)", 1, 2)
+      },
+      hasColor: true,
+      colorLabel: "Цвет стали",
+      accentLabel: "Цвет изоляторов",
+      note: "Стальные решётчатые колонны, ригели, ряды проводов с изоляторами и тыловые контрфорсы; второе полотно ниже и короче, рядом — отдельная мачта."
     }),
     car: point("Легковой автомобиль", "yards", "yard", [4.2, 1.75, 1.5], {}, {
       hasColor: true,
@@ -948,6 +1030,8 @@ var UrbanistServer = (() => {
   }
   var each = (type, names) => specOf(type).variants.map((v) => preset(type, v.id, names ? { name: names(v) } : {}));
   var FEATURE_PRESETS = [
+    ...each("izba"),
+    ...each("dachaPlot"),
     ...each("tree"),
     ...each("forest"),
     preset("treeRow", "linden", { name: "Аллея (ряд деревьев)" }),
@@ -978,6 +1062,8 @@ var UrbanistServer = (() => {
     preset("shukhov"),
     preset("tvTower"),
     preset("cellTower"),
+    ...each("duga", (v) => v.id === "rusty" ? "Дуга: заброшенная РЛС (Чернобыль-2)" : "Дуга: действующая РЛС"),
+    preset("duga", "rusty", { key: "single", name: "Дуга: одно полотно", params: { length: 520, tiers: 1 } }),
     ...each("lamp", (v) => `Фонарь: ${v.name.toLowerCase()}`),
     ...each("lampLine", (v) => `Ряд фонарей: ${v.name.toLowerCase()}`),
     ...each("utilityLine"),
