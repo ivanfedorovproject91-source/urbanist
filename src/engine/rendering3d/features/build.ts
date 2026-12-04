@@ -13,6 +13,8 @@ import { buildFence } from './fences';
 import * as commerce from './commerce';
 import * as sport from './sport';
 import * as street from './street';
+import { duga } from './duga';
+import { dachaPlot, izba } from './village';
 
 type PointBuilder = (pen: Pen, o: FeatureObject) => void;
 type LineBuilder = (pen: Pen, o: FeatureObject, axis: Vec2[]) => void;
@@ -53,6 +55,9 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   yardField: sport.yardField,
   stadium: sport.stadium,
   car: yard.car,
+  izba,
+  dachaPlot,
+  duga,
   guyedMast: (p, o) => towers.guyedMast(p, o.height, o.length),
   latticeTower: towers.latticeTower,
   shukhov: towers.shukhov,

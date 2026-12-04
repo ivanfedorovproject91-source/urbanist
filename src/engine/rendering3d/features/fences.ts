@@ -157,3 +157,17 @@ function diamonds(p: Pen, x0: number, x1: number, z0: number, z1: number, color:
     }
   }
 }
+
+/**
+ * Забор по прямой между двумя точками (для оград участков, построенных внутри других объектов).
+ * Те же секции и столбы, что у линейного забора, поэтому вид совпадает.
+ */
+export function fenceRun(pen: Pen, a: Vec2, b: Vec2, kind: string, H: number, color: number, r: () => number, detailed = true): void {
+  const k = FENCE_SECTION[kind] ? kind : 'picket';
+  const { stations, spans } = spansOf([a, b], FENCE_SECTION[k]);
+  for (const sp of spans) {
+    const p = pen.at((sp.a.x + sp.b.x) / 2, (sp.a.y + sp.b.y) / 2, sp.deg);
+    section(p, k, sp.length, H, color, detailed, r);
+  }
+  for (const s of stations) post(pen.at(s.x, s.y, s.deg), k, H, color);
+}

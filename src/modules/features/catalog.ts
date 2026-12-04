@@ -6,7 +6,7 @@
 
 export type FeatureShape = 'point' | 'line' | 'area';
 export type FeatureLayerKey = 'nature' | 'yards' | 'structures' | 'commerce';
-export type FeatureTab = 'nature' | 'surfaces' | 'yard' | 'fences' | 'towers' | 'industrial' | 'trade' | 'sport' | 'transport';
+export type FeatureTab = 'residential' | 'nature' | 'surfaces' | 'yard' | 'fences' | 'towers' | 'industrial' | 'trade' | 'sport' | 'transport';
 export type NumKey = 'height' | 'length' | 'width' | 'spacing' | 'density' | 'beach' | 'tiers';
 
 export interface FeatureParams {
@@ -93,6 +93,40 @@ export const TREE_SPECIES: FeatureVariant[] = [
 ];
 
 export const FEATURE_SPECS = {
+  // ---------- деревня и дачи ----------
+  izba: spec({
+    name: 'Изба', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Вид избы',
+    variants: [
+      { id: 'log', name: 'Рубленая изба (сруб в обло)', set: { length: 10, width: 6.4, height: 2.6, tiers: 1 } },
+      { id: 'board', name: 'Изба, обшитая тёсом, с резными наличниками', set: { length: 9, width: 6, height: 2.6, tiers: 1 } },
+      { id: 'merchant', name: 'Двухэтажный купеческий дом (низ оштукатурен)', set: { length: 15, width: 11, height: 6.4, tiers: 2 } },
+    ],
+    defaults: { length: 10, width: 6.4, height: 2.6, tiers: 1 },
+    fields: { length: f('Длина дома, м', 4, 24), width: f('Ширина дома, м', 3.4, 16), height: height(2, 8, 'Высота стен, м'), tiers: f('Этажей', 1, 2) },
+    roofs: [
+      { id: 'slate', name: 'Шифер (серая)' }, { id: 'green', name: 'Металл зелёный' }, { id: 'red', name: 'Металл красный' },
+      { id: 'brown', name: 'Металл коричневый' }, { id: 'tes', name: 'Тёс (старая доска)' },
+    ],
+    hasColor: true, colorLabel: 'Цвет стен (брёвна, обшивка)', accentLabel: 'Цвет наличников и резьбы', walls: true, align: 'road',
+    note: 'Брёвна, окна и резьба достраиваются по размерам. Конёк идёт вдоль длины, крыльцо — на передней стороне.',
+  }),
+  dachaPlot: spec({
+    name: 'Дачный участок', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Вид участка',
+    variants: [
+      { id: 'dacha', name: 'Дачный участок, 6 соток (домик, теплица, грядки)', set: { length: 24, width: 25, density: 0.6 } },
+      { id: 'village', name: 'Деревенская усадьба (изба, баня, огород)', set: { length: 22, width: 38, density: 0.6 } },
+      { id: 'izbaDacha', name: 'Дача в избе (обшитый дом, баня, сад)', set: { length: 28, width: 30, density: 0.6 } },
+      { id: 'garden', name: 'Огородный участок (сарайчик, грядки)', set: { length: 16, width: 25, density: 0.7 } },
+    ],
+    defaults: { length: 24, width: 25, density: 0.6 },
+    fields: { length: f('Ширина по улице, м', 8, 90), width: f('Глубина участка, м', 10, 120), density: f('Густота посадок, %', 0.1, 1) },
+    roofs: [
+      { id: 'slate', name: 'Шифер (серая)' }, { id: 'green', name: 'Металл зелёный' }, { id: 'red', name: 'Металл красный' },
+      { id: 'brown', name: 'Металл коричневый' }, { id: 'tes', name: 'Тёс (старая доска)' },
+    ],
+    hasColor: true, colorLabel: 'Цвет ограды', align: 'road',
+    note: 'Ограда с воротами и калиткой, дорожка к крыльцу, постройки, грядки и деревья. Передняя сторона — к дороге; чем больше участок, тем больше на нём всего.',
+  }),
   // ---------- природа ----------
   tree: spec({
     name: 'Дерево', shape: 'point', layer: 'nature', tab: 'nature', square: true, variantLabel: 'Порода', variants: TREE_SPECIES,
@@ -222,6 +256,20 @@ export const FEATURE_SPECS = {
     variantLabel: 'Вид', variants: [{ id: 'arch', name: 'С арочной крышей' }, { id: 'soviet', name: 'Бетонная советская' }, { id: 'modern', name: 'Современный павильон' }],
     signLabel: 'Название остановки', hasColor: true, colorLabel: 'Цвет крыши', align: 'road', defaults: { length: 5.4, width: 2.4, height: 2.7, sign: 'УЛ. МИРА' },
     note: 'Рядом с дорогой сама разворачивается к проезжей части.',
+  }),
+  duga: spec({
+    name: 'Загоризонтная РЛС «Дуга»', shape: 'point', layer: 'structures', tab: 'towers', variantLabel: 'Состояние',
+    variants: [
+      { id: 'rusty', name: 'Заброшенная, ржавая (как в Чернобыле-2)' },
+      { id: 'galv', name: 'Действующая, оцинкованная' },
+    ],
+    defaults: { length: 780, width: 100, height: 150, tiers: 2 },
+    fields: {
+      length: f('Общая длина, м', 160, 1500), width: f('Глубина с контрфорсами, м', 40, 300),
+      height: height(40, 220, 'Высота большого полотна, м'), tiers: f('Полотен (1 или 2)', 1, 2),
+    },
+    hasColor: true, colorLabel: 'Цвет стали', accentLabel: 'Цвет изоляторов',
+    note: 'Стальные решётчатые колонны, ригели, ряды проводов с изоляторами и тыловые контрфорсы; второе полотно ниже и короче, рядом — отдельная мачта.',
   }),
   car: point('Легковой автомобиль', 'yards', 'yard', [4.2, 1.75, 1.5], {}, {
     hasColor: true, variantLabel: 'Кузов',
@@ -449,6 +497,8 @@ const each = (type: FeatureType, names?: (v: FeatureVariant) => string): Feature
   specOf(type).variants!.map((v) => preset(type, v.id, names ? { name: names(v) } : {}));
 
 export const FEATURE_PRESETS: FeaturePreset[] = [
+  ...each('izba'),
+  ...each('dachaPlot'),
   ...each('tree'),
   ...each('forest'),
   preset('treeRow', 'linden', { name: 'Аллея (ряд деревьев)' }),
@@ -483,6 +533,8 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   preset('shukhov'),
   preset('tvTower'),
   preset('cellTower'),
+  ...each('duga', (v) => (v.id === 'rusty' ? 'Дуга: заброшенная РЛС (Чернобыль-2)' : 'Дуга: действующая РЛС')),
+  preset('duga', 'rusty', { key: 'single', name: 'Дуга: одно полотно', params: { length: 520, tiers: 1 } }),
   ...each('lamp', (v) => `Фонарь: ${v.name.toLowerCase()}`),
   ...each('lampLine', (v) => `Ряд фонарей: ${v.name.toLowerCase()}`),
   ...each('utilityLine'),
