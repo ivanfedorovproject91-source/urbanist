@@ -15,6 +15,9 @@ import * as sport from './sport';
 import * as street from './street';
 import { duga } from './duga';
 import { dachaPlot, izba } from './village';
+import * as pripyat from './pripyat';
+import * as housing from './housing';
+import * as landmarks from './landmarks';
 
 type PointBuilder = (pen: Pen, o: FeatureObject) => void;
 type LineBuilder = (pen: Pen, o: FeatureObject, axis: Vec2[]) => void;
@@ -58,6 +61,14 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   izba,
   dachaPlot,
   duga,
+  houseRibbon: housing.houseRibbon,
+  houseLoggia: housing.houseLoggia,
+  houseDerelict: housing.houseDerelict,
+  poolAzure: pripyat.pool,
+  hotelPolesie: pripyat.hotel,
+  palaceEnergetik: pripyat.palace,
+  ferrisWheel: landmarks.ferrisWheel,
+  npp: landmarks.npp,
   guyedMast: (p, o) => towers.guyedMast(p, o.height, o.length),
   latticeTower: towers.latticeTower,
   shukhov: towers.shukhov,
