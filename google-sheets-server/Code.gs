@@ -417,6 +417,11 @@ var UrbanistServer = (() => {
     if (lim.h) fields.height = height(lim.h[0], lim.h[1], lim.h[2]);
     return spec2({ name, layer, tab, shape: "point", defaults: { length: size[0], width: size[1], height: size[2] }, fields, ...extra });
   };
+  var STATES = [
+    { id: "abandoned", name: "Заброшенный: выбитые окна, трава и деревья" },
+    { id: "worn", name: "Обшарпанный: облупленные стены, часть стёкол цела" },
+    { id: "soviet", name: "До 1986 года: целый и ухоженный" }
+  ];
   var TREE_SPECIES = [
     { id: "birch", name: "Берёза", set: { height: 16, length: 7, width: 7 } },
     { id: "linden", name: "Липа", set: { height: 14, length: 9, width: 9 } },
@@ -995,6 +1000,139 @@ var UrbanistServer = (() => {
       colorLabel: "Цвет стен и конструкций",
       accentLabel: "Цвет сидений"
     }),
+    // ---------- Припять и Чернобыльская АЭС ----------
+    houseRibbon: spec2({
+      name: "Дом из Чернобыля 1 (16 этажей, герб)",
+      shape: "point",
+      layer: "structures",
+      tab: "residential",
+      variantLabel: "Состояние",
+      variants: STATES,
+      defaults: { length: 50, width: 13, height: 45 },
+      fields: { length: f("Длина дома, м", 20, 140), width: f("Ширина дома, м", 10, 24), height: height(12, 140, "Высота, м (этаж 2,8 м)") },
+      roofs: [{ id: "arms", name: "С гербом на кровле" }, { id: "plain", name: "Без герба" }],
+      hasColor: true,
+      colorLabel: "Цвет панелей",
+      accentLabel: "Цвет поясов под окнами",
+      walls: true,
+      align: "road",
+      note: "Шестнадцатиэтажная панельная плита с рядами окон, столбом лоджий на левом торце и гербом над машинным помещением. Этажи и окна достраиваются по размерам."
+    }),
+    houseLoggia: spec2({
+      name: "Дом из Чернобыля (16 этажей, лоджии)",
+      shape: "point",
+      layer: "structures",
+      tab: "residential",
+      variantLabel: "Состояние",
+      variants: STATES,
+      defaults: { length: 48, width: 12.5, height: 45 },
+      fields: { length: f("Длина дома, м", 20, 140), width: f("Ширина дома, м", 10, 24), height: height(12, 140, "Высота, м (этаж 2,8 м)") },
+      hasColor: true,
+      colorLabel: "Цвет панелей",
+      accentLabel: "Цвет ограждений лоджий",
+      walls: true,
+      align: "road",
+      note: "Лоджии в шахматном порядке, крупные панели торцов и внешняя лестница с площадками на каждом этаже, на кровле — спутниковая тарелка."
+    }),
+    houseDerelict: spec2({
+      name: "Заброшка (9 этажей с магазинами)",
+      shape: "point",
+      layer: "structures",
+      tab: "residential",
+      variantLabel: "Состояние",
+      variants: STATES,
+      defaults: { length: 56, width: 14, height: 30 },
+      fields: { length: f("Длина дома, м", 20, 140), width: f("Ширина дома, м", 10, 24), height: height(10, 120, "Высота, м (этаж 2,8 м, низ 4,4 м)") },
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет стен лоджий",
+      walls: true,
+      align: "road",
+      note: "Магазины на первом этаже с козырьком из волнистых листов, лоджии с бетонным ограждением, оголившийся кирпич и деревья на балконах; у входа — жёлтые телефонные будки."
+    }),
+    poolAzure: spec2({
+      name: "Бассейн «Лазурный»",
+      shape: "point",
+      layer: "commerce",
+      tab: "sport",
+      variantLabel: "Состояние",
+      variants: STATES,
+      defaults: { length: 46, width: 30, height: 9, sign: "ЛАЗУРНЫЙ" },
+      fields: { length: f("Длина, м", 24, 120), width: f("Ширина, м", 16, 80), height: height(5, 20, "Высота зала, м") },
+      signLabel: "Название на кровле",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет букв",
+      walls: true,
+      align: "road",
+      note: "Плавательный зал с остеклённым торцом, низкий пристрой со входом, вентшахты на кровле и название на раме вдоль переднего края."
+    }),
+    hotelPolesie: spec2({
+      name: "Гостиница «Полесье»",
+      shape: "point",
+      layer: "commerce",
+      tab: "public",
+      variantLabel: "Состояние",
+      variants: STATES,
+      defaults: { length: 66, width: 26, height: 26, sign: "ГОТЕЛЬ ПОЛІССЯ" },
+      fields: { length: f("Длина, м", 30, 140), width: f("Глубина с подиумом, м", 16, 50), height: height(12, 90, "Высота башни, м") },
+      signLabel: "Название на кровле",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет карнизов и козырька",
+      walls: true,
+      align: "road",
+      note: "Плита с оконными рядами и рёбрами на верхних этажах над двухэтажным подиумом с витринами и козырьком; название — на раме на кровле."
+    }),
+    palaceEnergetik: spec2({
+      name: "ДК «Энергетик»",
+      shape: "point",
+      layer: "commerce",
+      tab: "public",
+      variantLabel: "Состояние",
+      variants: STATES,
+      defaults: { length: 72, width: 40, height: 14, sign: "ЭНЕРГЕТИК" },
+      fields: { length: f("Длина, м", 30, 160), width: f("Ширина, м", 18, 90), height: height(8, 30) },
+      signLabel: "Название на парапете",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет козырька и пилонов",
+      walls: true,
+      align: "road",
+      note: "Длинный козырёк на тонких пилонах над застеклённым ярусом, терраса со ступенями и перилами, крупные буквы названия и надпись «Дворец культуры»."
+    }),
+    ferrisWheel: spec2({
+      name: "Колесо обозрения (Припять)",
+      shape: "point",
+      layer: "structures",
+      tab: "public",
+      variantLabel: "Состояние",
+      variants: STATES,
+      defaults: { length: 34, width: 22, height: 26 },
+      fields: { length: f("Ширина площадки, м", 14, 110), width: f("Глубина площадки, м", 12, 70), height: height(8, 90, "Диаметр колеса, м") },
+      hasColor: true,
+      colorLabel: "Цвет конструкции",
+      accentLabel: "Цвет кабинок",
+      note: "Два диска со спицами на А-образных опорах и кабинками на осях; чем больше колесо, тем больше кабинок. Рядом — оградка и будка оператора."
+    }),
+    npp: spec2({
+      name: "Чернобыльская АЭС",
+      shape: "point",
+      layer: "structures",
+      tab: "industrial",
+      variantLabel: "Вид",
+      variants: [
+        { id: "sarcophagus", name: "Четвёртый блок в «Укрытии» (как на фото)" },
+        { id: "plant", name: "Действующая станция до аварии" },
+        { id: "arch", name: "С аркой нового конфайнмента" }
+      ],
+      defaults: { length: 320, width: 150, height: 150 },
+      fields: { length: f("Длина комплекса, м", 120, 700), width: f("Глубина комплекса, м", 60, 320), height: height(60, 260, "Высота вентиляционной трубы, м") },
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет полос трубы",
+      note: "Машинный зал, деаэраторная этажерка, реакторный блок, галерея на опорах, трубопроводы, ёмкости и красно-белая труба на решётчатой опоре; высота зданий растёт вместе с трубой."
+    }),
     // ---------- железнодорожная станция ----------
     railStation: spec2({
       name: "Станция ЖД (платформа)",
@@ -1028,6 +1166,7 @@ var UrbanistServer = (() => {
       note: (_g = over.note) != null ? _g : s2.note
     };
   }
+  var stateName = (id) => id === "abandoned" ? "заброшенный" : id === "worn" ? "обшарпанный" : "до 1986 года";
   var each = (type, names) => specOf(type).variants.map((v) => preset(type, v.id, names ? { name: names(v) } : {}));
   var FEATURE_PRESETS = [
     ...each("izba"),
@@ -1089,6 +1228,14 @@ var UrbanistServer = (() => {
     preset("icePalace"),
     ...each("yardField"),
     ...each("stadium"),
+    ...each("houseRibbon", (v) => `Дом из Чернобыля 1: ${stateName(v.id)}`),
+    ...each("houseLoggia", (v) => `Дом из Чернобыля: ${stateName(v.id)}`),
+    ...each("houseDerelict", (v) => `Заброшка: ${stateName(v.id)}`),
+    ...each("poolAzure", (v) => `Бассейн «Лазурный»: ${stateName(v.id)}`),
+    ...each("hotelPolesie", (v) => `Гостиница «Полесье»: ${stateName(v.id)}`),
+    ...each("palaceEnergetik", (v) => `ДК «Энергетик»: ${stateName(v.id)}`),
+    ...each("ferrisWheel", (v) => `Колесо обозрения: ${stateName(v.id)}`),
+    ...each("npp", (v) => v.id === "sarcophagus" ? "Чернобыльская АЭС: блок в «Укрытии»" : v.id === "plant" ? "Чернобыльская АЭС: до аварии" : "Чернобыльская АЭС: с аркой конфайнмента"),
     preset("railStation"),
     ...each("busStop", (v) => `Остановка: ${v.name.toLowerCase()}`)
   ];

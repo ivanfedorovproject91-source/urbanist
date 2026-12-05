@@ -84,6 +84,7 @@ export function LibraryPanel() {
       ...(tab === 'transport' ? features((p) => p.tab === 'transport' || p.type === 'gasStation') : []),
       ...BUILDING_TEMPLATES.filter((b) => b.category === tab).map(building),
       ...(tab === 'industrial' ? features((p) => p.tab === 'industrial') : []),
+      ...(tab === 'public' ? features((p) => p.tab === 'public') : []),
       // избы и дачные участки — к жилым домам
       ...(tab === 'residential' ? features((p) => p.tab === 'residential') : []),
     ];
