@@ -472,7 +472,8 @@ export function zoneRuin(p: Pen, o: FeatureObject): void {
 // ---------- колесо обозрения ----------
 
 export function zoneWheel(p: Pen, o: FeatureObject): void {
-  const D = o.length; const depth = o.width;
+  const D = o.length;
+  const depth = o.width;
   const r = rng(o.seed);
   const rim = colorOr(o.color, RUSTY);
   const cabinColor = colorOr(o.accent, 0xd4a82a);
@@ -480,50 +481,87 @@ export function zoneWheel(p: Pen, o: FeatureObject): void {
   const hub = D / 2 + clear;
   const rad = D / 2;
   const phase = r() * Math.PI * 2;
-  apron(p, D, depth + 6, r, 0x77756f);
+  apron(p, D + 5, depth + 8, r, 0x77756f);
 
-  // опоры: две А-образные стойки с каждой стороны оси
-  for (const s of [-1, 1]) {
-    const y = (s * depth) / 2;
-    const spread = D * 0.34;
-    for (const x of [-spread, spread]) p.tube([x, y, 0.1], [0, y, hub], D * 0.014 + 0.18, D * 0.012 + 0.14, rim, 6, false, 'rust');
-    p.beam([-spread * 0.55, y, hub * 0.45], [spread * 0.55, y, hub * 0.45], 0.2, rim);
+  // Опоры — четыре наклонные стойки, собранные в две пространственные А-рамы.
+  const spread = D * 0.34;
+  for (const y of [-depth / 2, depth / 2]) {
+    for (const x of [-spread, spread]) {
+      p.tube([x, y, 0.1], [0, y, hub], D * 0.014 + 0.18, D * 0.012 + 0.14, rim, 8, false, 'rust');
+    }
+    // Поперечина и диагональные раскосы не дают опорам выглядеть плоскими.
+    p.beam([-spread * 0.55, y, hub * 0.45], [spread * 0.55, y, hub * 0.45], 0.24, shade(rim, -0.08));
+    p.beam([-spread * 0.82, y, hub * 0.12], [spread * 0.55, y, hub * 0.45], 0.13, rim);
+    p.beam([spread * 0.82, y, hub * 0.12], [-spread * 0.55, y, hub * 0.45], 0.13, rim);
+    p.beam([-spread * 0.9, y, 0.35], [-spread * 0.55, y, hub * 0.45], 0.12, shade(rim, 0.08));
+    p.beam([spread * 0.9, y, 0.35], [spread * 0.55, y, hub * 0.45], 0.12, shade(rim, 0.08));
   }
-  p.tube([0, -depth / 2 - 0.4, hub], [0, depth / 2 + 0.4, hub], 0.45, 0.45, shade(rim, -0.2), 12, true, 'rust');
-  // обод из двух колец, ступицы и спицы
-  const seg = clamp(Math.round(D * 1.6), 24, 72);
+  // Связи между передней и задней рамами.
+  for (const x of [-spread, 0, spread]) {
+    p.beam([x, -depth / 2, hub * (x === 0 ? 0.45 : 0.12)], [x, depth / 2, hub * (x === 0 ? 0.45 : 0.12)], 0.16, shade(rim, -0.12));
+  }
+  p.tube([0, -depth / 2 - 0.55, hub], [0, depth / 2 + 0.55, hub], 0.58, 0.58, shade(rim, -0.2), 16, true, 'rust');
+  // Фланцы ступицы и массивный центральный колпак.
+  for (const y of [-depth * 0.24, depth * 0.24]) {
+    p.tube([0, y - 0.12, hub], [0, y + 0.12, hub], 0.92, 0.92, shade(rim, -0.28), 12, true, 'rust');
+  }
+  p.tube([0, -depth * 0.31, hub], [0, depth * 0.31, hub], 0.42, 0.42, shade(rim, 0.12), 12, true, 'rust');
+
+  // Два обода с внутренним усиливающим кольцом и поперечными связями.
+  const seg = clamp(Math.round(D * 1.7), 32, 84);
   const ring = (t: number, y: number): P3 => [Math.cos(t) * rad, y, hub + Math.sin(t) * rad];
+  const innerRing = (t: number, y: number): P3 => [Math.cos(t) * rad * 0.43, y, hub + Math.sin(t) * rad * 0.43];
   const gap = clamp(depth * 0.18, 0.5, 1.2);
   for (const y of [-gap, gap]) {
     for (let i = 0; i < seg; i++) {
-      const a = phase + (i / seg) * Math.PI * 2; const b = phase + ((i + 1) / seg) * Math.PI * 2;
-      p.tube(ring(a, y), ring(b, y), 0.17, 0.17, rim, 5, false, 'rust');
+      const a = phase + (i / seg) * Math.PI * 2;
+      const b = phase + ((i + 1) / seg) * Math.PI * 2;
+      p.tube(ring(a, y), ring(b, y), 0.2, 0.2, rim, 6, false, 'rust');
+      p.tube(innerRing(a, y), innerRing(b, y), 0.12, 0.12, shade(rim, -0.1), 5, false, 'rust');
     }
-    const spokes = clamp(Math.round(D / 1.7), 12, 36);
+    const spokes = clamp(Math.round(D * 0.78), 16, 24);
     for (let i = 0; i < spokes; i++) {
       const a = phase + (i / spokes) * Math.PI * 2;
-      p.tube([0, y * 0.5, hub], ring(a, y), 0.06, 0.06, shade(rim, 0.1), 4, false, 'rust');
+      const b = a + Math.PI / spokes;
+      p.tube([0, y, hub], innerRing(a, y), 0.095, 0.095, shade(rim, 0.08), 5, false, 'rust');
+      p.tube(innerRing(a, y), ring(a, y), 0.075, 0.075, rim, 5, false, 'rust');
+      // Короткий диагональный раскос образует характерные треугольные секции.
+      p.tube(innerRing(a, y), ring(b, y), 0.052, 0.052, shade(rim, -0.08), 4, false, 'rust');
     }
   }
-  for (let i = 0; i < seg; i += 3) {
+  // Жёсткие поперечные распорки между двумя плоскостями колеса.
+  for (let i = 0; i < seg; i += 2) {
     const a = phase + (i / seg) * Math.PI * 2;
-    p.tube(ring(a, -gap), ring(a, gap), 0.07, 0.07, rim, 4, false, 'rust');
+    p.tube(ring(a, -gap), ring(a, gap), 0.085, 0.085, shade(rim, -0.12), 5, false, 'rust');
+    if (i % 4 === 0) p.tube(innerRing(a, -gap), innerRing(a, gap), 0.055, 0.055, rim, 4, false, 'rust');
   }
-  // кабинки с жёлтой крышей и тёмными окнами подвешены на кольце
-  const cabins = clamp(Math.round(D * 0.75), 8, 40);
-  const cw = clamp(D * 0.06, 1, 2.6);
+
+  // Двадцать подвесных кабинок: прямоугольный корпус, крыша, оконные рамы и подвесы.
+  const cabins = D >= 23 ? 20 : clamp(Math.round(D * 0.78), 10, 18);
+  const cw = clamp(D * 0.058, 0.95, 1.65);
+  const ch = cw * 0.82;
   for (let i = 0; i < cabins; i++) {
     const a = phase + (i / cabins) * Math.PI * 2;
     const [cx, , cz] = ring(a, 0);
-    const top = cz - 0.45;
-    p.beam([cx, -gap, cz], [cx, -gap, top], 0.08, SOOT);
-    p.beam([cx, gap, cz], [cx, gap, top], 0.08, SOOT);
-    const body = shade(cabinColor, (r() - 0.5) * 0.14);
-    p.box(cx, 0, top - cw * 0.9, cw, gap * 2 + 0.4, cw * 0.9, body, 'metal', 1);
-    p.box(cx, 0, top - cw * 0.05, cw + 0.15, gap * 2 + 0.6, 0.12, shade(body, -0.25));
-    p.box(cx, -gap - 0.22, top - cw * 0.75, cw * 0.7, 0.03, cw * 0.4, HOLE);
+    const top = cz - 0.32;
+    const body = shade(cabinColor, (r() - 0.5) * 0.1);
+    // Двойной подвес с шарниром, чтобы кабина оставалась вертикальной.
+    for (const y of [-gap * 0.72, gap * 0.72]) {
+      p.tube([cx, y, cz], [cx, y, top], 0.075, 0.075, SOOT, 5, false, 'metal');
+      p.box(cx, y, cz - 0.08, 0.2, 0.2, 0.18, shade(rim, -0.15), 'metal', 1);
+    }
+    p.box(cx, 0, top - ch * 0.5, cw, gap * 1.72, ch, body, 'metal', 1);
+    p.box(cx, 0, top - 0.04, cw + 0.16, gap * 1.82, 0.14, shade(body, -0.24), 'metal', 1);
+    // Тёмные оконные проёмы с узкими стойками и нижней панелью.
+    p.box(cx, -gap * 0.88, top - ch * 0.42, cw * 0.72, 0.035, ch * 0.38, HOLE);
+    p.box(cx, -gap * 0.91, top - ch * 0.42, 0.055, 0.055, ch * 0.4, shade(body, -0.32));
+    p.box(cx - cw * 0.37, -gap * 0.91, top - ch * 0.42, 0.05, 0.055, ch * 0.4, shade(body, -0.32));
+    p.box(cx + cw * 0.37, -gap * 0.91, top - ch * 0.42, 0.05, 0.055, ch * 0.4, shade(body, -0.32));
+    p.box(cx, gap * 0.88, top - ch * 0.42, cw * 0.72, 0.035, ch * 0.38, HOLE);
+    p.box(cx, 0, top - ch - 0.05, cw * 0.92, gap * 1.78, 0.12, shade(body, -0.18), 'metal', 1);
   }
-  // билетная будка у подножия
+
+  // Небольшая билетная будка, трещины покрытия и растительность вокруг заброшенного аттракциона.
   p.box(D * 0.46, -depth / 2 - 1.5, 0.05, 2.4, 2, 2.6, 0xb7b3a4, 'concrete', 2);
   p.box(D * 0.46, -depth / 2 - 2.52, 0.5, 1.2, 0.04, 1.2, HOLE);
   p.box(D * 0.46, -depth / 2 - 1.5, 2.65, 2.9, 2.5, 0.2, SOOT);
