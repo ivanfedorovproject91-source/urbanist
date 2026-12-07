@@ -716,6 +716,151 @@ var UrbanistServer = (() => {
       accentLabel: "Цвет изоляторов",
       note: "Стальные решётчатые колонны, ригели, ряды проводов с изоляторами и тыловые контрфорсы; второе полотно ниже и короче, рядом — отдельная мачта."
     }),
+    // ---------- Припять и Чернобыль: заброшенные здания Зоны отчуждения ----------
+    pripyatPool: spec2({
+      name: "Бассейн «Лазурный»",
+      shape: "point",
+      layer: "commerce",
+      tab: "sport",
+      variantLabel: "Вид",
+      variants: [
+        { id: "glass", name: "Бассейн «Лазурный»: с остеклённой стеной" },
+        { id: "plain", name: "Бассейн «Лазурный»: глухой корпус с ленточными окнами", set: { length: 36, width: 26 } }
+      ],
+      defaults: { length: 44, width: 30, height: 9, sign: "БАССЕЙН «ЛАЗУРНЫЙ»" },
+      fields: { length: f("Длина, м", 20, 120), width: f("Ширина, м", 14, 80), height: height(5, 20, "Высота стен, м") },
+      signLabel: "Название на крыше",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет букв",
+      walls: true,
+      note: "Заброшенный бассейн: бетонный корпус, выбитые окна и остекление, вентшахты и ржавые буквы на крыше. Название можно изменить."
+    }),
+    pripyatHotel: spec2({
+      name: "Гостиница «Полесье»",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      variantLabel: "Вид",
+      variants: [
+        { id: "tower", name: "Гостиница «Полесье»: девять этажей с входным корпусом" },
+        { id: "compact", name: "Гостиница «Полесье»: пониже и короче", set: { length: 38, width: 20, height: 18 } }
+      ],
+      defaults: { length: 54, width: 26, height: 30, sign: "ГОСТИНИЦА «ПОЛЕСЬЕ»" },
+      fields: { length: f("Длина, м", 24, 130), width: f("Ширина, м", 16, 70), height: height(10, 70, "Высота здания, м") },
+      signLabel: "Название на крыше",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет букв",
+      walls: true,
+      note: "Рифлёные бетонные панели, низкий входной корпус с козырьком, выбитые окна и обвалившиеся секции верхнего этажа."
+    }),
+    pripyatPalace: spec2({
+      name: "ДК «Энергетик»",
+      shape: "point",
+      layer: "commerce",
+      tab: "public",
+      variantLabel: "Состояние",
+      variants: [
+        { id: "abandoned", name: "ДК «Энергетик»: заброшенный, терраса заросла деревьями" },
+        { id: "worn", name: "ДК «Энергетик»: обшарпанный, остекление частично цело" }
+      ],
+      defaults: { length: 62, width: 34, height: 14, sign: "ЭНЕРГЕТИК" },
+      fields: { length: f("Длина, м", 30, 140), width: f("Ширина, м", 20, 70), height: height(8, 30, "Высота здания, м") },
+      signLabel: "Название на фризе",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет букв",
+      walls: true,
+      note: "Дворец культуры с колоннадой верхнего этажа, террасой и крупной надписью на кровле. Название можно изменить."
+    }),
+    zoneHouse1: spec2({
+      name: "Дом из Чернобыля 1",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Вид",
+      variants: [
+        { id: "emblem", name: "Дом из Чернобыля 1: 16 этажей с гербом на крыше" },
+        { id: "plain", name: "Дом из Чернобыля 1: 16 этажей с антенной", set: { length: 42 } }
+      ],
+      defaults: { length: 48, width: 12.6, height: 45 },
+      fields: { length: f("Длина, м", 18, 140), width: f("Ширина, м", 10, 24), height: height(10, 75, "Высота, м (около 2,8 м на этаж)") },
+      hasColor: true,
+      colorLabel: "Цвет панелей",
+      accentLabel: "Цвет герба",
+      walls: true,
+      note: "Заброшенная панельная высотка: лоджии, окна в ленточной разбивке, подтёки, осыпавшаяся штукатурка. Жильцов нет: население не считается."
+    }),
+    zoneSlab: spec2({
+      name: "Дом из Чернобыля",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Этажность",
+      variants: [
+        { id: "slab16", name: "Дом из Чернобыля: плита, 16 этажей" },
+        { id: "slab9", name: "Дом из Чернобыля: плита, 9 этажей", set: { length: 70, height: 25.2 } }
+      ],
+      defaults: { length: 64, width: 12, height: 45 },
+      fields: { length: f("Длина, м", 18, 160), width: f("Ширина, м", 10, 24), height: height(8, 75, "Высота, м (около 2,8 м на этаж)") },
+      hasColor: true,
+      colorLabel: "Цвет бетона",
+      walls: true,
+      note: "Заброшенная плита с рядами лоджий, торцом из бетонных блоков и наружной лестницей с площадками. Жильцов нет: население не считается."
+    }),
+    zoneRuin: spec2({
+      name: "Заброшка",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Вид",
+      variants: [
+        { id: "block9", name: "Заброшка: девятиэтажка с магазинами внизу" },
+        { id: "block5", name: "Заброшка: пятиэтажка с магазинами", set: { length: 60, width: 13, height: 17 } },
+        { id: "shop", name: "Заброшка: магазин в один этаж", set: { length: 24, width: 14, height: 5 } }
+      ],
+      defaults: { length: 40, width: 16, height: 27 },
+      fields: { length: f("Длина, м", 12, 120), width: f("Ширина, м", 8, 40), height: height(3, 60, "Высота, м") },
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      walls: true,
+      note: "Заброшенный дом: сорванный жестяной навес, телефонные будки, берёзы и рябины на балконах, груды кирпича."
+    }),
+    zoneWheel: spec2({
+      name: "Колесо обозрения",
+      shape: "point",
+      layer: "structures",
+      tab: "public",
+      variantLabel: "Вид",
+      variants: [
+        { id: "park", name: "Колесо обозрения: как в Припяти, жёлтые кабинки" },
+        { id: "small", name: "Колесо обозрения: малое, парковое", set: { length: 16, width: 5, height: 19 } }
+      ],
+      defaults: { length: 26, width: 7, height: 31 },
+      fields: { length: f("Диаметр колеса, м", 8, 70), width: f("Глубина опор, м", 3, 14) },
+      hasColor: true,
+      colorLabel: "Цвет обода и опор",
+      accentLabel: "Цвет кабинок",
+      note: "Ржавое колесо на А-образных опорах с жёлтыми кабинками. Число кабинок и спиц растёт вместе с диаметром."
+    }),
+    zoneNpp: spec2({
+      name: "Чернобыльская АЭС",
+      shape: "point",
+      layer: "structures",
+      tab: "industrial",
+      variantLabel: "Вид",
+      variants: [
+        { id: "shelter", name: "Чернобыльская АЭС: объект «Укрытие» и труба ВТ-2" },
+        { id: "blocks", name: "Чернобыльская АЭС: энергоблоки без укрытия" }
+      ],
+      defaults: { length: 260, width: 150, height: 70 },
+      fields: { length: f("Длина площадки, м", 120, 600), width: f("Ширина площадки, м", 70, 400), height: height(30, 120, "Высота реакторного здания, м") },
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет полос трубы",
+      note: "Длинный машинный зал, реакторный блок, красно-белая труба (в два с лишним раза выше здания), галереи, резервуары и открытое распредустройство."
+    }),
     car: point("Легковой автомобиль", "yards", "yard", [4.2, 1.75, 1.5], {}, {
       hasColor: true,
       variantLabel: "Кузов",
@@ -1031,6 +1176,9 @@ var UrbanistServer = (() => {
   var each = (type, names) => specOf(type).variants.map((v) => preset(type, v.id, names ? { name: names(v) } : {}));
   var FEATURE_PRESETS = [
     ...each("izba"),
+    ...each("zoneHouse1"),
+    ...each("zoneSlab"),
+    ...each("zoneRuin"),
     ...each("dachaPlot"),
     ...each("tree"),
     ...each("forest"),
@@ -1071,6 +1219,7 @@ var UrbanistServer = (() => {
     preset("pipeRack"),
     preset("heatPipe"),
     preset("conveyor"),
+    ...each("zoneNpp"),
     preset("craneTrestle"),
     preset("gantryCrane"),
     preset("towerCrane"),
@@ -1086,9 +1235,13 @@ var UrbanistServer = (() => {
     ...each("shop"),
     ...each("fastfood"),
     ...each("service"),
+    ...each("pripyatHotel"),
     preset("icePalace"),
     ...each("yardField"),
     ...each("stadium"),
+    ...each("pripyatPool"),
+    ...each("pripyatPalace"),
+    ...each("zoneWheel"),
     preset("railStation"),
     ...each("busStop", (v) => `Остановка: ${v.name.toLowerCase()}`)
   ];
