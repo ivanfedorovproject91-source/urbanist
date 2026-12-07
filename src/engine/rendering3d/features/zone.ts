@@ -472,101 +472,166 @@ export function zoneRuin(p: Pen, o: FeatureObject): void {
 // ---------- колесо обозрения ----------
 
 export function zoneWheel(p: Pen, o: FeatureObject): void {
+  // Исторический «Круговой обзор» в парке Припяти: Ø 24,6 м, высота 27,5 м,
+  // двадцать открытых жёлтых гондол. Для варианта small размеры остаются настраиваемыми.
   const D = o.length;
   const depth = o.width;
   const r = rng(o.seed);
-  const rim = colorOr(o.color, RUSTY);
-  const cabinColor = colorOr(o.accent, 0xd4a82a);
-  const clear = Math.max(2.2, D * 0.1);
-  const hub = D / 2 + clear;
+  const rim = colorOr(o.color, 0x75402d);
+  const cabinColor = colorOr(o.accent, 0xd5a51f);
   const rad = D / 2;
-  const phase = r() * Math.PI * 2;
-  apron(p, D + 5, depth + 8, r, 0x77756f);
+  const totalHeight = o.height > 0 ? o.height : D + 2.9;
+  const hub = Math.max(rad + 1.2, totalHeight - rad);
+  const phase = Math.PI / 2; // одна гондола строго в верхней точке, как на фронтальных фото
+  const rimGap = clamp(depth * 0.135, 0.65, 0.95);
+  const innerR = rad * 0.43;
 
-  // Опоры — четыре наклонные стойки, собранные в две пространственные А-рамы.
-  const spread = D * 0.34;
-  for (const y of [-depth / 2, depth / 2]) {
-    for (const x of [-spread, spread]) {
-      p.tube([x, y, 0.1], [0, y, hub], D * 0.014 + 0.18, D * 0.012 + 0.14, rim, 8, false, 'rust');
-    }
-    // Поперечина и диагональные раскосы не дают опорам выглядеть плоскими.
-    p.beam([-spread * 0.55, y, hub * 0.45], [spread * 0.55, y, hub * 0.45], 0.24, shade(rim, -0.08));
-    p.beam([-spread * 0.82, y, hub * 0.12], [spread * 0.55, y, hub * 0.45], 0.13, rim);
-    p.beam([spread * 0.82, y, hub * 0.12], [-spread * 0.55, y, hub * 0.45], 0.13, rim);
-    p.beam([-spread * 0.9, y, 0.35], [-spread * 0.55, y, hub * 0.45], 0.12, shade(rim, 0.08));
-    p.beam([spread * 0.9, y, 0.35], [spread * 0.55, y, hub * 0.45], 0.12, shade(rim, 0.08));
-  }
-  // Связи между передней и задней рамами.
-  for (const x of [-spread, 0, spread]) {
-    p.beam([x, -depth / 2, hub * (x === 0 ? 0.45 : 0.12)], [x, depth / 2, hub * (x === 0 ? 0.45 : 0.12)], 0.16, shade(rim, -0.12));
-  }
-  p.tube([0, -depth / 2 - 0.55, hub], [0, depth / 2 + 0.55, hub], 0.58, 0.58, shade(rim, -0.2), 16, true, 'rust');
-  // Фланцы ступицы и массивный центральный колпак.
-  for (const y of [-depth * 0.24, depth * 0.24]) {
-    p.tube([0, y - 0.12, hub], [0, y + 0.12, hub], 0.92, 0.92, shade(rim, -0.28), 12, true, 'rust');
-  }
-  p.tube([0, -depth * 0.31, hub], [0, depth * 0.31, hub], 0.42, 0.42, shade(rim, 0.12), 12, true, 'rust');
+  apron(p, D + 4, depth + 7, r, 0x77756f);
 
-  // Два обода с внутренним усиливающим кольцом и поперечными связями.
-  const seg = clamp(Math.round(D * 1.7), 32, 84);
-  const ring = (t: number, y: number): P3 => [Math.cos(t) * rad, y, hub + Math.sin(t) * rad];
-  const innerRing = (t: number, y: number): P3 => [Math.cos(t) * rad * 0.43, y, hub + Math.sin(t) * rad * 0.43];
-  const gap = clamp(depth * 0.18, 0.5, 1.2);
-  for (const y of [-gap, gap]) {
-    for (let i = 0; i < seg; i++) {
-      const a = phase + (i / seg) * Math.PI * 2;
-      const b = phase + ((i + 1) / seg) * Math.PI * 2;
-      p.tube(ring(a, y), ring(b, y), 0.2, 0.2, rim, 6, false, 'rust');
-      p.tube(innerRing(a, y), innerRing(b, y), 0.12, 0.12, shade(rim, -0.1), 5, false, 'rust');
+  // Две пространственные А-рамы. Каждая нога — не круглая труба, а широкая
+  // клёпаная ферма с парными поясами и диагональными связями.
+  const footX = D * 0.225;
+  const frameY = depth * 0.34;
+  const chordY = 0.34;
+  for (const fy of [-frameY, frameY]) {
+    for (const side of [-1, 1]) {
+      const base: P3 = [side * footX, fy, 0.18];
+      const top: P3 = [0, fy, hub - 0.25];
+      const a: P3 = [base[0], fy - chordY, base[2]];
+      const b: P3 = [top[0], fy - chordY, top[2]];
+      const c: P3 = [base[0], fy + chordY, base[2]];
+      const d: P3 = [top[0], fy + chordY, top[2]];
+      p.tube(a, b, 0.34, 0.25, rim, 6, false, 'rust');
+      p.tube(c, d, 0.34, 0.25, rim, 6, false, 'rust');
+      // Решётка между поясами каждой наклонной ноги.
+      const steps = 7;
+      for (let j = 0; j < steps; j++) {
+        const t0 = j / steps; const t1 = (j + 1) / steps;
+        const lerp = (u: P3, v: P3, t: number): P3 =>
+          [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t, u[2] + (v[2] - u[2]) * t];
+        const a0 = lerp(a, b, t0); const b0 = lerp(c, d, t0);
+        const a1 = lerp(a, b, t1); const b1 = lerp(c, d, t1);
+        p.beam(a0, b0, 0.15, shade(rim, -0.08));
+        p.beam(a0, b1, 0.13, rim);
+        p.beam(b0, a1, 0.13, rim);
+      }
     }
-    const spokes = clamp(Math.round(D * 0.78), 16, 24);
-    for (let i = 0; i < spokes; i++) {
-      const a = phase + (i / spokes) * Math.PI * 2;
-      const b = a + Math.PI / spokes;
-      p.tube([0, y, hub], innerRing(a, y), 0.095, 0.095, shade(rim, 0.08), 5, false, 'rust');
-      p.tube(innerRing(a, y), ring(a, y), 0.075, 0.075, rim, 5, false, 'rust');
-      // Короткий диагональный раскос образует характерные треугольные секции.
-      p.tube(innerRing(a, y), ring(b, y), 0.052, 0.052, shade(rim, -0.08), 4, false, 'rust');
+    // Поперечные связи между левой и правой ногами одной А-рамы.
+    for (let j = 1; j <= 5; j++) {
+      const t = j / 6;
+      const z = 0.18 + (hub - 0.43) * t;
+      const x = footX * (1 - t);
+      p.beam([-x, fy, z], [x, fy, z], 0.22, shade(rim, -0.12));
     }
   }
-  // Жёсткие поперечные распорки между двумя плоскостями колеса.
-  for (let i = 0; i < seg; i += 2) {
-    const a = phase + (i / seg) * Math.PI * 2;
-    p.tube(ring(a, -gap), ring(a, gap), 0.085, 0.085, shade(rim, -0.12), 5, false, 'rust');
-    if (i % 4 === 0) p.tube(innerRing(a, -gap), innerRing(a, gap), 0.055, 0.055, rim, 4, false, 'rust');
+  // Пространственные связи между передней и задней А-рамами.
+  for (const side of [-1, 1]) {
+    for (let j = 1; j <= 4; j++) {
+      const t = j / 5;
+      const x = side * footX * (1 - t);
+      const z = 0.18 + (hub - 0.43) * t;
+      p.beam([x, -frameY, z], [x, frameY, z], 0.2, shade(rim, -0.1));
+    }
   }
 
-  // Двадцать подвесных кабинок: прямоугольный корпус, крыша, оконные рамы и подвесы.
-  const cabins = D >= 23 ? 20 : clamp(Math.round(D * 0.78), 10, 18);
-  const cw = clamp(D * 0.058, 0.95, 1.65);
-  const ch = cw * 0.82;
+  // Ось, опорные подшипники и ступичные фланцы.
+  p.tube([0, -depth * 0.58, hub], [0, depth * 0.58, hub], 0.42, 0.42, shade(rim, -0.24), 16, true, 'rust');
+  for (const y of [-rimGap - 0.18, rimGap + 0.18]) {
+    p.tube([0, y - 0.18, hub], [0, y + 0.18, hub], rad * 0.105, rad * 0.105, shade(rim, -0.28), 16, true, 'rust');
+    p.tube([0, y - 0.28, hub], [0, y + 0.28, hub], rad * 0.055, rad * 0.055, shade(rim, 0.05), 12, true, 'rust');
+  }
+
+  // Парные наружные обода и внутреннее декоративно-силовое кольцо.
+  const outer = (a: number, y: number): P3 => [Math.cos(a) * rad, y, hub + Math.sin(a) * rad];
+  const inner = (a: number, y: number): P3 => [Math.cos(a) * innerR, y, hub + Math.sin(a) * innerR];
+  const segments = 120;
+  for (const y of [-rimGap, rimGap]) {
+    for (let i = 0; i < segments; i++) {
+      const a0 = phase + (i / segments) * Math.PI * 2;
+      const a1 = phase + ((i + 1) / segments) * Math.PI * 2;
+      p.tube(outer(a0, y), outer(a1, y), 0.105, 0.105, rim, 5, false, 'rust');
+      p.tube(inner(a0, y), inner(a1, y), 0.12, 0.12, shade(rim, -0.08), 5, false, 'rust');
+    }
+  }
+
+  // Сорок тонких радиальных тяг на каждой стороне: по две на каждую гондолу.
+  // Они сходятся к ступице через внутреннее кольцо; никаких толстых спиц.
+  for (const y of [-rimGap, rimGap]) {
+    for (let i = 0; i < 20; i++) {
+      const a = phase + (i / 20) * Math.PI * 2;
+      for (const offset of [-0.026, 0.026]) {
+        const angle = a + offset;
+        p.tube([0, y, hub], outer(angle, y), 0.045, 0.045, shade(rim, 0.12), 4, false, 'rust');
+      }
+    }
+    // Короткие диагональные связи внутреннего кольца и наружного обода.
+    for (let i = 0; i < 40; i++) {
+      const a = phase + (i / 40) * Math.PI * 2;
+      p.tube(inner(a, y), outer(a + Math.PI / 40, y), 0.035, 0.035, shade(rim, -0.12), 4, false, 'rust');
+    }
+  }
+  // Поперечные распорки связывают обе плоскости колеса в жёсткую пространственную систему.
+  for (let i = 0; i < segments; i += 3) {
+    const a = phase + (i / segments) * Math.PI * 2;
+    p.tube(outer(a, -rimGap), outer(a, rimGap), 0.055, 0.055, shade(rim, -0.14), 4, false, 'rust');
+    if (i % 6 === 0) p.tube(inner(a, -rimGap), inner(a, rimGap), 0.045, 0.045, rim, 4, false, 'rust');
+  }
+
+  // Гондолы открытого типа: жёлтая округлая нижняя ванна, тёмное ограждение,
+  // тонкие стойки и дугообразная верхняя окантовка. Всего 20 штук у версии Припяти.
+  const cabins = o.variant === 'small' ? clamp(Math.round(D * 0.8), 10, 16) : 20;
+  const cabinW = clamp(D * 0.055, 1.15, 1.42);
+  const cabinD = cabinW * 0.78;
+  const bowlH = cabinW * 0.48;
+  const railH = cabinW * 0.48;
   for (let i = 0; i < cabins; i++) {
     const a = phase + (i / cabins) * Math.PI * 2;
-    const [cx, , cz] = ring(a, 0);
-    const top = cz - 0.32;
-    const body = shade(cabinColor, (r() - 0.5) * 0.1);
-    // Двойной подвес с шарниром, чтобы кабина оставалась вертикальной.
-    for (const y of [-gap * 0.72, gap * 0.72]) {
-      p.tube([cx, y, cz], [cx, y, top], 0.075, 0.075, SOOT, 5, false, 'metal');
-      p.box(cx, y, cz - 0.08, 0.2, 0.2, 0.18, shade(rim, -0.15), 'metal', 1);
+    const [cx, , cz] = outer(a, 0);
+    const top = cz - 0.42;
+    const bottom = top - bowlH - railH;
+    const rx = cabinW / 2; const ry = cabinD / 2;
+    const points = 12;
+    const ringAt = (z: number, scale = 1): P3[] =>
+      Array.from({ length: points }, (_, j) => {
+        const t = (j / points) * Math.PI * 2;
+        return [cx + Math.cos(t) * rx * scale, Math.sin(t) * ry * scale, z];
+      });
+    const floor = ringAt(bottom);
+    const rimTop = ringAt(bottom + bowlH);
+    for (let j = 0; j < points; j++) {
+      const n = (j + 1) % points;
+      p.tri([cx, 0, bottom], floor[j], floor[n], shade(cabinColor, -0.18), 'metal');
+      p.quad(floor[j], floor[n], rimTop[n], rimTop[j], shade(cabinColor, (j % 3 - 1) * 0.045), 'metal');
     }
-    p.box(cx, 0, top - ch * 0.5, cw, gap * 1.72, ch, body, 'metal', 1);
-    p.box(cx, 0, top - 0.04, cw + 0.16, gap * 1.82, 0.14, shade(body, -0.24), 'metal', 1);
-    // Тёмные оконные проёмы с узкими стойками и нижней панелью.
-    p.box(cx, -gap * 0.88, top - ch * 0.42, cw * 0.72, 0.035, ch * 0.38, HOLE);
-    p.box(cx, -gap * 0.91, top - ch * 0.42, 0.055, 0.055, ch * 0.4, shade(body, -0.32));
-    p.box(cx - cw * 0.37, -gap * 0.91, top - ch * 0.42, 0.05, 0.055, ch * 0.4, shade(body, -0.32));
-    p.box(cx + cw * 0.37, -gap * 0.91, top - ch * 0.42, 0.05, 0.055, ch * 0.4, shade(body, -0.32));
-    p.box(cx, gap * 0.88, top - ch * 0.42, cw * 0.72, 0.035, ch * 0.38, HOLE);
-    p.box(cx, 0, top - ch - 0.05, cw * 0.92, gap * 1.78, 0.12, shade(body, -0.18), 'metal', 1);
+    // Тёмная окантовка по верху жёлтой чаши.
+    for (let j = 0; j < points; j++) {
+      const n = (j + 1) % points;
+      p.tube(rimTop[j], rimTop[n], 0.035, 0.035, SOOT, 4, false, 'metal');
+    }
+    const guard = ringAt(bottom + bowlH + railH);
+    const midRail = ringAt(bottom + bowlH + railH * 0.5);
+    for (let j = 0; j < points; j++) {
+      const n = (j + 1) % points;
+      p.tube(guard[j], guard[n], 0.035, 0.035, SOOT, 4, false, 'metal');
+      p.tube(midRail[j], midRail[n], 0.025, 0.025, SOOT, 4, false, 'metal');
+      p.tube(rimTop[j], guard[j], 0.026, 0.026, SOOT, 4, false, 'metal');
+    }
+    // Двойная подвеска с шарнирными ушками на двух сторонах колеса.
+    for (const y of [-rimGap * 0.82, rimGap * 0.82]) {
+      p.tube([cx, y, cz], [cx, y, bottom + bowlH + railH * 0.72], 0.055, 0.055, SOOT, 5, false, 'metal');
+      p.tube([cx - 0.22, y, cz - 0.06], [cx + 0.22, y, cz - 0.06], 0.045, 0.045, rim, 5, false, 'rust');
+    }
   }
 
-  // Небольшая билетная будка, трещины покрытия и растительность вокруг заброшенного аттракциона.
-  p.box(D * 0.46, -depth / 2 - 1.5, 0.05, 2.4, 2, 2.6, 0xb7b3a4, 'concrete', 2);
-  p.box(D * 0.46, -depth / 2 - 2.52, 0.5, 1.2, 0.04, 1.2, HOLE);
-  p.box(D * 0.46, -depth / 2 - 1.5, 2.65, 2.9, 2.5, 0.2, SOOT);
-  overgrow(p, [[-D * 0.45, -depth / 2 - 1, 0.05], [D * 0.3, depth / 2 + 2, 0.05], [-D * 0.2, depth / 2 + 2.5, 0.05]], ['birch', 'bush', 'poplar'], r, 2.5, 6);
-  p.shadow(0, 0, D * 0.38, depth / 2 + 1.5, 0.055);
+  // Небольшая сервисная площадка и лестница у основания опоры — без случайных
+  // деревьев и посторонней билетной будки внутри геометрии самого аттракциона.
+  const platformZ = 1.15;
+  p.box(0, -frameY, platformZ, 3.8, 1.8, 0.16, shade(rim, -0.2), 'metal', 1);
+  for (const side of [-1, 1]) {
+    p.tube([side * 1.8, -frameY, platformZ], [side * 1.8, -frameY, platformZ + 1.05], 0.035, 0.035, SOOT, 5, false, 'metal');
+    p.tube([side * 1.8, -frameY, platformZ + 1.05], [side * 1.8, -frameY + 1.0, platformZ + 1.05], 0.035, 0.035, SOOT, 5, false, 'metal');
+  }
+  p.shadow(0, 0, D * 0.36, depth / 2 + 1, 0.055);
 }
 
 // ---------- Чернобыльская АЭС ----------
