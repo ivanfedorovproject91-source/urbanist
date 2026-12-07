@@ -345,10 +345,10 @@ export const FEATURE_SPECS = {
       { id: 'park', name: 'Колесо обозрения: как в Припяти, жёлтые кабинки' },
       { id: 'small', name: 'Колесо обозрения: малое, парковое', set: { length: 16, width: 5, height: 19 } },
     ],
-    defaults: { length: 26, width: 7, height: 31 },
+    defaults: { length: 24.6, width: 7, height: 27.5 },
     fields: { length: f('Диаметр колеса, м', 8, 70), width: f('Глубина опор, м', 3, 14) },
     hasColor: true, colorLabel: 'Цвет обода и опор', accentLabel: 'Цвет кабинок',
-    note: 'Ржавое колесо на А-образных опорах с жёлтыми кабинками. Число кабинок и спиц растёт вместе с диаметром.',
+    note: 'Исторический «Круговой обзор» Припяти: диаметр 24,6 м, высота 27,5 м, ровно 20 жёлтых открытых гондол, парные обода и тонкие радиальные тяги.',
   }),
   zoneNpp: spec({
     name: 'Чернобыльская АЭС', shape: 'point', layer: 'structures', tab: 'industrial', variantLabel: 'Вид',
