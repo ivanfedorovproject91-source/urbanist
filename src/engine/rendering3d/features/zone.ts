@@ -24,6 +24,7 @@ const ROOF_DK = 0x403f3b;
 
 /** Тёмные потёки от карнизов и подоконников. */
 function streaks(q: Pen, len: number, z0: number, z1: number, wall: number, r: () => number, count: number): void {
+  if (live) return;
   for (let i = 0; i < count; i++) {
     const w = 0.25 + r() * 0.5;
     const h = 2 + r() * Math.min(10, (z1 - z0) * 0.6);
@@ -33,8 +34,63 @@ function streaks(q: Pen, len: number, z0: number, z1: number, wall: number, r: (
   }
 }
 
+let live = false;
+let wallY = 0;
+/** Мелкие детали домов: подъезды, водостоки, кровельные надстройки, быт или разруха. */
+function details(p: Pen, o: FeatureObject, ruin: boolean): void {
+  const L = o.length; const W = o.width; const H = o.height;
+  const r = rng(o.seed + 7);
+  const entries = clamp(Math.round(L / 22), 1, 6);
+  const step = L / entries;
+  for (let i = 0; i < entries; i++) {
+    const x = -L / 2 + step * (i + 0.5);
+    // машинное помещение лифта, вентшахты и антенна над каждой секцией
+    p.box(x, W * 0.22, H, 3.6, 3, 2.4, 0x96938a, 'concrete', 2);
+    p.box(x, W * 0.22, H + 2.4, 4, 3.4, 0.2, ROOF_DK);
+    for (const dx of [-4, 4]) p.box(x + dx, 0, H, 0.9, 0.9, 1.1, 0x8c897f, 'brick', 1);
+    const lean = live ? 0 : (r() - 0.5) * 1.6;
+    p.beam([x + 1, W * 0.22, H + 2.6], [x + 1 + lean, W * 0.22, H + 6], 0.08, 0x55595b);
+    for (const z of [4.6, 5.2, 5.8]) p.beam([x + 0.3 + lean, W * 0.22, H + z], [x + 1.7 + lean, W * 0.22, H + z], 0.05, 0x55595b);
+    if (ruin) continue;
+    // подъезд на тыльной стороне: крыльцо, дверь, козырёк на стойках, лавочка
+    const y = W / 2;
+    p.box(x, y + 0.7, 0, 3, 1.4, 0.3, 0x8f8c83, 'concrete', 1.5);
+    p.box(x, y + 0.08, 0.3, 1.4, 0.14, 2.2, live ? 0x6b3f2c : 0x191c1d, 'metal', 1);
+    p.box(x, y + 0.8, 2.75, 3.2, 1.7, 0.18, live ? 0x7d8488 : 0x77746c, 'concrete', 2);
+    for (const dx of [-1.45, 1.45]) p.beam([x + dx, y + 1.5, 0.3], [x + dx, y + 1.5, 2.75], 0.1, 0x55595b);
+    if (live) {
+      for (const dz of [0.45, 0.85]) p.box(x + 2.6, y + 1, dz, 1.6, dz < 0.6 ? 0.45 : 0.08, 0.08, 0x8a6a42);
+      for (const dx of [1.9, 3.3]) p.box(x + dx, y + 1, 0, 0.08, 0.4, 0.45, 0x44484a);
+      p.box(x - 2.2, y + 1, 0, 0.4, 0.4, 0.7, 0x3f5c46, 'metal', 1);
+    }
+  }
+  // водосточные трубы по углам: у заброшенных оборваны
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    p.tube([sx * (L / 2 + 0.1), sy * (W / 2 + 0.1), live ? 0.3 : H * (0.2 + r() * 0.4)], [sx * (L / 2 + 0.1), sy * (W / 2 + 0.1), H], 0.09, 0.09, live ? 0x9aa0a3 : RUSTY, 8, false, 'metal');
+  }
+  // жилой дом: кондиционеры и спутниковые тарелки; заброшенный: обломки у стен
+  for (let i = 0; i < clamp(Math.round(L / 3), 6, 40); i++) {
+    const x = (r() - 0.5) * (L - 3);
+    if (live && !ruin) {
+      const z = 3.2 + r() * Math.max(0.1, H - 5);
+      if (i % 3) p.box(x, W / 2 + 0.2, z, 0.8, 0.35, 0.55, 0xe6e7e4, 'metal', 1);
+      else p.tube([x, W / 2 + 0.25, z], [x, W / 2 + 0.34, z], 0.38, 0.38, 0xd5d8d9, 12, true, 'metal');
+    } else if (!live) {
+      const a = 0.2 + r() * 0.7;
+      p.box(x, W / 2 + 0.3 + r() * 1.2, 0, a, a * 0.7, a * 0.4, i % 2 ? BRICK : GREY_DK, 'brick', 1);
+    }
+  }
+}
+
+/** Дом в двух состояниях: вариант с суффиксом -live — жилой, без суффикса — заброшенный. */
+export const house = (draw: (p: Pen, o: FeatureObject) => void) => (p: Pen, o: FeatureObject): void => {
+  live = o.variant.endsWith('-live'); wallY = o.width / 2;
+  try { draw(p, { ...o, variant: o.variant.replace('-live', '') }); details(p, o, draw === zoneRuin); } finally { live = false; wallY = 0; }
+};
+
 /** Участки, где осыпалась штукатурка или плитка и виден кирпич. */
 function patches(q: Pen, len: number, z0: number, z1: number, r: () => number, count: number): void {
+  if (live) return;
   for (let i = 0; i < count; i++) {
     const w = 0.8 + r() * 2.2;
     const h = 0.6 + r() * 1.8;
@@ -59,7 +115,8 @@ function holes(q: Pen, len: number, z0: number, floors: number, floorH: number, 
       const a = u - s.w / 2; const b = u + s.w / 2;
       panel(q, a, b, zb, zb + s.h, 0.03, HOLE);
       const roll = r();
-      if (roll > s.broken) atlasPanel(q, a, b, zb, zb + s.h, 0.06, roll > 0.85 ? 'oldB' : 'oldA', 0x8a9092);
+      if (live) atlasPanel(q, a, b, zb, zb + s.h, 0.06, 'curtain', 0xffffff);
+      else if (roll > s.broken) atlasPanel(q, a, b, zb, zb + s.h, 0.06, roll > 0.85 ? 'oldB' : 'oldA', 0x8a9092);
       slab(q, a - 0.08, b + 0.08, zb - 0.1, zb, 0.14, GREY_DK);
     }
   }
@@ -67,9 +124,13 @@ function holes(q: Pen, len: number, z0: number, floors: number, floorH: number, 
 
 /** Деревья и кусты, выросшие на земле, крыше или балконе. */
 function overgrow(p: Pen, spots: Array<[number, number, number]>, species: string[], r: () => number, hMin: number, hMax: number): void {
-  for (const [x, y, z] of spots) {
-    const [wx, wy, wz] = p.p([x, y, z]);
+  for (const [x, y0, z] of spots) {
+    // на балконах и крышах деревья проходили сквозь стены — оставляем только наземные
+    if (z > 0.5) continue;
     const h = hMin + r() * (hMax - hMin);
+    // отодвигаем ствол от фасада на ширину кроны
+    const y = wallY && Math.abs(y0) >= wallY ? Math.sign(y0) * (wallY + h * 0.42 + 0.5) : y0;
+    const [wx, wy, wz] = p.p([x, y, z]);
     p.scene.trees.push({ species: species[Math.floor(r() * species.length)], x: wx, y: wy, z: wz, height: h, crown: h * 0.42, rot: r() * 6, tone: r() });
   }
 }
@@ -78,7 +139,7 @@ function overgrow(p: Pen, spots: Array<[number, number, number]>, species: strin
 function apron(p: Pen, L: number, W: number, r: () => number, color = 0x6c6b66): void {
   p.quad([-L / 2, -W / 2, 0.04], [L / 2, -W / 2, 0.04], [L / 2, W / 2, 0.04], [-L / 2, W / 2, 0.04], color, 'asphalt', { u0: 0, v0: 0, u1: L / 4, v1: W / 4 });
   const n = clamp(Math.round((L * W) / 160), 3, 60);
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < (live ? 0 : n); i++) {
     const w = 1.5 + r() * 4; const d = 1 + r() * 3;
     const x = (r() - 0.5) * (L - w); const y = (r() - 0.5) * (W - d);
     p.quad([x - w / 2, y - d / 2, 0.06], [x + w / 2, y - d / 2, 0.06], [x + w / 2, y + d / 2, 0.06], [x - w / 2, y + d / 2, 0.06], 0x66713f, 'grass', { u0: 0, v0: 0, u1: w / 2, v1: d / 2 });
@@ -111,7 +172,7 @@ function loggias(q: Pen, len: number, z0: number, floors: number, floorH: number
       const u = -len / 2 + 1 + step * (i + 0.5);
       const a = u - 1.3; const b = u + 1.3;
       panel(q, a, b, zf + 0.25, zf + floorH - 0.35, 0.03, 0x24282a);
-      if (r() > broken) atlasPanel(q, a + 0.2, b - 0.2, zf + 0.3, zf + floorH - 0.45, 0.06, 'balconyDoor', 0x80868a);
+      if (r() > broken || live) atlasPanel(q, a + 0.2, b - 0.2, zf + 0.3, zf + floorH - 0.45, 0.06, 'balconyDoor', live ? 0xffffff : 0x80868a);
       slab(q, a - 0.1, b + 0.1, zf, zf + 0.18, 0.75, 0x8f8c83, 'concrete', 2.4);
       panel(q, a - 0.1, b + 0.1, zf + 0.18, zf + 1.0, 0.75, 0x77746c, 'concrete', 2.4);
       if (trees && f > 1 && r() < 0.05) trees.push([u, -0.4, zf + 0.18]);
@@ -604,55 +665,70 @@ export function zoneNpp(p: Pen, o: FeatureObject): void {
   // реакторный блок
   const rx = L * 0.2; const ry = -W * 0.02;
   const rl = L * 0.2; const rw = W * 0.3;
+  const STEEL = 0x666c6e;
+  const front = ry - rw / 2;
   if (shelter) {
-    // «Укрытие»: нагромождение бетонных стен, стальных балок и наклонных перекрытий
-    p.box(rx, ry, 0, rl, rw, H * 0.8, conc, 'concrete', 4);
-    p.box(rx - rl * 0.1, ry + rw * 0.05, H * 0.8, rl * 0.72, rw * 0.7, H * 0.2, shade(conc, -0.1), 'concrete', 4);
-    p.box(rx + rl * 0.5, ry, 0, rl * 0.28, rw * 0.72, H * 0.55, shade(conc, -0.04), 'concrete', 4);
-    p.box(rx - rl * 0.62, ry - rw * 0.1, 0, rl * 0.3, rw * 0.5, H * 0.62, shade(conc, 0.03), 'concrete', 4);
-    deck(p, rx, ry, H * 0.8, rl, rw, shade(conc, -0.14), 0.4);
-    // тёмные стальные фермы и перекрытия сверху
-    for (let i = 0; i < 6; i++) {
-      const x = rx - rl * 0.4 + (rl * 0.8 / 5) * i;
-      p.beam([x, ry - rw * 0.3, H], [x + 3, ry + rw * 0.3, H * 0.86], 0.9, 0x5b5f60);
+    p.box(rx, ry, 0, rl, rw, H * 0.72, shade(conc, -0.12), 'concrete', 4);
+    // каскадная стена: массивные бетонные уступы
+    for (let i = 0; i < 4; i++) {
+      const d = W * 0.028; const y = front - d * (3.5 - i);
+      const h = H * (0.2 + i * 0.14);
+      p.box(rx - rl * 0.08, y, 0, rl * (0.82 - i * 0.05), d, h, shade(conc, i % 2 ? -0.08 : 0.02), 'concrete', 3);
+      for (let k = 0; k <= 8; k++) p.beam([rx - rl * 0.45 + k * rl * 0.09, y - d / 2, h - H * 0.13], [rx - rl * 0.45 + k * rl * 0.09, y - d / 2, h], 0.35, shade(conc, -0.25));
     }
-    const f1 = p.at(rx, ry);
-    const { q, len } = face(f1, 'front', rl, rw);
-    patches(q, len, 2, H * 0.78, r, 8);
-    streaks(q, len, 1, H * 0.8, conc, r, 12);
-    panel(q, -len * 0.3, len * 0.3, H * 0.25, H * 0.48, 0.05, 0x2f3335, 'concrete', 3);
+    // наклонная кровля из стальных труб большого диаметра
+    const z0 = H * 0.74; const z1 = H * 0.94;
+    for (let i = 0; i < 24; i++) {
+      const x = rx - rl * 0.46 + (rl * 0.92 / 23) * i;
+      p.tube([x, front, z0], [x, ry + rw * 0.12, z1], rl * 0.015, rl * 0.015, i % 5 === 0 ? 0x7d6a5c : STEEL, 8, true, 'metal');
+    }
+    p.box(rx, ry + rw * 0.31, H * 0.72, rl, rw * 0.38, H * 0.23, conc, 'concrete', 4);
+    // контрфорсная стена у западного торца блока
+    for (let i = 0; i < 9; i++) {
+      const y = front + (rw / 8) * i; const x = rx + rl * 0.5;
+      p.box(x + 1.5, y, 0, 3, 1.4, H * 0.78, 0x8f9496, 'metal', 2);
+      p.beam([x + rl * 0.16, y, 0], [x + 3, y, H * 0.62], 0.8, STEEL);
+    }
+    const { q, len } = face(p.at(rx, ry), 'back', rl, rw);
+    streaks(q, len, 1, H * 0.72, conc, r, 14);
+    patches(q, len, 2, H * 0.6, r, 6);
   } else {
-    // два энергоблока с реакторным залом и деаэраторной этажеркой
     for (const s of [-1, 1]) {
       const x = rx + s * rl * 0.58;
       p.box(x, ry, 0, rl * 0.9, rw, H * 0.7, shade(conc, s * 0.02), 'concrete', 4);
       deck(p, x, ry, H * 0.7, rl * 0.9, rw, 0x9a9a93, 0.5);
-      p.box(x, ry - rw * 0.1, H * 0.7, rl * 0.5, rw * 0.5, H * 0.18, shade(conc, -0.06), 'concrete', 4);
+      p.box(x, ry - rw * 0.1, H * 0.7, rl * 0.5, rw * 0.5, H * 0.24, shade(conc, -0.06), 'concrete', 4);
       const { q, len } = face(p.at(x, ry), 'front', rl * 0.9, rw);
-      glazing(q, -len / 2 + 2, len / 2 - 2, H * 0.4, H * 0.62, 0.06, 3, 'ribbon', 0x7a8184);
+      for (const k of [0.15, 0.4]) glazing(q, -len / 2 + 2, len / 2 - 2, H * k, H * (k + 0.18), 0.06, 3, 'ribbon', 0x7a8184);
     }
   }
 
-  // вентиляционная труба ВТ-2: красно-белая, внизу в стальной обвязке
-  const sx = L * 0.08; const sy = W * 0.2;
-  const sh = clamp(H * 2.1, 40, 240);
-  const r0 = clamp(sh * 0.026, 1.5, 6); const r1 = r0 * 0.6;
-  const bands = 7;
-  for (let i = 0; i < bands; i++) {
-    const z0 = (sh / bands) * i; const z1 = (sh / bands) * (i + 1);
-    const t0 = r0 + (r1 - r0) * (z0 / sh); const t1 = r0 + (r1 - r0) * (z1 / sh);
-    p.tube([sx, sy, z0], [sx, sy, z1], t0, t1, i % 2 === 0 ? stripe : 0xe8e6de, 22, i === bands - 1);
-  }
-  const lat = sh * 0.34;
-  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-    p.beam([sx + dx * r0 * 1.9, sy + dy * r0 * 1.9, 0], [sx + dx * r0 * 1.15, sy + dy * r0 * 1.15, lat], 0.5, 0x8d9296);
-  }
-  for (let k = 1; k <= 4; k++) {
-    const z = (lat / 5) * k; const d = r0 * (1.9 - 0.75 * (z / lat));
-    p.beam([sx - d, sy - d, z], [sx + d, sy - d, z], 0.3, 0x8d9296);
-    p.beam([sx + d, sy - d, z], [sx + d, sy + d, z], 0.3, 0x8d9296);
-    p.beam([sx + d, sy + d, z], [sx - d, sy + d, z], 0.3, 0x8d9296);
-    p.beam([sx - d, sy + d, z], [sx - d, sy - d, z], 0.3, 0x8d9296);
+  // труба ВТ-2: стоит на кровле, верх на высоте около 2,15 высоты здания, вокруг — трубчатый каркас
+  const sx = shelter ? rx - rl * 0.36 : rx; const sy = ry + rw * 0.31;
+  const base = shelter ? H * 0.95 : H * 0.7; const top = H * 2.15;
+  const tier = (top - base) / 7;
+  const pr = H * 0.04;
+  p.box(sx, sy, shelter ? H * 0.72 : 0, pr * 5, pr * 5, base - (shelter ? H * 0.72 : 0), shade(conc, -0.06), 'concrete', 4);
+  const corner = (k: number, z: number): P3 => {
+    const d = pr * (2.5 - 1.1 * ((z - base) / (top - base)));
+    const a = (Math.PI / 3) * k;
+    return [sx + Math.cos(a) * d, sy + Math.sin(a) * d, z];
+  };
+  for (let i = 0; i < 7; i++) {
+    const a = base + tier * i; const b = a + tier;
+    const col = i % 2 === 0 ? stripe : 0xe8e6de;
+    p.tube([sx, sy, a], [sx, sy, b + (i === 6 ? tier * 0.25 : 0)], pr, pr, col, 24, i === 6);
+    for (let k = 0; k < 6; k++) {
+      p.beam(corner(k, a), corner(k, b), 0.7, col);
+      p.beam(corner(k, b), corner(k + 1, b), 0.45, STEEL);
+      p.beam(corner(k, a), corner(k + 1, b), 0.28, col);
+      p.beam(corner(k + 1, a), corner(k, b), 0.28, col);
+      p.beam(corner(k, b), [sx, sy, b], 0.22, STEEL);
+      // перила смотровой площадки
+      const [x1, y1] = corner(k, b); const [x2, y2] = corner(k + 1, b);
+      p.beam([x1, y1, b + 1.1], [x2, y2, b + 1.1], 0.12, STEEL);
+      p.beam([x1, y1, b], [x1, y1, b + 1.1], 0.12, STEEL);
+    }
   }
 
   // галереи, трубы и подсобные корпуса

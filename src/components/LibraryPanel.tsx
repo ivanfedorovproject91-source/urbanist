@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { inputClass } from '@/components/Field';
 import { fmt, useT } from '@/i18n/ru';
-import { FEATURE_PRESETS, getFeaturePreset, specOf, ZONE_TYPES, type FeaturePreset } from '@/modules/features/catalog';
+import { FEATURE_PRESETS, getFeaturePreset, specOf, type FeaturePreset } from '@/modules/features/catalog';
 import { AREA_PRESETS } from '@/modules/library/areaPresets';
 import { PLACE_MACROS, RAIL_PRESETS, ROAD_PRESETS } from '@/modules/library/linearPresets';
 import { BUILDING_TEMPLATES, getTemplate } from '@/modules/library/templates';
@@ -9,7 +9,7 @@ import { railBundleWidth, roadWidth } from '@/modules/linear/linear';
 import { useEditorStore } from '@/stores/editorStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 
-const TABS = ['all', 'residential', 'public', 'industrial', 'transport', 'trade', 'sport', 'zone', 'surfaces', 'roads', 'rail', 'nature', 'yard', 'fences', 'towers', 'areas', 'mine'] as const;
+const TABS = ['all', 'residential', 'public', 'industrial', 'transport', 'trade', 'sport', 'surfaces', 'roads', 'rail', 'nature', 'yard', 'fences', 'towers', 'areas', 'mine'] as const;
 type Tab = (typeof TABS)[number];
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -77,7 +77,6 @@ export function LibraryPanel() {
     else if (tab === 'roads') base = roads;
     else if (tab === 'rail') base = rails;
     else if (tab === 'mine') base = user.map(building);
-    else if (tab === 'zone') base = features((p) => ZONE_TYPES.includes(p.type));
     else if (tab === 'nature' || tab === 'yard' || tab === 'fences' || tab === 'towers' || tab === 'trade' || tab === 'sport' || tab === 'surfaces') base = features((p) => p.tab === tab);
     else if (tab === 'all') base = [...[...BUILDING_TEMPLATES, ...user].map(building), ...features(() => true)];
     else base = [

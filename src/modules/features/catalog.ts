@@ -308,8 +308,8 @@ export const FEATURE_SPECS = {
   zoneHouse1: spec({
     name: 'Дом из Чернобыля 1', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Вид',
     variants: [
-      { id: 'emblem', name: 'Дом из Чернобыля 1: 16 этажей с гербом на крыше' },
-      { id: 'plain', name: 'Дом из Чернобыля 1: 16 этажей с антенной', set: { length: 42 } },
+      { id: 'emblem', name: 'Дом из Чернобыля 1: 16 этажей с гербом на крыше' }, { id: 'emblem-live', name: 'Дом из Чернобыля 1: 16 этажей с гербом на крыше, жилой' },
+      { id: 'plain', name: 'Дом из Чернобыля 1: 16 этажей с антенной', set: { length: 42 } }, { id: 'plain-live', name: 'Дом из Чернобыля 1: 16 этажей с антенной, жилой', set: { length: 42 } },
     ],
     defaults: { length: 48, width: 12.6, height: 45 },
     fields: { length: f('Длина, м', 18, 140), width: f('Ширина, м', 10, 24), height: height(10, 75, 'Высота, м (около 2,8 м на этаж)') },
@@ -319,8 +319,8 @@ export const FEATURE_SPECS = {
   zoneSlab: spec({
     name: 'Дом из Чернобыля', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Этажность',
     variants: [
-      { id: 'slab16', name: 'Дом из Чернобыля: плита, 16 этажей' },
-      { id: 'slab9', name: 'Дом из Чернобыля: плита, 9 этажей', set: { length: 70, height: 25.2 } },
+      { id: 'slab16', name: 'Дом из Чернобыля: плита, 16 этажей' }, { id: 'slab16-live', name: 'Дом из Чернобыля: плита, 16 этажей, жилой' },
+      { id: 'slab9', name: 'Дом из Чернобыля: плита, 9 этажей', set: { length: 70, height: 25.2 } }, { id: 'slab9-live', name: 'Дом из Чернобыля: плита, 9 этажей, жилой', set: { length: 70, height: 25.2 } },
     ],
     defaults: { length: 64, width: 12, height: 45 },
     fields: { length: f('Длина, м', 18, 160), width: f('Ширина, м', 10, 24), height: height(8, 75, 'Высота, м (около 2,8 м на этаж)') },
@@ -350,6 +350,14 @@ export const FEATURE_SPECS = {
     hasColor: true, colorLabel: 'Цвет обода и опор', accentLabel: 'Цвет кабинок',
     note: 'Ржавое колесо на А-образных опорах с жёлтыми кабинками. Число кабинок и спиц растёт вместе с диаметром.',
   }),
+  checkpoint: spec({"name": "Блокпост", "shape": "point", "layer": "structures", "tab": "transport", "defaults": {"length": 14, "width": 5, "height": 3}, "fields": {"length": {"label": "Длина, м", "min": 11, "max": 24}}, "note": "Будка охраны и защита из бетонных блоков.", "variantLabel": "Вид", "variants": [{"id": "gate", "name": "Блокпост со шлагбаумом"}, {"id": "open", "name": "Блокпост без шлагбаума"}]}),
+  barrierGate: spec({"name": "Шлагбаум", "shape": "point", "layer": "structures", "tab": "fences", "defaults": {"length": 6, "width": 1, "height": 1.2}, "fields": {"length": {"label": "Длина, м", "min": 3, "max": 12}}, "note": "Красно-белая стрела с тумбой."}),
+  blockWall: spec({"name": "Бетонное ограждение", "shape": "point", "layer": "structures", "tab": "fences", "defaults": {"length": 12, "width": 1, "height": 2.8}, "fields": {"length": {"label": "Длина, м", "min": 2.4, "max": 60}}, "note": "", "variantLabel": "Вид", "variants": [{"id": "panel", "name": "Забор ПО-2 с колючей проволокой"}, {"id": "fbs", "name": "Бетонные блоки"}]}),
+  guardTower: spec({"name": "Вышка наблюдения", "shape": "point", "layer": "structures", "tab": "towers", "defaults": {"length": 4, "width": 4, "height": 7}, "fields": {"height": {"label": "Высота площадки, м", "min": 4, "max": 14}}, "note": "", "variantLabel": "Вид", "variants": [{"id": "steel", "name": "Вышка охраны: стальная"}, {"id": "wood", "name": "Вышка охраны: деревянная"}]}),
+  containers: spec({"name": "Контейнеры", "shape": "point", "layer": "structures", "tab": "industrial", "variantLabel": "Тип", "variants": [{"id": "c40", "name": "Контейнеры 40 футов"}, {"id": "c20", "name": "Контейнеры 20 футов"}, {"id": "mix", "name": "Терминал: стопки разной высоты"}, {"id": "reefer", "name": "Рефрижераторные контейнеры"}, {"id": "tank", "name": "Танк-контейнеры"}], "defaults": {"length": 12.2, "width": 2.5, "height": 2.6, "tiers": 1}, "fields": {"tiers": {"label": "Ярусов", "min": 1, "max": 6}, "length": {"label": "Длина площадки, м", "min": 6.1, "max": 80}, "width": {"label": "Ширина площадки, м", "min": 2.5, "max": 30}}, "hasColor": true, "colorLabel": "Единый цвет", "note": "Увеличьте площадку, чтобы собрать терминал."}),
+  stalinTower: spec({"name": "Сталинская высотка", "shape": "point", "layer": "structures", "tab": "public", "variantLabel": "Здание", "variants": [{"id": "mgu", "name": "Сталинская высотка: главное здание МГУ"}, {"id": "kotel", "name": "Сталинская высотка: на Котельнической", "set": {"length": 120, "height": 165}}, {"id": "mid", "name": "Сталинская высотка: МИД", "set": {"length": 100, "height": 160}}], "defaults": {"length": 180, "width": 60, "height": 220}, "fields": {"length": {"label": "Длина, м", "min": 70, "max": 300}, "width": {"label": "Ширина, м", "min": 30, "max": 100}, "height": {"label": "Высота, м", "min": 80, "max": 260}}, "hasColor": true, "colorLabel": "Цвет стен", "note": "Декоративный объект: население не считается."}),
+  dacha: spec({"name": "Дача", "shape": "point", "layer": "yards", "tab": "residential", "variantLabel": "Вид", "variants": [{"id": "board", "name": "Дача: щитовой домик"}, {"id": "frame", "name": "Дача: дом-шалаш", "set": {"length": 7, "width": 6}}, {"id": "wagon", "name": "Дача из вагончика", "set": {"length": 8, "width": 3}}, {"id": "modern", "name": "Дача: современный дом", "set": {"length": 10, "width": 7}}, {"id": "greenhouse", "name": "Дачная теплица", "set": {"length": 6, "width": 3}}], "defaults": {"length": 7, "width": 5, "height": 5}, "fields": {"length": {"label": "Длина, м", "min": 4, "max": 16}, "width": {"label": "Ширина, м", "min": 2.5, "max": 10}}, "hasColor": true, "colorLabel": "Цвет стен", "accentLabel": "Цвет крыши", "note": "Дачные постройки: население не считается."}),
+  military: spec({"name": "Военный объект", "shape": "point", "layer": "structures", "tab": "public", "variantLabel": "Вид", "variants": [{"id": "barracks", "name": "Военная казарма", "set": {"length": 36, "width": 12}}, {"id": "gate", "name": "Ворота воинской части", "set": {"length": 8, "width": 1.2}}, {"id": "hangar", "name": "Арочный ангар", "set": {"length": 30, "width": 18}}, {"id": "tent", "name": "Армейская палатка", "set": {"length": 9, "width": 5}}, {"id": "truck", "name": "Армейский грузовик", "set": {"length": 8.6, "width": 2.8}}], "defaults": {"length": 36, "width": 12, "height": 8}, "fields": {"length": {"label": "Длина, м", "min": 4, "max": 80}, "width": {"label": "Ширина, м", "min": 1, "max": 40}}, "hasColor": true, "colorLabel": "Цвет", "note": "Декоративный объект: население не считается."}),
   zoneNpp: spec({
     name: 'Чернобыльская АЭС', shape: 'point', layer: 'structures', tab: 'industrial', variantLabel: 'Вид',
     variants: [
@@ -588,7 +596,7 @@ function preset(type: FeatureType, variant = '', over: { key?: string; name?: st
 }
 
 const each = (type: FeatureType, names?: (v: FeatureVariant) => string): FeaturePreset[] =>
-  specOf(type).variants!.map((v) => preset(type, v.id, names ? { name: names(v) } : {}));
+  specOf(type).variants!.filter((v) => !v.id.endsWith('-live')).map((v) => preset(type, v.id, names ? { name: names(v) } : {}));
 
 export const FEATURE_PRESETS: FeaturePreset[] = [
   ...each('izba'),
@@ -640,6 +648,11 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   preset('pipeRack'),
   preset('heatPipe'),
   preset('conveyor'),
+  ...each('checkpoint'), preset('barrierGate'), ...each('blockWall'), ...each('guardTower'), 
+  ...each('containers'),
+  ...each('stalinTower'),
+  ...each('dacha'),
+  ...each('military'),
   ...each('zoneNpp'),
   preset('craneTrestle'),
   preset('gantryCrane'),

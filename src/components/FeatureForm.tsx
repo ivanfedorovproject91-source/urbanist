@@ -33,11 +33,19 @@ export function FeatureForm({ id }: { id: string }) {
           <p className="mt-1 text-[12px] text-ink-400">Надпись видна на самом объекте и сохраняется вместе с городом.</p>
         </div>
       )}
+      {spec.variants?.some((v) => v.id.endsWith('-live')) && (
+        <SelectField
+          label="Состояние дома"
+          value={o.variant.endsWith('-live') ? 'live' : 'old'}
+          options={[{ value: 'old', label: 'Заброшенный' }, { value: 'live', label: 'Жилой, ухоженный' }]}
+          onChange={(v) => set({ variant: o.variant.replace('-live', '') + (v === 'live' ? '-live' : '') }, 'Состояние дома')}
+        />
+      )}
       {spec.variants && (
         <SelectField
           label={spec.variantLabel ?? 'Вид'}
           value={o.variant}
-          options={spec.variants.map((v) => ({ value: v.id, label: v.name }))}
+          options={spec.variants.filter((v) => v.id.endsWith('-live') === o.variant.endsWith('-live')).map((v) => ({ value: v.id, label: v.name }))}
           onChange={(v) => {
             // название меняется вместе с вариантом, только если его не правили вручную
             const old = spec.variants!.find((x) => x.id === o.variant)?.name;

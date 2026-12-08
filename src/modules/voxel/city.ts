@@ -18,7 +18,7 @@ import { columnKey } from './world';
 const SOLID_FEATURES = new Set<FeatureType>([
   'garage', 'garageRow', 'garageCoop', 'rakushka', 'kiosk', 'shop', 'mall', 'fastfood', 'service', 'railStation',
   'icePalace', 'izba', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
-  'pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneNpp',
+  'pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneNpp', 'checkpoint', 'blockWall', 'stalinTower', 'dacha', 'military', 'guardTower', 'containers',
 ]);
 
 /** Площадные и линейные объекты без собственной поверхности на земле — под ними копать можно. */
@@ -30,7 +30,7 @@ export function solidOf(o: CityObject): CitySolid | null {
   if (o.kind === 'building') return { center: o.center, length: o.length, width: o.width, rotation: o.rotation, height: totalHeight(o), name: o.name };
   if (o.kind === 'feature' && SOLID_FEATURES.has(o.type)) {
     const r = rectOf(o);
-    return r ? { ...r, height: o.height, name: o.name } : null;
+    return r ? { ...r, height: o.type === 'containers' ? o.height * o.tiers : o.height, name: o.name } : null;
   }
   return null;
 }

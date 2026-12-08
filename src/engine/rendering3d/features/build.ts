@@ -1,4 +1,9 @@
 /** Построение геометрии объекта окружения по его параметрам. */
+import * as army from './military';
+import * as country from './dacha';
+import * as stalin from './stalin';
+import * as stacks from './containers';
+import * as guard from './guard';
 import { featureAxis, shapeOf } from '@/modules/features/feature';
 import { treeRowSpots } from '@/modules/features/scatter';
 import type { FeatureType } from '@/modules/features/catalog';
@@ -62,9 +67,17 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   pripyatPool: zone.pripyatPool,
   pripyatHotel: zone.pripyatHotel,
   pripyatPalace: zone.pripyatPalace,
-  zoneHouse1: zone.zoneHouse1,
-  zoneSlab: zone.zoneSlab,
-  zoneRuin: zone.zoneRuin,
+  checkpoint: guard.checkpoint,
+  barrierGate: guard.barrierGate,
+  blockWall: guard.blockWall,
+  guardTower: guard.guardTower,
+  containers: stacks.containers,
+  stalinTower: stalin.stalinTower,
+  dacha: country.dacha,
+  military: army.military,
+  zoneHouse1: zone.house(zone.zoneHouse1),
+  zoneSlab: zone.house(zone.zoneSlab),
+  zoneRuin: zone.house(zone.zoneRuin),
   zoneWheel: zone.zoneWheel,
   zoneNpp: zone.zoneNpp,
   guyedMast: (p, o) => towers.guyedMast(p, o.height, o.length),
