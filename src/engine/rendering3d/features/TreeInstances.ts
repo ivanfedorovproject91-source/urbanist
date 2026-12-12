@@ -2,10 +2,30 @@
  * Все деревья сцены рисуются инстансами: по паре сеток (ствол и крона) на породу, вариант формы и уровень
  * подробности. Ближние деревья — подробные, дальние — упрощённые, самые дальние не рисуются.
  */
+import { leafSeasonPatch, nightReady, registerWinter } from '../Atmosphere';
 import * as THREE from 'three';
 import type { TreeInstance } from './kit';
 import { leafAtlasTexture } from './leafAtlas';
 import { buildTreeModel, SHAPE_VARIANTS, type Arrays } from './treeGeometry';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+const Z_UP = new THREE.Vector3(0, 0, 1);
+/** Неправильный сугроб: три слитых бугра, смятая поверхность, не идеальный полушар. */
+function driftGeometry(): THREE.BufferGeometry {
+  const parts = ([[0, 0, 1.3, 1, 1], [0.7, 0.25, 0.9, 0.8, 0.7], [-0.65, -0.3, 0.8, 0.7, 0.55]] as Array<[number, number, number, number, number]>).map(([x, y, sx, sy, sz]) => {
+    const g = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2);
+    g.scale(sx, sy, sz); g.translate(x, y, 0); return g;
+  });
+  const g = mergeGeometries(parts) ?? parts[0];
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = Math.sin(x * 3.1 + 1.7) * Math.cos(y * 2.7 + 0.4) * 0.5 + Math.sin(x * 7.3 + y * 5.9) * 0.25;
+    p.setXYZ(i, x * (1 + 0.18 * n), y * (1 + 0.18 * n), Math.max(0, z * (1 + 0.45 * n)));
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 const DESKTOP = { near: 2200, far: 36000 };
 const TOUCH = { near: 650, far: 9000 };
@@ -43,6 +63,21 @@ export class TreeInstances {
   private shadowMaterial: THREE.MeshBasicMaterial;
   private textures: THREE.Texture[];
   private readonly limit = limits();
+  private leafMats = new Map<number, THREE.MeshLambertMaterial>();
+  /** Сугробы у основания деревьев и кустов: видны только зимой. */
+  private moundGeometry = driftGeometry();
+  private moundMaterial = (() => { const m = new THREE.MeshLambertMaterial({ color: 0xe9eff4 }); registerWinter(m); return m; })();
+  /** Материал листвы своего класса (0 лиственные, 1 хвойные, 2 кусты): сезонный шейдер знает, что вечнозелёное, а что нет. */
+  private leafMat(cls: number): THREE.MeshLambertMaterial {
+    let m = this.leafMats.get(cls);
+    if (!m) {
+      const mat = this.leafMaterial.clone(); const base = this.leafMaterial.onBeforeCompile;
+      mat.customProgramCacheKey = () => (nightReady() ? `leaf-s${cls}` : 'leaf-0');
+      mat.onBeforeCompile = (shader, r) => { base.call(mat, shader, r); if (nightReady()) leafSeasonPatch(shader, cls); };
+      this.leafMats.set(cls, mat); m = mat;
+    }
+    return m;
+  }
 
   constructor(anisotropy: number) {
     const atlas = leafAtlasTexture(anisotropy);
@@ -79,10 +114,12 @@ export class TreeInstances {
       this.group.add(mesh);
       return mesh;
     };
-    const leaves = make(m.leaves, this.leafMaterial);
+    const cls = species === 'spruce' || species === 'pine' ? 1 : species === 'bush' ? 2 : 0;
+    const leaves = make(m.leaves, this.leafMat(cls));
     leaves.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3);
     const hasWood = m.wood.getAttribute('position').count > 0;
     p = { capacity, count: 0, leaves, wood: hasWood ? make(m.wood, this.woodMaterial) : null, shadow: lod === 0 ? make(this.shadowGeometry, this.shadowMaterial) : null };
+    if (p.shadow) { const mound = new THREE.InstancedMesh(this.moundGeometry, this.moundMaterial, capacity); mound.frustumCulled = false; p.shadow.add(mound); }
     this.pools.set(key, p);
     return p;
   }
@@ -138,9 +175,14 @@ export class TreeInstances {
         if (p.shadow) {
           matrix.compose(pos.set(t.x + t.crown * 0.1, t.y + t.crown * 0.14, t.z + 0.07), quat.identity(), scale.set(t.crown * 1.05, t.crown * 1.05, 1));
           p.shadow.setMatrixAt(i, matrix);
+          const mound = p.shadow.children[0] as THREE.InstancedMesh | undefined;
+          if (mound) { const r = Math.min(2.4, 0.3 * t.crown + 0.35); const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1; const hw = Math.abs(Math.sin(t.y * 39.3468 + t.x * 11.135) * 24634.6345) % 1;
+            matrix.compose(pos.set(t.x, t.y, t.z), quat.setFromAxisAngle(Z_UP, hv * 6.283), scale.set(r * (0.8 + 0.9 * hv), r * (0.65 + 0.5 * hw), r * 0.28 * (0.7 + 0.6 * hw))); mound.setMatrixAt(i, matrix); }
         }
       });
       for (const mesh of [p.leaves, p.wood, p.shadow]) if (mesh) { mesh.count = b.items.length; mesh.instanceMatrix.needsUpdate = true; }
+      const mnd = p.shadow?.children[0] as THREE.InstancedMesh | undefined;
+      if (mnd) { mnd.count = b.items.length; mnd.instanceMatrix.needsUpdate = true; }
       if (p.leaves.instanceColor) p.leaves.instanceColor.needsUpdate = true;
     }
   }
@@ -153,6 +195,7 @@ export class TreeInstances {
     this.leafMaterial.dispose();
     this.woodMaterial.dispose();
     this.shadowMaterial.dispose();
+    this.moundMaterial.dispose(); this.moundGeometry.dispose();
     this.shadowGeometry.dispose();
     for (const t of this.textures) t.dispose();
   }

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Atmosphere } from './Atmosphere';
+import { Drifts } from './Drifts';
 import { gridLines, gridSpec } from '@/engine/grid/grid';
 import { cameraPose, FOV_DEG } from '@/engine/camera/orbit';
 import type { Camera } from '@/engine/camera/camera';
@@ -93,6 +95,11 @@ export class Renderer3D {
   private width = 1;
   private height = 1;
   private dirty = true;
+  readonly atmo = new Atmosphere();
+  private drifts = new Drifts();
+  private hemi!: THREE.HemisphereLight;
+  private sun!: THREE.DirectionalLight;
+  private atmoDist = 500;
   private raf = 0;
   private destroyed = false;
   private observer: ResizeObserver | null = null;
@@ -118,10 +125,14 @@ export class Renderer3D {
     r.domElement.style.display = 'block';
 
     this.scene.background = new THREE.Color(SKY);
-    this.scene.add(new THREE.HemisphereLight(0xe6edf5, 0x6a665e, 2.4));
+    const hemi = new THREE.HemisphereLight(0xe6edf5, 0x6a665e, 2.4);
+    this.scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff4e4, 2.3);
     sun.position.set(-0.6, -0.9, 1.1);
     this.scene.add(sun);
+    this.hemi = hemi; this.sun = sun;
+    this.atmo.attach(this.scene, hemi, sun);
+    this.atmo.onChange = () => { this.dirty = true; };
 
     this.ground.position.z = -0.05;
     // земля не рисуется там, где вырезан карьер (маску пишет слой объектов)
@@ -142,7 +153,7 @@ export class Renderer3D {
 
     this.linear = new LinearMeshes3D(this.model);
     this.linear.onChange = () => { this.dirty = true; this.refreshOutlines(); };
-    this.scene.add(this.linear.group, this.lineOutlines);
+    this.scene.add(this.linear.group, this.lineOutlines, this.drifts.mesh);
     this.buildings = new InstancedBuildings(this.model);
     this.buildings.onChange = () => { this.dirty = true; this.refreshOutlines(); };
     this.scene.add(this.buildings.group);
@@ -161,6 +172,7 @@ export class Renderer3D {
     this.unsubscribeDetail = this.model.subscribe((e) => {
       if (e.type === 'changed') this.detailed?.sync(e.ids);
       else this.detailed?.reset();
+      this.drifts.dirty = true;
       this.dirty = true;
     });
     this.grass = createGroundTexture();
@@ -174,6 +186,7 @@ export class Renderer3D {
       if (this.features?.step()) this.dirty = true;
       if (this.voxels?.step()) this.dirty = true;
       if (this.play) this.dirty = true;
+      if (this.atmo.tick(performance.now())) this.dirty = true;
       if (this.dirty) { this.dirty = false; this.render(); }
       this.raf = requestAnimationFrame(loop);
     };
@@ -231,6 +244,7 @@ export class Renderer3D {
     const fog = this.scene.fog as THREE.Fog | null;
     if (fog) { fog.near = d * 3; fog.far = d * 22; fog.color.set(sky); } else this.scene.fog = new THREE.Fog(sky, d * 3, d * 22);
 
+    this.atmoDist = d;
     this.minor.object.visible = showGrid;
     this.major.object.visible = showGrid;
     if (showGrid) {
@@ -372,7 +386,15 @@ export class Renderer3D {
     });
   }
 
+  private lightsSeen = -1;
   private render(): void {
+    const winter = this.atmo.winter; this.drifts.mesh.visible = winter;
+    if (winter && this.drifts.dirty && performance.now() - this.drifts.last > 1200) this.drifts.rebuild(this.model.visibleKind('road').concat(this.model.visibleKind('building')), this.atmo.get().lite ? 2000 : 5000);
+    if (this.atmo.active && this.features && this.features.lightsVersion !== this.lightsSeen) {
+      if (this.atmo.setLights(this.features.allLights())) this.lightsSeen = this.features.lightsVersion; else this.dirty = true;
+    }
+    this.atmo.setPx((this.height * (this.renderer?.getPixelRatio() ?? 1)) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) * 0.5);
+    this.atmo.apply(this.scene, this.camera, this.ground, this.hemi, this.sun, this.atmoDist, this.play, this.state.greenGround ? GROUND_COLORS.sky : SKY);
     this.renderer?.render(this.scene, this.camera);
   }
 
@@ -430,6 +452,7 @@ export class Renderer3D {
     this.unsubscribeDetail?.();
     this.detailed?.destroy();
     this.features?.destroy();
+    this.drifts.dispose();
     this.voxels?.destroy();
     this.highlight.geometry.dispose();
     (this.highlight.material as THREE.Material).dispose();

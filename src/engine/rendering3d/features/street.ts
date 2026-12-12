@@ -20,6 +20,7 @@ function stationLamp(p: Pen, x: number, y: number, z: number): void {
   p.cylinder(x, y, z, 0.08, 4.6, 0x8e969a, 8, false);
   p.beam([x, y, z + 4.55], [x, y - 0.9, z + 4.75], 0.09, 0x8e969a);
   p.box(x, y - 1.05, z + 4.62, 0.26, 0.5, 0.18, 0xdfe3de, 'solid', 0, true);
+  p.light(x, y - 1.05, z + 4.55, 0xfff5e0, 6);
 }
 
 function nameBoard(p: Pen, x: number, y: number, z: number, name: string): void {

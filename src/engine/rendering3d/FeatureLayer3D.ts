@@ -5,12 +5,14 @@
 import * as THREE from 'three';
 import type { CityModel } from '@/modules/city/model';
 import { featureBounds, shapeOf } from '@/modules/features/feature';
+import { specOf } from '@/modules/features/catalog';
+import { nightPatch, nightReady } from './Atmosphere';
 import { forestTrees, ForestTracker } from '@/modules/features/scatter';
 import type { FeatureObject } from '@/types/objects';
 import { createFacadeMaterials, type FacadeMaterials } from './facade/textures';
 import type { MaterialKey } from './facade/MeshBuilder';
 import { buildFeature, originOf } from './features/build';
-import { ccwRing, earClip, type FeatureScene, type TreeInstance } from './features/kit';
+import { ccwRing, earClip, type FeatureScene, type LightSpec, type TreeInstance } from './features/kit';
 import { quarryPlan } from './features/nature';
 import { TreeInstances } from './features/TreeInstances';
 import { buildSigns, type SignMeshes } from './signs';
@@ -20,8 +22,8 @@ const BUDGET_MS = 12;
 /** Значение трафарета: «здесь яма, землю не рисовать». */
 export const HOLE_STENCIL = 1;
 
-interface Shape { parts: Array<{ key: MaterialKey; geometry: THREE.BufferGeometry }>; wires: THREE.BufferGeometry | null; trees: TreeInstance[]; signs: SignMeshes | null; users: number }
-interface Item { key: string; group: THREE.Group; trees: TreeInstance[]; extra: THREE.BufferGeometry[]; x: number; y: number; radius: number; size: number }
+interface Shape { parts: Array<{ key: MaterialKey; geometry: THREE.BufferGeometry }>; wires: THREE.BufferGeometry | null; trees: TreeInstance[]; signs: SignMeshes | null; lights: LightSpec[]; users: number }
+interface Item { lt?: { s: LightSpec[]; x: number; y: number; a: number }; key: string; group: THREE.Group; trees: TreeInstance[]; extra: THREE.BufferGeometry[]; x: number; y: number; radius: number; size: number }
 
 export interface Focus3D { x: number; y: number; distance: number }
 
@@ -43,7 +45,7 @@ function toShape(scene: FeatureScene, anisotropy: number): Shape {
     wires.setAttribute('position', new THREE.Float32BufferAttribute(scene.wires, 3));
     wires.computeBoundingSphere();
   }
-  return { parts, wires, trees: scene.trees, signs: scene.signs.length > 0 ? buildSigns(scene.signs, anisotropy) : null, users: 0 };
+  return { parts, wires, trees: scene.trees, signs: scene.signs.length > 0 ? buildSigns(scene.signs, anisotropy) : null, lights: scene.lights, users: 0 };
 }
 
 export class FeatureLayer3D {
@@ -53,7 +55,25 @@ export class FeatureLayer3D {
   private holeMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   private trees: TreeInstances;
   private items = new Map<string, Item>();
+  private noGlowCache = new Map<THREE.Material, THREE.Material>();
+  /** Копия материала без ночного свечения окон: заброшки, ЧАЭС, промзона. */
+  private noGlow(m: THREE.Material): THREE.Material {
+    if (!(m instanceof THREE.MeshLambertMaterial)) return m;
+    let c = this.noGlowCache.get(m);
+    if (!c) {
+      c = m.clone(); c.customProgramCacheKey = () => 'noglow';
+      c.onBeforeCompile = (sh) => { if (nightReady()) nightPatch(sh, true); };
+      this.noGlowCache.set(m, c);
+    }
+    return c;
+  }
   private shapes = new Map<string, Shape>();
+  lightsVersion = 0;
+  allLights(): LightSpec[] { const out: LightSpec[] = []; for (const it of this.items.values()) {
+      const t = it.lt; if (!t) continue; const c = Math.cos(t.a); const sn = Math.sin(t.a);
+      for (const l of t.s) out.push({ ...l, x: t.x + l.x * c - l.y * sn, y: t.y + l.x * sn + l.y * c });
+    }
+    return out; }
   private queue = new Set<string>();
   private tracker = new ForestTracker();
   private pendingForests = new Set<string>();
@@ -160,13 +180,16 @@ export class FeatureLayer3D {
       if (item) this.remove(o.id);
       let shape = this.shapes.get(key);
       if (!shape) {
-        shape = isForest ? { parts: [], wires: null, trees: [], signs: null, users: 0 } : toShape(buildFeature(shapeOf(o) === 'point' ? { ...o, seed: o.type === 'tree' ? o.seed : o.seed % 12 } : o), this.anisotropy);
+        shape = isForest ? { parts: [], wires: null, trees: [], signs: null, lights: [], users: 0 } : toShape(buildFeature(shapeOf(o) === 'point' ? { ...o, seed: o.type === 'tree' ? o.seed : o.seed % 12 } : o), this.anisotropy);
         this.shapes.set(key, shape);
       }
       shape.users++;
       const group = new THREE.Group();
       for (const p of shape.parts) {
-        const mesh = new THREE.Mesh(p.geometry, this.materials.get(p.key));
+        const baseMat = this.materials.get(p.key);
+        const tab = specOf(o.type).tab as string;
+        const dark = !(['residential', 'public', 'trade'].includes(tab)) || (o.type.startsWith('zone') && !o.variant.endsWith('-live'));
+        const mesh = new THREE.Mesh(p.geometry, dark ? this.noGlow(baseMat) : baseMat);
         if (p.key === 'shadow') mesh.renderOrder = 1;
         group.add(mesh);
       }
@@ -189,6 +212,10 @@ export class FeatureLayer3D {
     const point = shapeOf(o) === 'point';
     item.group.position.set(origin.x, origin.y, 0);
     item.group.rotation.set(0, 0, point ? (o.rotation * Math.PI) / 180 : 0);
+    if (shape.lights.length > 0 || item.lt) {
+      item.lt = shape.lights.length > 0 ? { s: shape.lights, x: origin.x, y: origin.y, a: item.group.rotation.z } : undefined;
+      this.lightsVersion++;
+    }
     const trees = isForest
       ? forestTrees(this.model, o)
       : shape.trees.map((t) => {
@@ -222,6 +249,7 @@ export class FeatureLayer3D {
     const it = this.items.get(id);
     if (!it) return;
     this.group.remove(it.group);
+    if (it.lt) this.lightsVersion++;
     for (const g of it.extra) g.dispose();
     if (it.trees.length > 0) this.treesDirty = true;
     this.items.delete(id);

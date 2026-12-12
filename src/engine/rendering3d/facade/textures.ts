@@ -1,3 +1,4 @@
+import { markIce } from '../Atmosphere';
 import * as THREE from 'three';
 import { mulberry32 } from '@/modules/city/synthetic';
 import { ATLAS_CELL, ATLAS_SIZE, ATLAS_TILES, type AtlasTile } from './atlas';
@@ -400,10 +401,12 @@ export function createFacadeMaterials(anisotropy: number): FacadeMaterials {
       const normal = waterNormalTexture();
       normal.anisotropy = anisotropy;
       textures.push(normal);
-      return new THREE.MeshPhongMaterial({
+      const wm = new THREE.MeshPhongMaterial({
         vertexColors: true, normalMap: normal, normalScale: new THREE.Vector2(0.55, 0.55), shininess: 70, specular: 0x8a9aa6,
         emissive: 0x0c151a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2.2, polygonOffsetUnits: -2.2,
       });
+      markIce(wm);
+      return wm;
     },
   };
   const cache = new Map<MaterialKey, THREE.Material>();

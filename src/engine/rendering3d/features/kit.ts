@@ -12,9 +12,11 @@ export interface TreeInstance { species: string; x: number; y: number; z: number
 export interface SignSpec { text: string; pos: P3; angle: number; w: number; h: number; color: string; bg: string | null }
 
 /** Результат построения объекта: треугольники, тонкие провода (пары точек), места деревьев и надписи. */
-export interface FeatureScene { mesh: MeshBuilder; wires: number[]; trees: TreeInstance[]; signs: SignSpec[] }
+/** Источник света для ночи: позиция, цвет, радиус пятна на земле. */
+export interface LightSpec { x: number; y: number; z: number; color: number; r: number }
+export interface FeatureScene { mesh: MeshBuilder; wires: number[]; trees: TreeInstance[]; signs: SignSpec[]; lights: LightSpec[] }
 
-export const newScene = (): FeatureScene => ({ mesh: new MeshBuilder(), wires: [], trees: [], signs: [] });
+export const newScene = (): FeatureScene => ({ mesh: new MeshBuilder(), wires: [], trees: [], signs: [], lights: [] });
 
 export class Pen {
   private readonly c: number;
@@ -124,6 +126,12 @@ export class Pen {
   }
 
   /** Мягкая тень-пятно под предметом. */
+  /** Ночной источник света (фонарь): даёт ореол и световое пятно на земле. */
+  light(x: number, y: number, z: number, color: number, r: number): void {
+    const [wx, wy, wz] = this.p([x, y, z]);
+    this.scene.lights.push({ x: wx, y: wy, z: wz, color, r });
+  }
+
   shadow(cx: number, cy: number, rx: number, ry: number, z = 0.065): void {
     const sides = 14;
     for (let i = 0; i < sides; i++) {

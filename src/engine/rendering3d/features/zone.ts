@@ -116,7 +116,7 @@ function holes(q: Pen, len: number, z0: number, floors: number, floorH: number, 
       panel(q, a, b, zb, zb + s.h, 0.03, HOLE);
       const roll = r();
       if (live) atlasPanel(q, a, b, zb, zb + s.h, 0.06, 'curtain', 0xffffff);
-      else if (roll > s.broken) atlasPanel(q, a, b, zb, zb + s.h, 0.06, roll > 0.85 ? 'oldB' : 'oldA', 0x8a9092);
+      else if (roll > s.broken) atlasPanel(q, a, b, zb, zb + s.h, 0.06, roll > 0.85 ? 'oldB' : 'oldA', 0x80807f);
       slab(q, a - 0.08, b + 0.08, zb - 0.1, zb, 0.14, GREY_DK);
     }
   }
@@ -172,7 +172,7 @@ function loggias(q: Pen, len: number, z0: number, floors: number, floorH: number
       const u = -len / 2 + 1 + step * (i + 0.5);
       const a = u - 1.3; const b = u + 1.3;
       panel(q, a, b, zf + 0.25, zf + floorH - 0.35, 0.03, 0x24282a);
-      if (r() > broken || live) atlasPanel(q, a + 0.2, b - 0.2, zf + 0.3, zf + floorH - 0.45, 0.06, 'balconyDoor', live ? 0xffffff : 0x80868a);
+      if (r() > broken || live) atlasPanel(q, a + 0.2, b - 0.2, zf + 0.3, zf + floorH - 0.45, 0.06, 'balconyDoor', live ? 0xffffff : 0x80807f);
       slab(q, a - 0.1, b + 0.1, zf, zf + 0.18, 0.75, 0x8f8c83, 'concrete', 2.4);
       panel(q, a - 0.1, b + 0.1, zf + 0.18, zf + 1.0, 0.75, 0x77746c, 'concrete', 2.4);
       if (trees && f > 1 && r() < 0.05) trees.push([u, -0.4, zf + 0.18]);
@@ -288,7 +288,7 @@ export function pripyatHotel(p: Pen, o: FeatureObject): void {
   p.box(0, -W / 2 + 4 + body / 2 - 0.2, 0, L, body + 0.4, podH, shade(wall, -0.04), 'concrete', 3);
   deck(p, 0, -W / 2 + 4 + body / 2 - 0.2, podH, L, body + 0.4, shade(wall, -0.12), 0.3);
   const f = p.at(0, -W / 2 + 4);
-  glazing(f, -L / 2 + 2, L / 2 - 2, 0.4, podH - 0.7, 0.05, 2.2, 'shopfront', 0x6f7578);
+  glazing(f, -L / 2 + 2, L / 2 - 2, 0.4, podH - 0.7, 0.05, 2.2, 'shopfront', 0x80807f);
   slab(f, -L / 2, L / 2, podH - 0.7, podH, 0.1, SOOT);
   p.box(0, -W / 2 + 2.4, podH - 0.9, L, 4.8, 0.9, shade(wall, -0.1), 'concrete', 3);
   const cols = clamp(Math.round(L / 5.5), 3, 40);
@@ -326,7 +326,7 @@ export function pripyatPalace(p: Pen, o: FeatureObject): void {
   p.box(0, by, 0, L, bd, H, wall, 'concrete', 3);
   deck(p, 0, by, H, L, bd, shade(wall, -0.1));
   // нижний этаж за террасой и сама терраса на пилонах
-  glazing(p.at(0, -W / 2 + td), -L / 2 + 2, L / 2 - 2, 0.5, lowH - 0.5, 0.05, 2.4, 'shopfront', worn ? 0x6f7578 : 0x80868a);
+  glazing(p.at(0, -W / 2 + td), -L / 2 + 2, L / 2 - 2, 0.5, lowH - 0.5, 0.05, 2.4, 'shopfront', worn ? 0x6f7578 : 0x80807f);
   p.box(0, -W / 2 + td / 2, lowH - 0.6, L, td, 0.6, shade(wall, -0.08), 'concrete', 3);
   const n = clamp(Math.round(L / 3.4), 4, 60);
   const pw = clamp(L / n * 0.28, 0.4, 0.9);
@@ -488,7 +488,7 @@ export function zoneRuin(p: Pen, o: FeatureObject): void {
     const u0 = -L / 2 + 1 + ((L - 2) / bays) * i + 0.6;
     const u1 = -L / 2 + 1 + ((L - 2) / bays) * (i + 1) - 0.6;
     panel(fp, u0, u1, 0.3, podH - 0.5, 0.03, HOLE);
-    if (r() > 0.55) atlasPanel(fp, u0, u1, 0.4, podH - 0.9, 0.06, 'shopfront', 0x70767a);
+    if (r() > 0.55) atlasPanel(fp, u0, u1, 0.4, podH - 0.9, 0.06, 'shopfront', 0x80807f);
     slab(fp, u1 - 0.1, u1 + 0.5, 0, podH - 0.4, 0.4, shade(wall, i % 2 ? -0.22 : -0.14), 'concrete', 2.4);
   }
   if (!blank.has('front')) {
@@ -658,7 +658,7 @@ export function zoneNpp(p: Pen, o: FeatureObject): void {
     const n = clamp(Math.round(len / 6), 4, 90);
     for (let i = 0; i <= n; i++) slab(q, -len / 2 + (len / n) * i - 0.25, -len / 2 + (len / n) * i + 0.25, 0, hh, 0.35, shade(conc, -0.1), 'concrete', 2.4);
     panel(q, -len / 2 + 1, len / 2 - 1, hh * 0.58, hh * 0.86, 0.04, 0x2a2f31);
-    glazing(q, -len / 2 + 1, len / 2 - 1, hh * 0.6, hh * 0.84, 0.07, 2.4, 'ribbon', 0x7a8184);
+    glazing(q, -len / 2 + 1, len / 2 - 1, hh * 0.6, hh * 0.84, 0.07, 2.4, 'ribbon', 0x80807f);
     streaks(q, len, 0, hh, conc, r, clamp(Math.round(len / 12), 3, 20));
   }
 
@@ -699,7 +699,7 @@ export function zoneNpp(p: Pen, o: FeatureObject): void {
       deck(p, x, ry, H * 0.7, rl * 0.9, rw, 0x9a9a93, 0.5);
       p.box(x, ry - rw * 0.1, H * 0.7, rl * 0.5, rw * 0.5, H * 0.24, shade(conc, -0.06), 'concrete', 4);
       const { q, len } = face(p.at(x, ry), 'front', rl * 0.9, rw);
-      for (const k of [0.15, 0.4]) glazing(q, -len / 2 + 2, len / 2 - 2, H * k, H * (k + 0.18), 0.06, 3, 'ribbon', 0x7a8184);
+      for (const k of [0.15, 0.4]) glazing(q, -len / 2 + 2, len / 2 - 2, H * k, H * (k + 0.18), 0.06, 3, 'ribbon', 0x80807f);
     }
   }
 

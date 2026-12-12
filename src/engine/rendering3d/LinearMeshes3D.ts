@@ -1,3 +1,4 @@
+import { nightPatch, nightReady } from './Atmosphere';
 import * as THREE from 'three';
 import { bandTriangles, offsetPolyline } from '@/engine/geometry/polyline';
 import type { CityModel } from '@/modules/city/model';
@@ -44,6 +45,9 @@ export class LinearMeshes3D {
     if (!m) {
       // слои различаются смещением полигонов: без него поверхности на разной «высоте» мерцали бы вдали
       m = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer });
+      // зимой дороги почти как летом, только чуть светлее: у них свой вариант сезонного шейдера
+      m.customProgramCacheKey = () => (nightReady() ? 'road-s' : 'road-0');
+      m.onBeforeCompile = (sh) => { if (nightReady()) nightPatch(sh, false, true); };
       this.materials.set(key, m);
     }
     return m;

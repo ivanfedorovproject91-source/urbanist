@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AtmospherePanel } from '@/components/AtmospherePanel';
 import { PlayOverlay } from '@/components/play/PlayOverlay';
 import { usePlayStore } from '@/stores/playStore';
 import { Camera3DController } from '@/engine/camera/Camera3DController';
@@ -97,6 +98,7 @@ export function Map3DView() {
     <>
       <div ref={hostRef} data-map-host className="absolute inset-0 cursor-grab touch-none overflow-hidden" />
       {!failed && !playing && <Gizmo3DOverlay gizmo={gizmo} />}
+      {!failed && renderer3d && <AtmospherePanel renderer={renderer3d} />}
       {playing && renderer3d && <PlayOverlay renderer={renderer3d} />}
       {failed && (
         <div className="absolute inset-0 flex items-center justify-center bg-ink-900 p-6 text-center text-ink-300">

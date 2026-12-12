@@ -174,6 +174,7 @@ export function lampPost(pen: Pen, variant: string, H: number): void {
     pen.tube([0, 0, 0.35], [0, 0, H - 0.55], 0.075, 0.05, 0x2b302e, 8);
     pen.tube([0, 0, H - 0.55], [0, 0, H - 0.15], 0.14, 0.24, 0xf0e4b8, 8);
     pen.cone(0, 0, H - 0.15, 0.34, 0.22, 0x252a28, 8);
+    pen.light(0, 0, H - 0.35, 0xffe7bf, 8);
     return;
   }
   if (variant === 'floodlight') {
@@ -181,6 +182,8 @@ export function lampPost(pen: Pen, variant: string, H: number): void {
     pen.box(0, 0, H, 2.6, 0.2, 0.12, 0x55595c);
     pen.box(0, 0, H + 0.75, 2.6, 0.2, 0.12, 0x55595c);
     for (let i = 0; i < 5; i++) for (const z of [0.18, 0.93]) pen.box(-1.1 + i * 0.55, 0.18, H + z - 0.2, 0.42, 0.28, 0.42, 0xe9e6d6);
+    let fi = 0;
+    for (const x of [-0.8, 0.8]) for (const z of [0.1, 0.85]) pen.light(x, 0.3, H + z, 0xf4f8ff, fi++ === 0 ? 22 : 0.5);
     return;
   }
   if (variant === 'modern') {
@@ -188,6 +191,7 @@ export function lampPost(pen: Pen, variant: string, H: number): void {
     pen.beam([0, 0, H], [0, 1.1, H + 0.12], 0.09, 0x4a5156);
     pen.box(0, 1.35, H + 0.05, 0.34, 0.85, 0.14, 0x3d4347, 'solid', 0, true);
     pen.box(0, 1.4, H + 0.02, 0.24, 0.62, 0.04, 0xf3eed2, 'solid', 0, true);
+    pen.light(0, 1.4, H - 0.02, 0xeaf2ff, 11);
     return;
   }
   // уличный светильник на бетонной опоре с изогнутым кронштейном
@@ -196,6 +200,7 @@ export function lampPost(pen: Pen, variant: string, H: number): void {
   for (let i = 0; i + 1 < arm.length; i++) pen.beam(arm[i], arm[i + 1], 0.09, GALV);
   pen.tube([0, 1.45, H + 0.1], [0, 2.05, H + 0.02], 0.11, 0.2, 0xb8bcbc, 8, true);
   pen.box(0, 1.85, H - 0.18, 0.2, 0.36, 0.08, 0xf2ecc8, 'solid', 0, true);
+  pen.light(0, 1.85, H - 0.22, 0xffc88a, 12);
 }
 
 export function buildLampLine(pen: Pen, o: FeatureObject, axis: Vec2[]): void {
