@@ -14,6 +14,14 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
   const [, force] = useState(0);
   const a = renderer.atmo;
   const [toast, setToast] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // тап по полю игры закрывает панель
+    if (!open) return;
+    const onDown = (e: PointerEvent): void => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [open]);
   const tRef = useRef(0);
   useEffect(() => {
     // горячие клавиши работают и в режиме Minecraft: T — время, Y — погода, G — вкл/выкл, [ ] — час назад/вперёд
@@ -38,7 +46,7 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
   const btn = (active: boolean): string =>
     `rounded-md border px-2 py-1 text-[12px] ${active ? 'border-sky-400 bg-sky-500/25 text-white' : 'border-white/15 bg-white/5 text-white/80'}`;
   return (
-    <div className="absolute bottom-[84px] left-3 z-20 text-white" onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={rootRef} className="absolute bottom-[98px] left-3 z-20 text-white" onPointerDown={(e) => e.stopPropagation()}>
       {open && (
         <div className="mb-2 max-h-[55vh] w-[260px] overflow-y-auto rounded-xl border border-white/15 bg-black/75 p-3 text-[13px] backdrop-blur">
           <label className="flex items-center justify-between">
@@ -72,7 +80,7 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
       {toast && <div className="mb-2 rounded-lg bg-black/75 px-3 py-1.5 text-[13px]">{toast}</div>}
       {open && <div className="mb-1 text-[11px] text-white/60">Клавиши: T время · Y погода · U сезон · G вкл/выкл · [ ] час</div>}
       <button
-        className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/20 bg-black/35 text-[20px] leading-none text-white/90 backdrop-blur-sm"
+        className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-black/20 text-[18px] leading-none text-white/80 backdrop-blur-sm"
         title="Свет и погода" aria-label="Свет и погода" onClick={() => setOpen(!open)}
       >
         {s.on ? '🌙' : '☀'}
