@@ -38,9 +38,9 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
   const btn = (active: boolean): string =>
     `rounded-md border px-2 py-1 text-[12px] ${active ? 'border-sky-400 bg-sky-500/25 text-white' : 'border-white/15 bg-white/5 text-white/80'}`;
   return (
-    <div className="absolute bottom-12 left-3 z-20 text-white" onPointerDown={(e) => e.stopPropagation()}>
+    <div className="absolute bottom-[84px] left-3 z-20 text-white" onPointerDown={(e) => e.stopPropagation()}>
       {open && (
-        <div className="mb-2 w-[260px] rounded-xl border border-white/15 bg-black/75 p-3 text-[13px] backdrop-blur">
+        <div className="mb-2 max-h-[55vh] w-[260px] overflow-y-auto rounded-xl border border-white/15 bg-black/75 p-3 text-[13px] backdrop-blur">
           <label className="flex items-center justify-between">
             <span>Атмосфера</span>
             <input type="checkbox" checked={s.on} onChange={(e) => a.set({ on: e.target.checked })} />
@@ -71,8 +71,11 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
       )}
       {toast && <div className="mb-2 rounded-lg bg-black/75 px-3 py-1.5 text-[13px]">{toast}</div>}
       {open && <div className="mb-1 text-[11px] text-white/60">Клавиши: T время · Y погода · U сезон · G вкл/выкл · [ ] час</div>}
-      <button className="rounded-lg border border-white/20 bg-black/65 px-3 py-2 text-[13px]" onClick={() => setOpen(!open)}>
-        {s.on ? '🌙 Свет и погода' : '☀ Свет и погода'}
+      <button
+        className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/20 bg-black/35 text-[20px] leading-none text-white/90 backdrop-blur-sm"
+        title="Свет и погода" aria-label="Свет и погода" onClick={() => setOpen(!open)}
+      >
+        {s.on ? '🌙' : '☀'}
       </button>
     </div>
   );
