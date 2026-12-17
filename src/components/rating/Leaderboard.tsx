@@ -60,11 +60,11 @@ export function Leaderboard() {
   const row = (r: LeaderRow) => {
     const rank = rankOf(r.score).rank;
     return (
-      <li key={r.cityId} className={mine.has(r.cityId) ? 'bg-accent-dim/30' : 'bg-ink-800'}>
+      <li key={r.cityId} className={r.premium ? 'bg-yellow-500/15 ring-1 ring-inset ring-yellow-500/40' : mine.has(r.cityId) ? 'bg-accent-dim/30' : 'bg-ink-800'}>
         <button className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-ink-700" onClick={() => navigate(`/city/${r.cityId}`)}>
           <span className="w-8 shrink-0 text-center tabular-nums text-ink-300">{MEDALS[r.place - 1] ?? r.place}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-ink-100">«{r.cityName}»{mine.has(r.cityId) ? ' · ваш' : ''}</span>
+            <span className={`block truncate ${r.premium ? 'text-yellow-300' : 'text-ink-100'}`}>{r.premium && '★ '}«{r.cityName}»{mine.has(r.cityId) ? ' · ваш' : ''}</span>
             <span className="block truncate text-[12px] text-ink-400">
               <span aria-hidden>{rank.icon}</span> {rank.name} · мэр {r.playerName} · {PLATFORM[r.platform] ?? 'сайт'}
             </span>

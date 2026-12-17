@@ -6,6 +6,7 @@ import {
   buildSnapshot, countChanges, MAX_SNAPSHOT_CHARS, MIN_PUBLISH_OBJECTS, parseChanges, parseSnapshot, textHash,
 } from '@/modules/rating/snapshot';
 import { scoreCity } from '@/modules/rating/score';
+import { moderateSnapshotAds, premiumActive, publicNews, runAdmin, submitAd, type AdminCtx } from './admin';
 import {
   SORTS, type AccessRequest, type CityResponse, type LeaderRow, type MeResponse, type Platform, type ProposalInfo,
   type PublishResponse, type RequestStatus, type SortKey, type TopResponse,
@@ -19,10 +20,14 @@ export type Row = Record<string, Cell>;
 /** Листы таблицы и их столбцы. Первый столбец — ключ строки. */
 export const TABLES = {
   Cities: ['cityId', 'cityName', 'playerName', 'score', 'weekBase', 'weekKey', 'population', 'maxHeight', 'green', 'buildings', 'platform', 'hidden', 'version', 'updatedAt', 'createdAt', 'publishedMs', 'ownerId', 'projectId', 'fileId', 'fingerprint'],
-  Players: ['accountId', 'name', 'platform', 'createdAt', 'banned'],
+  Players: ['accountId', 'name', 'platform', 'createdAt', 'banned', 'premiumUntil', 'note'],
   Links: ['identity', 'accountId'],
   LinkCodes: ['codeHash', 'accountId', 'expiresMs'],
   Requests: ['requestId', 'cityId', 'fromId', 'message', 'status', 'updatedAt'],
+  Moderation: ['adId', 'ownerId', 'cityId', 'objectId', 'hash', 'fileId', 'status', 'reason', 'createdAt', 'decidedAt'],
+  News: ['newsId', 'title', 'body', 'fileId', 'pinned', 'createdAt', 'updatedAt'],
+  Settings: ['key', 'value'],
+  AdminLog: ['logId', 'at', 'admin', 'action', 'target', 'detail'],
   Proposals: ['proposalId', 'cityId', 'fromId', 'note', 'added', 'changed', 'removed', 'baseVersion', 'fileId', 'status', 'createdAt'],
 } as const;
 
@@ -66,7 +71,7 @@ export const LIMITS = {
 export const MAX_BODY_CHARS = MAX_SNAPSHOT_CHARS + 100_000;
 
 /** Действия, не изменяющие таблицу: выполняются без блокировки. */
-export const READ_ONLY_ACTIONS = new Set(['ping', 'top', 'city', 'me', 'myCity', 'proposal']);
+export const READ_ONLY_ACTIONS = new Set(['ping', 'top', 'city', 'me', 'myCity', 'proposal', 'news']);
 
 /** Ключ недели — дата понедельника (UTC): по нему считается «прорыв недели». */
 export function weekKey(ms: number): string {
@@ -114,8 +119,9 @@ export function createServer(deps: ServerDeps) {
   function ranked(sort: SortKey): LeaderRow[] {
     const week = weekKey(deps.now());
     const banned = bannedAccounts();
+    const premiumIds = new Set(store.all('Players').filter((p) => premiumActive(p, deps.now())).map((p) => str(p.accountId)));
     const rows = store.all('Cities').filter((r) => !flag(r.hidden) && !banned.has(str(r.ownerId))).map((r): LeaderRow => ({
-      place: 0, cityId: str(r.cityId), cityName: str(r.cityName), playerName: str(r.playerName), platform: str(r.platform) as Platform,
+      premium: premiumIds.has(str(r.ownerId)), place: 0, cityId: str(r.cityId), cityName: str(r.cityName), playerName: str(r.playerName), platform: str(r.platform) as Platform,
       score: num(r.score), weekGain: gainOf(r, week), population: num(r.population), maxHeight: num(r.maxHeight), green: num(r.green),
       buildings: num(r.buildings), updatedAt: str(r.updatedAt),
     }));
@@ -209,6 +215,8 @@ export function createServer(deps: ServerDeps) {
     const playerName = ensurePlayer(accountId, platform, body.playerName);
     const cityId = existing ? str(existing.cityId) : deps.uuid();
     const details = scoreCity(parsed.objects, new Date(deps.now()).getUTCFullYear());
+    // картинки рекламных щитов видят другие игроки только после одобрения модератором
+    moderateSnapshotAds(adCtx(accountId), accountId, cityId, parsed.objects as unknown as Array<{ id: string; type?: string; adImage?: string }>);
     const snapshot = buildSnapshot({ ...parsed.project, passport: { ...parsed.project.passport, name: cityName } }, parsed.objects, cityId);
     const fileId = store.writeFile(JSON.stringify(snapshot));
     const week = weekKey(deps.now());
@@ -234,6 +242,18 @@ export function createServer(deps: ServerDeps) {
     if (str(p.fileId)) store.deleteFile(str(p.fileId));
     store.remove('Proposals', str(p.proposalId));
   }
+
+  function dropCity(cityId: string, fileId: string): void {
+    for (const r of store.all('Requests')) if (str(r.cityId) === cityId) store.remove('Requests', str(r.requestId));
+    for (const p of store.all('Proposals')) if (str(p.cityId) === cityId) removeProposal(p);
+    store.deleteFile(fileId);
+    store.remove('Cities', cityId);
+  }
+  const adCtx = (adminId: string): AdminCtx => ({
+    store, now: deps.now, uuid: deps.uuid, adminId,
+    removeCity: (id) => { const row = find('Cities', id); if (row) dropCity(id, str(row.fileId)); },
+  });
+  const isAdmin = (identity: string): boolean => (deps.config.adminIds ?? []).includes(identity);
 
   function unpublish(accountId: string, body: Record<string, unknown>): { ok: true } {
     const row = ownCity(accountId, body.cityId);
@@ -352,6 +372,7 @@ export function createServer(deps: ServerDeps) {
     const proposals = store.all('Proposals').filter((r) => byId.has(str(r.cityId)));
     return {
       name: str(find('Players', accountId)?.name),
+      premium: premiumActive(find('Players', accountId), deps.now()),
       cities: cities.filter((c) => str(c.ownerId) === accountId).map((c) => ({
         cityId: str(c.cityId), projectId: str(c.projectId), cityName: str(c.cityName), score: num(c.score), version: num(c.version), updatedAt: str(c.updatedAt), hidden: flag(c.hidden),
       })),
@@ -424,6 +445,7 @@ export function createServer(deps: ServerDeps) {
     if (action === 'ping') return { service: 'urbanist-rating', version: 1 };
     if (action === 'top') return top(body);
     if (action === 'city') return city(body);
+    if (action === 'news') return publicNews(store);
 
     const who = verifyAuth(body.auth, deps.config, deps.crypto, deps.now());
     const accountId = accountOf(who);
@@ -440,6 +462,18 @@ export function createServer(deps: ServerDeps) {
       case 'resolveProposal': return resolveProposal(accountId, body);
       case 'linkCreate': return linkCreate(accountId, who.platform, body);
       case 'linkUse': return linkUse(who, accountId, body);
+      case 'adSubmit': {
+        if (bannedAccounts().has(accountId)) throw new ApiError('banned', 'Участие в рейтинге ограничено модератором');
+        return submitAd(adCtx(accountId), accountId, body.image, String(body.cityId ?? ''), String(body.objectId ?? ''));
+      }
+      case 'adStatus': {
+        const hashes = new Set(Array.isArray(body.hashes) ? body.hashes.slice(0, 50).map(str) : []);
+        return { ads: store.all('Moderation').filter((r) => hashes.has(str(r.hash))).map((r) => ({ hash: str(r.hash), status: str(r.status), reason: str(r.reason) })) };
+      }
+      case 'admin':
+        if (!isAdmin(who.id)) throw new ApiError('forbidden', 'Нет доступа');
+        return runAdmin(adCtx(who.id), body);
+      case 'amIAdmin': return { admin: isAdmin(who.id) };
       default: throw new ApiError('bad_request', 'Неизвестное действие');
     }
   }

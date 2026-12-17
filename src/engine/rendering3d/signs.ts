@@ -1,6 +1,63 @@
 /** Надписи на объектах: текст рисуется на canvas и накладывается на плоскость. */
 import * as THREE from 'three';
 import type { SignSpec } from './features/kit';
+import { ANIM, CLOCK, NIGHT } from './Atmosphere';
+
+/** Круговой светодиодный экран: надпись бежит по кольцу, ночью ярче. */
+function ringScreen(s: SignSpec): { mesh: THREE.Mesh; material: THREE.ShaderMaterial; geometry: THREE.BufferGeometry } {
+  const { r, h } = s.ring!;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = s.lightColor || '#1b3fc4'; g.fillRect(0, 0, 1024, 256);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 170px Arial, sans-serif';
+  g.fillText(s.text, 512, 136, 940);
+  g.fillStyle = 'rgba(0,0,0,0.28)'; // точки светодиодов
+  for (let x = 0; x < 1024; x += 8) g.fillRect(x, 0, 2, 256);
+  for (let y = 0; y < 256; y += 8) g.fillRect(0, y, 1024, 2);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping;
+  const material = new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, uNight: NIGHT, uTime: CLOCK },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D map; uniform float uNight; uniform float uTime; varying vec2 vU;
+      void main(){ vec4 t = texture2D(map, vec2(vU.x * 2.0 - uTime * 0.12, vU.y)); gl_FragColor = vec4(t.rgb * (0.55 + 0.75 * uNight), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const geometry = new THREE.CylinderGeometry(r, r, h, 40, 1, true).rotateX(Math.PI / 2).translate(s.pos[0], s.pos[1], s.pos[2]);
+  const mesh = new THREE.Mesh(geometry, material);
+  ANIM.active.add(material);
+  return { mesh, material, geometry };
+}
+
+/** Ночное свечение: прибавляется поверх обычной вывески и растёт с темнотой. */
+function glowMaterial(s: SignSpec, anisotropy: number): THREE.ShaderMaterial {
+  let c: HTMLCanvasElement;
+  if (s.light === 'backlight') c = signCanvas(s.lightColor ? { ...s, bg: s.lightColor } : s);
+  else {
+    const neon = s.light === 'neon';
+    const color = s.lightColor || (isLight(s.color) ? s.color : neon ? '#ff4fd8' : '#fff1c4');
+    // без двойной засветки: тень даёт ореол, а сами буквы остаются насыщенными
+    const src = signCanvas({ ...s, bg: null, color });
+    c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    const g = c.getContext('2d')!;
+    g.shadowColor = color; g.shadowBlur = neon ? 22 : 10;
+    g.drawImage(src, 0, 0); g.shadowBlur = 0; g.drawImage(src, 0, 0);
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = anisotropy;
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: s.light === 'backlight' ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+    uniforms: { map: { value: map }, uNight: NIGHT },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D map; uniform float uNight; varying vec2 vU;
+      void main(){ vec4 t = texture2D(map, vU); gl_FragColor = ${s.light === 'backlight' ? 'vec4(t.rgb * t.a * uNight, 1.0)' : 'vec4(t.rgb, t.a * uNight)'};
+        #include <colorspace_fragment>
+      }`,
+  });
+}
 
 const FONT = '700 96px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
@@ -47,7 +104,47 @@ export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
   const meshes: THREE.Mesh[] = [];
   const cache = new Map<string, THREE.MeshBasicMaterial>();
   const geometries: THREE.BufferGeometry[] = [];
-  for (const s of signs) {
+  const glows: THREE.ShaderMaterial[] = [];
+  const images = new Map<string, THREE.MeshBasicMaterial>();
+  for (const sign of signs) {
+    if (sign.ring) {
+      const screen = ringScreen(sign);
+      glows.push(screen.material); geometries.push(screen.geometry); meshes.push(screen.mesh);
+      continue;
+    }
+    
+    if (sign.image) { // рекламный щит: картинка по размеру щита
+      const fit = sign.fit ?? [1, 0, 0];
+      const url = sign.image === 'donate' ? `${import.meta.env.BASE_URL}ad-donate.jpg` : sign.image;
+      const mkey = `${url.length}:${url.slice(-30)}|${fit.join(',')}`;
+      let mat = images.get(mkey);
+      if (!mat) {
+        mat = new THREE.MeshBasicMaterial({ color: sign.image === 'white' ? 0xf4f4f4 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+        if (sign.image === 'donate') {
+          new THREE.TextureLoader().load(url, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy; mat!.map = tex; mat!.needsUpdate = true; ANIM.on = true; });
+        } else if (sign.image !== 'white') {
+          // картинка игрока: рисуем на холсте 16:9 с выбранным масштабом и сдвигом
+          const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576;
+          const g = cv.getContext('2d'); const tex = new THREE.CanvasTexture(cv);
+          tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy;
+          if (g) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 576); }
+          const im = new Image();
+          im.onload = () => {
+            if (!g) return;
+            const sc = Math.min(1024 / im.width, 576 / im.height) * fit[0]; const w = im.width * sc; const h = im.height * sc;
+            g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 576);
+            g.drawImage(im, (1024 - w) / 2 + fit[1] * 512, (576 - h) / 2 - fit[2] * 288, w, h);
+            tex.needsUpdate = true; mat!.map = tex; mat!.needsUpdate = true; ANIM.on = true;
+          };
+          im.src = url;
+        }
+        images.set(mkey, mat);
+      }
+      const g = new THREE.PlaneGeometry(sign.w, sign.h).rotateX(Math.PI / 2).rotateZ(sign.angle).translate(sign.pos[0], sign.pos[1], sign.pos[2]);
+      geometries.push(g); meshes.push(new THREE.Mesh(g, mat));
+      continue;
+    }
+    const s = sign;
     const key = `${s.text}|${s.color}|${s.bg}|${(s.w / s.h).toFixed(2)}`;
     let material = cache.get(key);
     if (!material) {
@@ -66,11 +163,20 @@ export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
     geometry.translate(s.pos[0], s.pos[1], s.pos[2]);
     geometries.push(geometry);
     meshes.push(new THREE.Mesh(geometry, material));
+    if (s.light) {
+      const glow = glowMaterial(s, anisotropy);
+      const front = geometry.clone().translate(Math.sin(s.angle) * 0.02, -Math.cos(s.angle) * 0.02, 0);
+      glows.push(glow);
+      geometries.push(front);
+      meshes.push(new THREE.Mesh(front, glow));
+    }
   }
   return {
     meshes,
     dispose: () => {
       for (const g of geometries) g.dispose();
+      for (const m of images.values()) { m.map?.dispose(); m.dispose(); }
+      for (const m of glows) { ANIM.active.delete(m); (m.uniforms.map.value as THREE.Texture).dispose(); m.dispose(); }
       for (const m of cache.values()) { m.map?.dispose(); m.dispose(); }
     },
   };

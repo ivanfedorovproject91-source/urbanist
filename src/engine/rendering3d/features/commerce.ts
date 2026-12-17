@@ -327,7 +327,56 @@ function table(p: Pen, x: number, y: number, color: number, umbrella: boolean): 
   p.cone(x, y, 2.15, 1.25, 0.55, color, 8);
 }
 
+/** Палатка с шаурмой: белый павильон из сайдинга с окном выдачи, козырьком, жёлтой вывеской и баннерами. */
+function shawarmaKiosk(p: Pen, o: FeatureObject): void {
+  const L = o.length; const W = o.width;
+  const wall = o.color ? hexColor(o.color) : 0xe6e7e3;
+  const r = rng(o.seed);
+  p.quad([-L / 2, -W / 2, 0.04], [L / 2, -W / 2, 0.04], [L / 2, W / 2, 0.04], [-L / 2, W / 2, 0.04], 0x77787a, 'asphalt', { u0: 0, v0: 0, u1: L / 4, v1: W / 4 });
+  p.box(0, 0, 0, 4.4, 3, 2.7, wall, 'metal', 1);
+  for (let z = 0.15; z < 0.95; z += 0.18) p.box(0, 0, z, 4.44, 3.04, 0.025, shade(wall, -0.15)); // сайдинг
+  p.box(0, 0, 2.7, 4.6, 3.2, 0.12, 0x6e7275, 'metal', 1, true);
+  // окно выдачи: тёмный проём, стекло, рамы, короб рольставни
+  p.box(-0.45, -1.52, 1.05, 2.5, 0.03, 1.15, 0x2a2521);
+  for (const x of [-1.7, -0.75, -0.35, 0.8]) p.box(x, -1.55, 1.05, 0.07, 0.04, 1.15, 0xf2f2ee);
+  p.box(-0.45, -1.6, 1.0, 2.7, 0.22, 0.07, 0xf2f2ee, 'solid', 0, true);
+  p.box(-0.45, -1.6, 2.2, 2.7, 0.18, 0.2, 0xd5d7d8, 'metal', 1, true);
+  // козырёк и приоткрытая дверь
+  p.quad([-2.5, -2.55, 2.38], [2.3, -2.55, 2.38], [2.3, -1.5, 2.65], [-2.5, -1.5, 2.65], 0xe9e6da, 'metal', { u0: 0, v0: 0, u1: 5, v1: 1 });
+  p.box(-2.25, -1.95, 0.05, 0.07, 0.85, 2.15, 0xdcddd9, 'metal', 1);
+  // мангальный вертел в окне
+  p.tube([0.35, -1.56, 1.15], [0.35, -1.56, 1.95], 0.1, 0.19, 0x9a5a2c, 10, true);
+  // вывеска над козырьком и сбоку
+  const text = o.sign || 'ШАУРМА';
+  for (const q of [p.at(0, -1.55, 0), p.at(2.25, 0, 90)]) {
+    q.box(0, 0, 2.82, 3, 0.08, 0.8, 0xf4d21f, 'solid', 0, true);
+    q.sign(0, -0.06, 3.22, signWidth(text, 0.55, 2.8), 0.55, text, '#b3201b');
+  }
+  // баннеры с шашлыком
+  const banner = (q: Pen, w: number, z: number, h: number): void => {
+    q.box(0, 0, z, w, 0.03, h, 0xf5f5f0, 'solid', 0, true);
+    for (let i = 0; i < 3; i++) {
+      const bz = z + h * (0.25 + i * 0.25);
+      q.beam([-w * 0.42, -0.04, bz - 0.08], [w * 0.42, -0.04, bz + 0.08], 0.03, 0xb08a55);
+      for (let k = 0; k < 7; k++) q.box((k - 3) * w * 0.11, -0.04, bz - 0.09 + (k - 3) * 0.022, w * 0.085, 0.05, 0.18, [0x6b2f1a, 0x8a3d1e, 0xc4302b, 0xe0a62c][Math.floor(r() * 4)]);
+    }
+    q.box(0, -0.03, z + 0.03, w * 0.9, 0.02, h * 0.1, 0x4f8f34);
+  };
+  banner(p.at(2.22, 0, 90), 2.6, 0.9, 1.5);
+  banner(p.at(-0.45, -1.53, 0), 2.3, 0.15, 0.75);
+  // высокий столик, табуретка, ведро
+  p.box(-0.9, -2.3, 1.05, 0.8, 0.55, 0.05, 0xd9d4c5, 'solid', 0, true);
+  for (const x of [-1.22, -0.58]) for (const y of [-2.5, -2.1]) p.box(x, y, 0, 0.06, 0.06, 1.05, 0x8c6a45);
+  p.box(0.5, -2.2, 0.55, 0.4, 0.4, 0.05, 0x8c6a45, 'solid', 0, true);
+  for (const x of [0.35, 0.65]) for (const y of [-2.35, -2.05]) p.box(x, y, 0, 0.05, 0.05, 0.55, 0x8c6a45);
+  p.tube([1.3, -2.0, 0], [1.3, -2.0, 0.35], 0.16, 0.2, 0xdfe1e0, 10, false);
+  bin(p, -3, -1.6);
+  p.light(0, -2.2, 2.3, 0xffd9a0, 4);
+  p.shadow(0, 0, 2.5, 1.7, 0.05);
+}
+
 export function fastfood(p: Pen, o: FeatureObject): void {
+  if (o.variant === 'shawarma') { shawarmaKiosk(p, o); return; }
   const L = o.length; const W = o.width; const H = o.height;
   const v = o.variant in FOOD_COLORS ? o.variant : 'burger';
   const wall = colorOr(o.color, FOOD_COLORS[v][0]);

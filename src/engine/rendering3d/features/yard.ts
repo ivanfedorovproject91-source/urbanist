@@ -1,3 +1,5 @@
+import { yardField } from './sport';
+import { sovietCar } from './vehicles';
 /** Предметы двора. Ось X — «длина» пятна, Y — «ширина»; начало координат — центр. */
 import type { FeatureObject } from '@/types/objects';
 import { hexColor, shade, type P3 } from '../facade/MeshBuilder';
@@ -505,37 +507,7 @@ export function kiosk(p: Pen, o: FeatureObject): void {
 }
 
 export function hockey(p: Pen, o: FeatureObject): void {
-  const L = o.length; const W = o.width; const H = o.height;
-  const R = Math.min(5, W * 0.28);
-  const outline: Array<[number, number]> = [];
-  const corner = (cx: number, cy: number, from: number): void => {
-    for (let i = 0; i <= 6; i++) { const a = from + (i / 6) * (Math.PI / 2); outline.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); }
-  };
-  corner(L / 2 - R, W / 2 - R, 0); corner(-L / 2 + R, W / 2 - R, Math.PI / 2); corner(-L / 2 + R, -W / 2 + R, Math.PI); corner(L / 2 - R, -W / 2 + R, Math.PI * 1.5);
-  for (let i = 0; i < outline.length; i++) {
-    const a = outline[i]; const b = outline[(i + 1) % outline.length];
-    p.tri([0, 0, 0.06], [a[0], a[1], 0.06], [b[0], b[1], 0.06], 0x8f9a9a);
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (len < 0.05) continue;
-    const q = p.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI);
-    if (i === 13) continue; // проход в борту
-    q.box(0, 0, 0, len + 0.04, 0.12, H, 0xdedbd0);
-    q.box(0, 0, H, len + 0.04, 0.18, 0.08, BLUE);
-    q.box(0, 0, 0.02, len + 0.04, 0.15, 0.22, YELLOW);
-    if (Math.abs(a[0] + b[0]) / 2 > L / 2 - R) {
-      q.quad([-len / 2, 0, H], [len / 2, 0, H], [len / 2, 0, H + 1.8], [-len / 2, 0, H + 1.8], 0x6d777c, 'chainlink', { u0: 0, v0: 0, u1: len / 0.8, v1: 1.8 / 0.8 });
-      q.beam([-len / 2, 0, H], [-len / 2, 0, H + 1.85], 0.07, DARK);
-    }
-  }
-  const line = (x: number, w: number, color: number): void => p.quad([x - w / 2, -W / 2 + 0.1, 0.064], [x + w / 2, -W / 2 + 0.1, 0.064], [x + w / 2, W / 2 - 0.1, 0.064], [x - w / 2, W / 2 - 0.1, 0.064], color);
-  line(0, 0.3, RED); line(-L / 6, 0.25, BLUE); line(L / 6, 0.25, BLUE);
-  ring(p, 0, 0, 0.07, Math.min(3, W * 0.18), 0.08, BLUE, 24);
-  for (const s of [-1, 1]) {
-    const gx = s * (L / 2 - Math.min(3.5, L * 0.1));
-    for (const y of [-0.9, 0.9]) { p.beam([gx, y, 0], [gx, y, 1.2], 0.09, RED); p.beam([gx, y, 1.2], [gx + s * 0.8, y, 0.1], 0.04, STEEL); }
-    p.beam([gx, -0.9, 1.2], [gx, 0.9, 1.2], 0.09, RED);
-    p.quad([gx + s * 0.05, -0.9, 1.18], [gx + s * 0.8, -0.9, 0.08], [gx + s * 0.8, 0.9, 0.08], [gx + s * 0.05, 0.9, 1.18], 0xdfe2e3, 'chainlink', { u0: 0, v0: 0, u1: 2.4, v1: 1.6 });
-  }
+  yardField(p, { ...o, variant: 'boards', height: 3.2 });
 }
 
 const CAR_COLORS = [0xd9d9d4, 0x2e3236, 0x8f959a, 0x7a2f2a, 0x2f4b6e, 0x4d5e4a, 0xb7a98a, 0xe8e6df];
@@ -543,43 +515,25 @@ const CAR_COLORS = [0xd9d9d4, 0x2e3236, 0x8f959a, 0x7a2f2a, 0x2f4b6e, 0x4d5e4a, 
 /** Автомобиль без марки; перед смотрит вдоль +X. */
 export function car(p: Pen, o: FeatureObject): void {
   const L = o.length; const W = o.width; const H = o.height;
-  const color = o.color ? hexColor(o.color) : CAR_COLORS[o.seed % CAR_COLORS.length];
-  const glass = 0x2b3a45;
-  const big = o.variant === 'bus' || o.variant === 'truck';
-  const wr = big ? 0.5 : o.variant === 'van' ? 0.38 : 0.32;
-  const axles = [L / 2 - L * (big ? 0.17 : 0.19), -L / 2 + L * (big ? 0.22 : 0.18)];
-  for (const x of axles) for (const y of [-W / 2 + 0.14, W / 2 - 0.14]) wheel(p, x, y, wr, big ? 0.34 : 0.22);
+  const own = o.variant === 'bus' ? 0xeeeee8 : o.variant === 'van' ? 0x5c6145 : CAR_COLORS[o.seed % CAR_COLORS.length];
+  const color = o.color ? hexColor(o.color) : own;
+  if (o.variant !== 'truck') { sovietCar(p, o.variant, L, W, H, color); return; }
+  const glass = 0x2b3a45; const wr = 0.5;
+  for (const x of [L / 2 - L * 0.17, -L / 2 + L * 0.22]) for (const y of [-W / 2 + 0.14, W / 2 - 0.14]) wheel(p, x, y, wr, 0.34);
   /** Объём с трапециевидным боковым профилем: (x0, x1) по низу и (t0, t1) по верху. */
-  const shell = (x0: number, x1: number, t0: number, t1: number, z0: number, z1: number, w0: number, w1: number, side: number, cap: number): void => {
+  const shell = (x0: number, x1: number, t0: number, t1: number, z0: number, z1: number, w0: number, w1: number, side: number): void => {
     const b: P3[] = [[x0, -w0 / 2, z0], [x1, -w0 / 2, z0], [x1, w0 / 2, z0], [x0, w0 / 2, z0]];
     const t: P3[] = [[t0, -w1 / 2, z1], [t1, -w1 / 2, z1], [t1, w1 / 2, z1], [t0, w1 / 2, z1]];
-    for (let i = 0; i < 4; i++) p.quad(b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i], i % 2 ? cap : side);
+    for (let i = 0; i < 4; i++) p.quad(b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i], side);
     p.quad(t[0], t[1], t[2], t[3], shade(color, 0.07));
   };
-  if (o.variant === 'bus') {
-    shell(-L / 2, L / 2, -L / 2, L / 2, 0.45, H * 0.48, W, W, color, color);
-    shell(-L / 2, L / 2, -L / 2 + 0.05, L / 2 - 0.1, H * 0.48, H * 0.82, W, W * 0.97, glass, glass);
-    shell(-L / 2 + 0.05, L / 2 - 0.1, -L / 2 + 0.2, L / 2 - 0.35, H * 0.82, H, W * 0.97, W * 0.9, color, color);
-    for (let x = -L / 2 + 1.2; x < L / 2 - 0.8; x += 1.45) for (const y of [-W / 2 - 0.005, W / 2 + 0.005]) p.box(x, y, H * 0.48, 0.1, 0.02, H * 0.34, color);
-  } else if (o.variant === 'truck') {
-    p.box(-0.1, 0, wr, L - 0.2, W * 0.55, 0.35, DARK);
-    shell(L / 2 - 1.9, L / 2, L / 2 - 1.9, L / 2 - 0.12, wr + 0.15, H * 0.55, W * 0.96, W * 0.96, color, color);
-    shell(L / 2 - 1.9, L / 2 - 0.12, L / 2 - 1.85, L / 2 - 0.45, H * 0.55, H * 0.8, W * 0.96, W * 0.9, glass, glass);
-    p.box(-1.05, 0, wr + 0.35, L - 2.2, W, H - wr - 0.35, 0xd3d1c8, 'metal', 2.4, true);
-  } else if (o.variant === 'van') {
-    shell(-L / 2, L / 2, -L / 2, L / 2 - 0.15, wr * 0.9, H * 0.55, W, W, color, color);
-    shell(-L / 2, L / 2 - 0.15, -L / 2 + 0.08, L / 2 - 0.85, H * 0.55, H * 0.85, W, W * 0.92, glass, glass);
-    shell(-L / 2 + 0.08, L / 2 - 0.85, -L / 2 + 0.15, L / 2 - 1.05, H * 0.85, H, W * 0.92, W * 0.84, color, color);
-  } else {
-    const sedan = o.variant !== 'hatch';
-    shell(-L / 2, L / 2, -L / 2 + 0.06, L / 2 - 0.1, wr * 0.8, H * 0.58, W, W * 0.96, color, color);
-    shell(sedan ? -L * 0.29 : -L / 2 + 0.07, L * 0.2, sedan ? -L * 0.18 : -L / 2 + 0.3, L * 0.06, H * 0.58, H * 0.94, W * 0.94, W * 0.76, glass, glass);
-    shell(sedan ? -L * 0.18 : -L / 2 + 0.3, L * 0.06, sedan ? -L * 0.16 : -L / 2 + 0.36, L * 0.03, H * 0.94, H, W * 0.76, W * 0.72, color, color);
-    for (const y of [-W * 0.425, W * 0.425]) p.beam([-L * 0.05, y, H * 0.58], [-L * 0.06, y * 0.87, H * 0.95], 0.07, color);
-  }
+  p.box(-0.1, 0, wr, L - 0.2, W * 0.55, 0.35, DARK);
+  shell(L / 2 - 1.9, L / 2, L / 2 - 1.9, L / 2 - 0.12, wr + 0.15, H * 0.55, W * 0.96, W * 0.96, color);
+  shell(L / 2 - 1.9, L / 2 - 0.12, L / 2 - 1.85, L / 2 - 0.45, H * 0.55, H * 0.8, W * 0.96, W * 0.9, glass);
+  p.box(-1.05, 0, wr + 0.35, L - 2.2, W, H - wr - 0.35, 0xd3d1c8, 'metal', 2.4, true);
   for (const y of [-W * 0.32, W * 0.32]) {
-    p.box(L / 2 - 0.01, y, H * (big ? 0.2 : 0.38), 0.06, 0.28, 0.14, 0xf2ecd2);
-    p.box(-L / 2 + 0.01, y, H * (big ? 0.2 : 0.4), 0.06, 0.24, 0.12, 0xa8302a);
+    p.box(L / 2 - 0.01, y, H * 0.2, 0.06, 0.28, 0.14, 0xf2ecd2);
+    p.box(-L / 2 + 0.01, y, H * 0.2, 0.06, 0.24, 0.12, 0xa8302a);
   }
   p.shadow(0, 0, L / 2 + 0.2, W / 2 + 0.2);
 }

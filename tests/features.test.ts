@@ -92,7 +92,7 @@ describe('каталог объектов окружения', () => {
     expect(sanitizeFeaturePatch(tree, { variant: 'spruce' })).toMatchObject({ height: 17, length: 6, width: 6 });
     const car = make('ft:car:sedan');
     expect(sanitizeFeaturePatch(car, { length: 50 }).length).toBeUndefined();
-    expect(sanitizeFeaturePatch(car, { variant: 'bus' }).length).toBe(11);
+    expect(sanitizeFeaturePatch(car, { variant: 'bus' }).length).toBe(7);
   });
 
   it('повреждённые записи отклоняются', () => {

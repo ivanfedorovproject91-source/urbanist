@@ -8,7 +8,8 @@ const SEASON_IDX: Record<Season, number> = { summer: 0, autumn: 1, winter: 2, sp
 export interface AtmoSettings { on: boolean; hour: number; auto: boolean; weather: Weather; lite: boolean; autoWeather: boolean; speed: number; season: Season }
 const KEY = 'urbanist.atmosphere.v2';
 const DEFAULTS: AtmoSettings = { on: false, hour: 19, auto: false, weather: 'clear', autoWeather: false, speed: 0.04, season: 'summer', lite: typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches };
-const NIGHT = { value: 0 }; const LIT = { value: 0 }; const TIME = { value: 0 }; const WET = { value: 0 };
+export const NIGHT = { value: 0 }; const LIT = { value: 0 }; export const TIME = { value: 0 }; export const CLOCK = { value: 0 };
+export const ANIM = { on: false, active: new Set<object>() }; const WET = { value: 0 };
 const KC = new Map<number, THREE.Color>();
 const K = (h: number): THREE.Color => { let c = KC.get(h); if (!c) { c = new THREE.Color(h); KC.set(h, c); } return c; };
 const LIT_KEYS: Array<[number, number]> = [[0, 0.2], [1, 0.14], [2, 0.09], [3, 0.06], [4, 0.05], [5, 0.08], [6, 0.28], [7, 0.34], [8, 0.1], [9, 0], [16, 0], [17, 0.1], [18, 0.32], [19, 0.55], [20, 0.68], [21, 0.72], [22, 0.66], [23, 0.46], [24, 0.2]];
@@ -24,6 +25,7 @@ const RAINA = { value: 0 }; const AIR = { value: 1 }; const PX = { value: 800 };
 /** Свет фонарей: мягкие ореолы (как блик на объективе) и световые пятна на земле. Видны только ночью. */
 class GlowLayer {
   readonly group = new THREE.Group();
+  garland = false; // есть гирлянды: ночью кадр нужно перерисовывать
   private halos: THREE.Points | null = null; private pools: THREE.InstancedMesh | null = null;
   private haloMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, vertexColors: true,
@@ -33,6 +35,7 @@ class GlowLayer {
         float hh = fract(sin(dot(position.xy, vec2(12.9898, 78.233))) * 43758.5453); float k;
         if (hh < 0.05) k = step(0.45, fract(sin(floor(uTime * 7.0 + hh * 400.0) * 91.7) * 437.5));
         else if (hh > 0.985) k = 0.0; else k = 0.8 + 0.2 * fract(hh * 37.0);
+        if (size < 1.2) k = 0.55 + 0.45 * sin(uTime * 3.0 + hh * 40.0);
         vF = k; gl_PointSize = clamp(size * uAir * uPx / d, 0.0, 260.0); vC = color; mv.z += 0.45; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 vC; varying float vF; uniform float uNight;
       void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.0) discard;
@@ -60,15 +63,16 @@ class GlowLayer {
   set(lights: Array<{ x: number; y: number; z: number; color: number; r: number }>): void {
     for (const o of [this.halos, this.pools]) if (o) { this.group.remove(o); o.geometry.dispose(); }
     this.halos = null; this.pools = null;
-    const list = lights.slice(0, 4000); const n = list.length; if (n === 0) return;
+    const list = lights.slice(0, 4000); const n = list.length; this.garland = list.some((l) => l.r < 1); if (n === 0) return;
     const pos = new Float32Array(n * 3); const col = new Float32Array(n * 3); const size = new Float32Array(n);
     const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.poolMat, n);
     const m = new THREE.Matrix4(); const c = new THREE.Color();
     list.forEach((l, i) => {
       const big = l.r > 18;
       c.set(l.color); const k = big ? 0.5 : 1;
-      pos.set([l.x, l.y, l.z], i * 3); col.set([c.r * k, c.g * k, c.b * k], i * 3); size[i] = big ? 1.8 : Math.min(5.5, Math.max(1.3, l.r * 0.3));
-      m.makeScale(l.r * (big ? 2.0 : 2.6), l.r * (big ? 2.0 : 2.6), 1).setPosition(l.x, l.y, 0.09); pm.setMatrixAt(i, m); pm.setColorAt(i, c.clone().multiplyScalar(big ? 0.1 : (c.r + c.g + c.b) / 3 > 0.88 ? 0.4 : 1));
+      pos.set([l.x, l.y, l.z], i * 3); col.set([c.r * k, c.g * k, c.b * k], i * 3); size[i] = l.r < 1 ? 1.1 : big ? 1.8 : Math.min(5.5, Math.max(1.3, l.r * 0.3));
+      const k2 = (l as { air?: boolean }).air ? 0 : big ? 2.0 : 2.6;
+      m.makeScale(l.r * k2, l.r * k2, 1).setPosition(l.x, l.y, 0.09); pm.setMatrixAt(i, m); pm.setColorAt(i, c.clone().multiplyScalar(big ? 0.1 : (c.r + c.g + c.b) / 3 > 0.88 ? 0.4 : 1));
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('size', new THREE.BufferAttribute(size, 1));
@@ -215,6 +219,9 @@ export function nightPatch(shader: THREE.WebGLProgramParametersWithUniforms, noG
       }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #if defined(USE_MAP) && defined(USE_COLOR)
+      if (abs(vMapUv.x - 9999.0) < 0.5) { diffuseColor.rgb = vColor.rgb; totalEmissiveRadiance += vColor.rgb * uNight * 2.2; }
+      if (abs(vMapUv.x - 8888.0) < 0.5) { diffuseColor.rgb = vColor.rgb; totalEmissiveRadiance += vColor.rgb * uNight * 0.42; }
+      if (abs(vMapUv.x - 7777.0) < 0.5) totalEmissiveRadiance += vColor.rgb * uNight * 1.7; // светодиодные ленты
       if (uNight > 0.02 && vMapUv.x >= 0.0 && vMapUv.x <= 1.0 && vMapUv.y >= 0.0 && vMapUv.y <= 1.0) {
         vec2 ac = floor(vMapUv * 4.0); float ai = ac.x + (3.0 - ac.y) * 4.0;
         bool dead = abs(vColor.r - 0.502) < 0.003 && abs(vColor.g - 0.502) < 0.003 && abs(vColor.b - 0.498) < 0.003;
@@ -231,7 +238,9 @@ export function nightPatch(shader: THREE.WebGLProgramParametersWithUniforms, noG
             vec3 tv = vec3(0.45, 0.62, 1.0) * (0.75 + 0.25 * sin(uTime * (2.0 + k * 3.0) + h * 40.0));
             vec3 glow = k > 0.86 ? tv : warm;
             float gt = h21(cell + 3.7) * 0.8; float gate = smoothstep(gt, gt + 0.12, uNight);
-            totalEmissiveRadiance += glow * on * gate * (0.8 + 0.6 * k);
+            bool sky = vNW.z > 60.0 && diffuseColor.b > diffuseColor.r * 1.6; // небоскрёбы: холодный спокойный свет
+            if (sky) glow = mix(vec3(0.35, 0.8, 0.85), vec3(0.75, 0.88, 1.0), k);
+            totalEmissiveRadiance += glow * on * gate * (sky ? 0.45 + 0.35 * k : 0.8 + 0.6 * k);
           }
         }
       }
@@ -443,7 +452,7 @@ export class Atmosphere {
     if (!this.s.on) return false;
     if (this.s.auto) { this.s.hour = (this.s.hour + dt * this.s.speed) % 24; this.listeners.forEach((f) => f()); }
     if (this.s.autoWeather && now > this.nextWx) this.pickWeather(now);
-    return this.s.auto || this.w.rain > 0.05 || this.moving;
+    return this.s.auto || this.w.rain > 0.05 || this.moving || (this.glow.garland && NIGHT.value > 0.05);
   }
 
   apply(scene: THREE.Scene, cam: THREE.PerspectiveCamera, ground: THREE.Mesh, hemi: THREE.HemisphereLight, sun: THREE.DirectionalLight, dist: number, play: boolean, skyHex: number): void {

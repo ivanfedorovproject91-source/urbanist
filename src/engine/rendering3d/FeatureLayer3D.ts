@@ -166,7 +166,7 @@ export class FeatureLayer3D {
   }
 
   private key(o: FeatureObject): string {
-    const params = `${o.type}|${o.variant}|${o.length}|${o.width}|${o.height}|${o.color}|${o.accent}|${o.roof}|${o.blank}|${o.sign}|${o.density}|${o.tiers}|${o.seed % 12}`;
+    const params = `${o.type}|${o.variant}|${o.length}|${o.width}|${o.height}|${o.color}|${o.accent}|${o.roof}|${o.blank}|${o.sign}|${o.adImage.length}:${o.adImage.slice(-24)}:${o.adZoom},${o.adX},${o.adY}|${o.signLight}|${o.signLightColor}|${o.density}|${o.tiers}|${o.seed % 12}`;
     // точечные предметы с одинаковыми параметрами делят геометрию
     return shapeOf(o) === 'point' && o.type !== 'tree' ? params : `${o.id}|${params}|${o.spacing}|${o.density}|${o.beach}|${o.tiers}|${o.curved}|${o.seed}|${o.points.map((p) => `${p.x},${p.y}`).join(';')}`;
   }

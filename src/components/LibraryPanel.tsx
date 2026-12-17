@@ -1,3 +1,4 @@
+import { TabIcon } from '@/components/TabIcon';
 import { useMemo, useState } from 'react';
 import { inputClass } from '@/components/Field';
 import { fmt, useT } from '@/i18n/ru';
@@ -74,16 +75,16 @@ export function LibraryPanel() {
     }));
     let base: Entry[];
     if (tab === 'areas') base = areas;
-    else if (tab === 'roads') base = roads;
+    else if (tab === 'roads') base = [...roads, ...features((p) => p.type === 'roadSign' || p.type === 'billboard' || p.type === 'manhole')];
     else if (tab === 'rail') base = rails;
     else if (tab === 'mine') base = user.map(building);
-    else if (tab === 'nature' || tab === 'yard' || tab === 'fences' || tab === 'towers' || tab === 'trade' || tab === 'sport' || tab === 'surfaces') base = features((p) => p.tab === tab);
+    else if (tab === 'nature' || tab === 'yard' || tab === 'fences' || tab === 'towers' || tab === 'trade' || tab === 'sport' || tab === 'surfaces') base = features((p) => p.tab === tab && p.type !== 'roadSign' && p.type !== 'billboard' && p.type !== 'manhole');
     else if (tab === 'all') base = [...[...BUILDING_TEMPLATES, ...user].map(building), ...features(() => true)];
     else base = [
       // станция, остановки и заправка нужны вместе с транспортом
       ...(tab === 'transport' ? features((p) => p.tab === 'transport' || p.type === 'gasStation') : []),
       ...BUILDING_TEMPLATES.filter((b) => b.category === tab).map(building),
-      ...(tab === 'industrial' ? features((p) => p.tab === 'industrial') : []),
+      ...(tab === 'industrial' ? features((p) => p.tab === tab) : []),
       // дворец культуры и колесо обозрения — к общественным зданиям
       ...(tab === 'public' ? features((p) => p.tab === 'public') : []),
       // избы и дачные участки — к жилым домам
@@ -110,9 +111,9 @@ export function LibraryPanel() {
             key={k}
             onClick={() => setTab(k)}
             aria-pressed={tab === k}
-            className={`rounded border px-2 py-0.5 text-[12px] ${tab === k ? 'border-accent-dim bg-ink-700 text-ink-100' : 'border-ink-700 text-ink-300 hover:bg-ink-800'}`}
+            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[12px] ${tab === k ? 'border-accent-dim bg-ink-700 text-ink-100' : 'border-ink-700 text-ink-300 hover:bg-ink-800'}`}
           >
-            {t.library.tabs[k]}{k === 'mine' && user.length > 0 ? ` (${user.length})` : ''}
+            <TabIcon k={k} />{t.library.tabs[k]}{k === 'mine' && user.length > 0 ? ` (${user.length})` : ''}
           </button>
         ))}
       </div>

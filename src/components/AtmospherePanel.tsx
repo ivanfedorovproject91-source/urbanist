@@ -19,8 +19,15 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
     // тап по полю игры закрывает панель
     if (!open) return;
     const onDown = (e: PointerEvent): void => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
+    const evts = ['pointerdown', 'mousedown', 'touchstart', 'click'] as const;
+    const onAny = (e: Event): void => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent): void => { if (e.code === 'Escape') setOpen(false); };
+    for (const n of evts) window.addEventListener(n, n === 'pointerdown' ? (onDown as EventListener) : onAny, true);
+    window.addEventListener('blur', () => setOpen(false)); window.addEventListener('keydown', onKey);
+    return () => {
+      for (const n of evts) window.removeEventListener(n, n === 'pointerdown' ? (onDown as EventListener) : onAny, true);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open]);
   const tRef = useRef(0);
   useEffect(() => {

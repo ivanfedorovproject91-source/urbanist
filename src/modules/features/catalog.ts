@@ -10,6 +10,14 @@ export type FeatureTab = 'residential' | 'public' | 'nature' | 'surfaces' | 'yar
 export type NumKey = 'height' | 'length' | 'width' | 'spacing' | 'density' | 'beach' | 'tiers';
 
 export interface FeatureParams {
+  /** Подсветка вывески ночью: '' | backlight | neon | letters. */
+  signLight: string;
+  /** Цвет подсветки, '' — автоматически. */
+  signLightColor: string;
+  adImage: string;
+  adZoom: number;
+  adX: number;
+  adY: number;
   length: number;
   width: number;
   height: number;
@@ -60,7 +68,7 @@ export interface FeatureSpec {
   align?: 'road' | 'rail';
 }
 
-const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '', sign: '', accent: '', roof: '', blank: '' };
+const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '', sign: '', accent: '', roof: '', blank: '', signLight: '', signLightColor: '', adImage: '', adZoom: 1, adX: 0, adY: 0 };
 const f = (label: string, min: number, max: number): NumField => ({ label, min, max });
 const height = (min: number, max: number, label = 'Высота, м'): NumField => f(label, min, max);
 
@@ -226,12 +234,54 @@ export const FEATURE_SPECS = {
   rocket: point('Горка-ракета', 'yards', 'yard', [3, 3, 6], { h: [3, 12] }),
   climber: point('Лестница-дуга', 'yards', 'yard', [4, 1.2, 2.2], { l: [2, 12] }),
   workout: point('Турники и брусья', 'yards', 'yard', [7, 3, 2.5], { l: [3, 30] }),
-  hockey: point('Хоккейная коробка', 'yards', 'yard', [40, 20, 1.2], { l: [16, 70], w: [9, 35] }),
+  hockey: point('Советская дворовая «коробка»', 'yards', 'yard', [40, 20, 1.2], { l: [16, 70], w: [9, 35] }),
   bench: point('Скамейка', 'yards', 'yard', [1.8, 0.7, 0.9], { l: [1.2, 40] }),
   carpetRack: point('Стойка для выбивания ковров', 'yards', 'yard', [3, 0.4, 1.9], { l: [1.5, 10] }),
   laundry: point('Столбы для сушки белья', 'yards', 'yard', [8, 3, 2.1], { l: [3, 30] }),
   domino: point('Стол для домино', 'yards', 'yard', [2.4, 2.2, 0.8]),
   gazebo: point('Беседка', 'yards', 'yard', [4, 4, 3], { l: [2.5, 10], w: [2.5, 10] }),
+  flowers: point('Цветы (аллея)', 'yards', 'yard', [8, 1, 0.4], { l: [1, 80], w: [0.4, 6], h: [0.2, 0.7] }, { hasColor: true, colorLabel: 'Цвет цветов' }),
+  yardExtra: point('Дворовый инвентарь', 'yards', 'yard', [3, 2, 1], {}, { variantLabel: 'Предмет', variants: [
+    { id: 'pingpong', name: 'Теннисный стол' }, { id: 'table', name: 'Стол с лавками' }, { id: 'pump', name: 'Водяная колонка' }, { id: 'bikes', name: 'Велопарковка' },
+  ] }),
+  roadSign: point('Дорожный знак', 'yards', 'yard', [0.8, 0.8, 2.6], {}, { variantLabel: 'Знак', variants: [
+    { id: 'main', name: 'Главная дорога' }, { id: 'yield', name: 'Уступите дорогу' }, { id: 'stop', name: 'Стоп' }, { id: 'noentry', name: 'Въезд запрещён' },
+    { id: 'limit40', name: 'Ограничение 40' }, { id: 'crossing', name: 'Пешеходный переход' }, { id: 'parking', name: 'Парковка' },
+  ] }),
+  newYearTree: point('Новогодняя ёлка', 'yards', 'yard', [6, 6, 12], { h: [4, 40] }),
+  ostankino: point('Останкинская телебашня', 'structures', 'towers', [70, 70, 540], { h: [135, 540] }, { signLabel: 'Бегущая строка на экране', defaults: { length: 70, width: 70, height: 540, sign: 'URBANIST' }, note: 'Декоративный объект.' }),
+  whiteHouse: point('Белый дом', 'structures', 'public', [170, 110, 124], {}, { signLabel: 'Надпись на фасаде', defaults: { length: 170, width: 110, height: 124, sign: 'ДОМ ПРАВЛЕНИЯ URBANIST' }, note: 'Декоративный объект: население не считается.' }),
+  moscowCity: point('Башня «Москва-Сити»', 'structures', 'public', [80, 55, 246], {}, { signLabel: 'Надпись на «Федерации»', defaults: { length: 80, width: 55, height: 246, sign: 'URBANIST', signLight: 'letters' }, variantLabel: 'Башня', variants: [
+    { id: 'evolution', name: 'Башня «Эволюция»' }, { id: 'federation', name: 'Башни «Федерация»', set: { height: 374 } },
+    { id: 'mercury', name: 'Башня «Меркурий»', set: { height: 339 } }, { id: 'oko', name: 'Башни «ОКО»', set: { height: 354 } },
+    { id: 'capitals', name: 'Башни «Город Столиц»', set: { height: 302, length: 90 } }, { id: 'eurasia', name: 'Башня «Евразия»', set: { height: 309 } },
+    { id: 'neva', name: 'Башни Neva Towers', set: { height: 345, length: 90 } }, { id: 'city', name: '«Москва-Сити»: весь комплекс', set: { length: 450, width: 210, height: 374 } },
+  ], note: 'Декоративный объект: население не считается.' }),
+  rt64: point('Радиотелескоп РТ-64', 'structures', 'towers', [64, 64, 79], {}, { note: 'Декоративный объект.' }),
+  monument: point('Памятник', 'structures', 'public', [9, 9, 11], {}, { variantLabel: 'Памятник', variants: [
+    { id: 'lenin', name: 'Памятник Ленину' }, { id: 'pushkin', name: 'Памятник Пушкину' },
+    { id: 'gagarin', name: 'Памятник Гагарину', set: { length: 14, width: 14, height: 43 } },
+    { id: 'worker', name: '«Рабочий и колхозница»', set: { length: 26, width: 18, height: 60 } },
+    { id: 'motherland', name: '«Родина-мать зовёт!»', set: { length: 60, width: 60, height: 92 } },
+  ], note: 'Декоративный объект.' }),
+  schoolH: point('Школа и детский сад «Н»', 'structures', 'public', [60, 42, 11], {}, { hasColor: true, colorLabel: 'Цвет стен', signLabel: 'Надпись у входа', variantLabel: 'Здание',
+    defaults: { length: 60, width: 42, height: 11, tiers: 3, sign: 'Школа №21' },
+    fields: { length: f('Длина, м', 36, 110), width: f('Ширина, м', 24, 80), tiers: f('Этажей', 2, 6) }, variants: [
+      { id: 'school', name: 'Школа типовая «Н»', set: { length: 60, width: 42, tiers: 3, sign: 'Школа №21' } },
+      { id: 'kindergarten', name: 'Детский сад «Н»', set: { length: 46, width: 34, tiers: 2, sign: 'Детский сад №7' } },
+      { id: 'panel', name: 'Старая панельная школа «Н»', set: { length: 60, width: 42, tiers: 3, sign: 'Школа №3' } },
+    ], note: 'Декоративный объект: население не считается.' }),
+  kgPavilion: point('Павильон детского сада (советский)', 'yards', 'yard', [7, 4, 3], {}, { hasColor: true, colorLabel: 'Цвет краски' }),
+  billboard: point('Рекламный щит', 'yards', 'yard', [8, 1.2, 10], { l: [5, 14] }, { note: 'С одной стороны щит всегда показывает проект URBANIST, с другой — вашу картинку.' }),
+  well: point('Колодец деревенский', 'yards', 'yard', [2.2, 2.2, 3.2], {}),
+  manhole: point('Люк', 'yards', 'yard', [1, 0.8, 0.12], {}, { variantLabel: 'Вид', variants: [
+    { id: 'round', name: 'Люк чугунный круглый', set: { length: 0.9, width: 0.9 } }, { id: 'hatch', name: 'Люк прямоугольный', set: { length: 1, width: 0.75 } }, { id: 'grate', name: 'Ливнёвка (решётка)', set: { length: 0.8, width: 0.55 } },
+  ] }),
+  gate: point('Ворота', 'yards', 'fences', [4.5, 0.6, 2.4], { l: [2, 16], h: [1, 7] }, { variantLabel: 'Вид ворот', variants: [
+    { id: 'swing', name: 'Классические кованые (школы, дворы)' }, { id: 'industrial', name: 'Промышленные стальные (заводы)', set: { length: 6, height: 3.2 } }, { id: 'sliding', name: 'Откатные' }, { id: 'wood', name: 'Деревянные сельские' },
+  ] }),
+  house16: point('Дом 16 этажей (панельная башня)', 'yards', 'residential', [36, 13, 46], { l: [24, 60], w: [11, 16] }, { hasColor: true, colorLabel: 'Цвет панелей', defaults: { length: 36, width: 13, height: 46, tiers: 16 },
+    fields: { length: f('Длина, м', 24, 60), width: f('Ширина, м', 11, 16), tiers: f('Этажей', 5, 25) }, note: 'Декоративный объект: население не считается.' }),
   flowerbed: point('Клумба из покрышек', 'yards', 'yard', [4, 2, 0.6], { l: [1.5, 20], w: [1, 8] }),
   trash: point('Дворовая помойка', 'yards', 'yard', [9, 3.6, 1.8], { l: [3, 30] }, {
     variantLabel: 'Вид', variants: [{ id: 'metal', name: 'Зелёные баки у ограждения' }, { id: 'euro', name: 'Евроконтейнеры на колёсах' }, { id: 'site', name: 'Крытая мусорная площадка' }],
@@ -370,13 +420,13 @@ export const FEATURE_SPECS = {
     note: 'Длинный машинный зал, реакторный блок, красно-белая труба (в два с лишним раза выше здания), галереи, резервуары и открытое распредустройство.',
   }),
 
-  car: point('Легковой автомобиль', 'yards', 'yard', [4.2, 1.75, 1.5], {}, {
+  car: point('Автомобиль', 'yards', 'transport', [4.2, 1.75, 1.5], {}, {
     hasColor: true, variantLabel: 'Кузов',
     variants: [
-      { id: 'sedan', name: 'Седан', set: { length: 4.2, width: 1.75, height: 1.45 } },
-      { id: 'hatch', name: 'Хэтчбек', set: { length: 3.9, width: 1.72, height: 1.5 } },
-      { id: 'van', name: 'Микроавтобус', set: { length: 4.9, width: 2, height: 2.2 } },
-      { id: 'bus', name: 'Автобус', set: { length: 11, width: 2.5, height: 3 } },
+      { id: 'sedan', name: 'ВАЗ-2101 «Копейка»', set: { length: 4.07, width: 1.61, height: 1.44 } },
+      { id: 'hatch', name: 'ВАЗ-2109 «Девятка»', set: { length: 4, width: 1.65, height: 1.4 } },
+      { id: 'van', name: 'УАЗ-452 «Буханка»', set: { length: 4.4, width: 1.95, height: 2.1 } },
+      { id: 'bus', name: 'Автобус ПАЗ («Пазик»)', set: { length: 7, width: 2.5, height: 2.95 } },
       { id: 'truck', name: 'Грузовик с фургоном', set: { length: 7, width: 2.4, height: 3 } },
     ],
   }),
@@ -623,6 +673,16 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   preset('playgroundSoviet'),
   preset('playgroundModern'),
   ...(['sandbox', 'mushroom', 'swing', 'slide', 'rocket', 'carousel', 'climber', 'workout', 'hockey', 'bench', 'gazebo', 'domino', 'carpetRack', 'laundry', 'flowerbed', 'rakushka'] as FeatureType[]).map((t) => preset(t)),
+  preset('newYearTree'),
+  preset('kgPavilion'),
+  preset('billboard'),
+  preset('well'),
+  ...each('manhole'),
+  ...each('gate'),
+  preset('house16'),
+  preset('flowers'),
+  ...each('yardExtra'),
+  ...each('roadSign', (v) => `Знак «${v.name}»`),
   ...each('trash', (v) => (v.id === 'site' ? v.name : `Помойка: ${v.name.toLowerCase()}`)),
   ...each('garage', (v) => `Гараж ${v.name.toLowerCase()}`),
   ...each('garageRow', (v) => `Гаражи ${v.name.toLowerCase()}`),
@@ -651,6 +711,12 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   ...each('checkpoint'), preset('barrierGate'), ...each('blockWall'), ...each('guardTower'), 
   ...each('containers'),
   ...each('stalinTower'),
+  ...each('schoolH'),
+  preset('whiteHouse'),
+  preset('ostankino'),
+  preset('rt64'),
+  ...each('monument'),
+  ...each('moscowCity'),
   ...each('dacha'),
   ...each('military'),
   ...each('zoneNpp'),

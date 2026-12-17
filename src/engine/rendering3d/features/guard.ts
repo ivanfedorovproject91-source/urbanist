@@ -82,13 +82,21 @@ export function guardTower(p: Pen, o: FeatureObject): void {
     p.beam([x * 1.3, y * 1.3, H + 1.1], [x2 * 1.3, y2 * 1.3, H + 1.1], 0.08, c);
     p.beam([x * 1.3, y * 1.3, H], [x * 1.3, y * 1.3, H + 2.4], 0.1, c);
   });
-  p.box(0, 0, H, 4, 4, 0.16, c, wood ? 'concrete' : 'metal', 1);
+  p.box(0, 0, H, 4, 4, 0.16, c, wood ? 'concrete' : 'metal', 1, true);
+  legs.forEach(([x, y], i) => {
+    const [x2, y2] = legs[(i + 1) % 4];
+    p.box(x, y, 0, 0.6, 0.6, 0.25, 0x8a8880, 'concrete', 1); // бетонный башмак
+    for (let z = H / 3; z <= H + 0.01; z += H / 3) p.beam([x, y, z - 0.05], [x2, y2, z - 0.05], 0.12, c); // пояса жёсткости
+    p.beam([x, y, H - 1.2], [x * 1.3, y * 1.3, H], 0.12, c); // подкос площадки
+    p.beam([x * 1.3, y * 1.3, H + 0.6], [x2 * 1.3, y2 * 1.3, H + 0.6], 0.06, c); // средний поручень
+    p.beam([x * 1.3, y * 1.3, H + 0.08], [x2 * 1.3, y2 * 1.3, H + 0.08], 0.14, c); // край настила
+  });
   // кабина с остеклением и шатровой крышей
   const cab = wood ? 0x8b6a47 : GREEN;
   p.box(0, 0, H + 0.16, 2.6, 2.6, 1, cab, 'metal', 1);
   p.box(0, 0, H + 1.16, 2.5, 2.5, 0.8, GLASS);
   for (const [x, y] of legs) p.beam([x * 0.85, y * 0.85, H + 1.1], [x * 0.85, y * 0.85, H + 2.2], 0.12, cab);
-  p.box(0, 0, H + 1.96, 3.4, 3.4, 0.18, STEEL, 'metal', 1);
+  p.box(0, 0, H + 1.96, 3.4, 3.4, 0.18, STEEL, 'metal', 1, true);
   p.tube([0, 0, H + 2.14], [0, 0, H + 3], 2.1, 0.1, STEEL, 4, true, 'metal');
   p.box(1.5, -1.5, H + 1.2, 0.4, 0.4, 0.35, WHITE, 'metal', 1);
   // лестница

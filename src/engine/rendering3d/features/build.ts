@@ -3,6 +3,13 @@ import * as army from './military';
 import * as country from './dacha';
 import * as stalin from './stalin';
 import * as stacks from './containers';
+import * as extras from './extras';
+import * as landmarks from './landmarks';
+import { moscowCity } from './moscowCity';
+import * as obj2 from './objects2';
+import { rt64 } from './rt64';
+import { monument } from './monuments';
+import { kgPavilion, schoolH } from './schools';
 import * as guard from './guard';
 import { featureAxis, shapeOf } from '@/modules/features/feature';
 import { treeRowSpots } from '@/modules/features/scatter';
@@ -44,6 +51,19 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   domino: (p) => yard.domino(p),
   gazebo: yard.gazebo,
   flowerbed: yard.flowerbed,
+  flowers: extras.flowers,
+  ostankino: landmarks.ostankino,
+  moscowCity,
+  rt64,
+  monument,
+  schoolH,
+  kgPavilion,
+  well: obj2.well, manhole: obj2.manhole, gate: obj2.gate, house16: obj2.house16,
+  billboard: extras.billboard,
+  whiteHouse: landmarks.whiteHouse,
+  newYearTree: extras.newYearTree,
+  yardExtra: extras.yardExtra,
+  roadSign: extras.roadSign,
   trash: street.trash,
   rakushka: yard.rakushka,
   garageRow: street.garageRow,
@@ -131,7 +151,15 @@ export function buildFeature(o: FeatureObject): FeatureScene {
   const origin = originOf(o);
   if (shapeOf(o) === 'point') {
     if (o.type === 'tree') scene.trees.push({ species: o.variant, x: 0, y: 0, z: 0, height: o.height, crown: o.length, rot: (o.seed % 628) / 100, tone: ((o.seed >> 8) % 100) / 100 });
-    else POINT[o.type]?.(pen, o);
+    else {
+      try { POINT[o.type]?.(pen, o); } catch (e) { console.error('Не удалось построить объект', o.type, o.variant, e); }
+    }
+    // у достопримечательностей и новых объектов нет «фонарей» у земли и световых пятен вокруг
+    if (['moscowCity', 'stalinTower', 'ostankino', 'whiteHouse', 'rt64', 'monument', 'schoolH', 'kgPavilion', 'newYearTree', 'billboard'].includes(o.type) || o.variant === 'shawarma') {
+      scene.lights = scene.lights.filter((l) => l.z > 6 || l.r < 1);
+      for (const l of scene.lights) l.air = true;
+    }
+    if (o.signLight && o.type !== 'moscowCity') for (const s of scene.signs) { s.light = o.signLight; s.lightColor = o.signLightColor; }
     return scene;
   }
   const axis = featureAxis(o).map((p) => ({ x: p.x - origin.x, y: p.y - origin.y }));

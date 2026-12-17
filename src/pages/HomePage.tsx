@@ -10,7 +10,8 @@ import { CityForm } from '@/components/CityForm';
 import { fmt, useT } from '@/i18n/ru';
 import { createProject } from '@/modules/city/createProject';
 import { projectRepository, type ProjectSummary } from '@/modules/save/projectRepository';
-import { createSyntheticProject } from '@/modules/city/syntheticProject';
+import { NewsBlock } from '@/components/NewsBlock';
+import { AdminEntry } from '@/components/admin/AdminPanel';
 import { exportProjectToFile, importProjectText } from '@/modules/save/exchangeStorage';
 import { useCloudStore } from '@/stores/cloudStore';
 import { useEditorStore } from '@/stores/editorStore';
@@ -60,18 +61,6 @@ export function HomePage() {
     }
   };
 
-  const [building, setBuilding] = useState(false);
-  const makeSynthetic = async (count: number) => {
-    if (!window.confirm(fmt(t.home.syntheticConfirm, { n: count.toLocaleString('ru-RU') }))) return;
-    setBuilding(true); setError(null); setInfo(null);
-    try {
-      const id = await createSyntheticProject(count);
-      navigate(`/project/${id}?perf=1`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось создать тестовый город');
-      setBuilding(false);
-    }
-  };
 
   const exportOne = async (p: ProjectSummary) => {
     setInfo(null);
@@ -157,18 +146,8 @@ export function HomePage() {
         </ul>
         <p className="mt-4 text-[12px] text-ink-400">{t.home.localNote}</p>
 
-        <details className="mt-6 rounded border border-ink-700 p-3">
-          <summary className="cursor-pointer text-ink-300">{t.home.perfTitle}</summary>
-          <p className="mt-2 text-[12px] text-ink-400">{t.home.perfNote}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {[5000, 20000, 50000].map((n) => (
-              <button key={n} disabled={building} onClick={() => void makeSynthetic(n)} className="rounded border border-ink-600 px-3 py-1.5 hover:bg-ink-700 disabled:text-ink-500">
-                {n.toLocaleString('ru-RU')}
-              </button>
-            ))}
-          </div>
-          {building && <p className="mt-2 text-[12px] text-ink-300">{t.home.perfBuilding}</p>}
-        </details>
+        <AdminEntry />
+        <NewsBlock />
 
         <Profile localIds={new Set((projects ?? []).map((p) => p.id))} onChanged={() => void reload()} />
         <Leaderboard />

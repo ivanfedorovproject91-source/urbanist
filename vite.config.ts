@@ -9,6 +9,8 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 export default defineConfig({
   base,
   plugins: [react()],
+  // Всегда один адрес: города хранятся в браузере отдельно для каждого порта.
+  server: { port: 5173, strictPort: true },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

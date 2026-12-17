@@ -196,6 +196,14 @@ export interface FeatureObject extends Lifecycle {
   sign: string;
   /** Второй цвет (вывеска, отделка); '' — по умолчанию. */
   accent: string;
+  /** Подсветка вывески ночью: '' | backlight | neon | letters. */
+  signLight: string;
+  signLightColor: string;
+  /** Картинка игрока на тыльной стороне рекламного щита (JPEG, data-URL). */
+  adImage: string;
+  adZoom: number;
+  adX: number;
+  adY: number;
   /** Вид крыши у зданий-объектов; '' — по умолчанию для варианта. */
   roof: string;
   /** Глухие стены: перечень сторон через запятую. */

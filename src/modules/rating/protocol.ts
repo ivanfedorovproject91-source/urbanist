@@ -25,6 +25,8 @@ export interface LeaderRow {
   green: number;
   buildings: number;
   updatedAt: string;
+  /** У автора активный премиум: строка выделяется жёлтым. */
+  premium?: boolean;
 }
 
 export interface TopResponse {
@@ -73,6 +75,7 @@ export interface MyCity {
 
 export interface MeResponse {
   name: string;
+  premium?: boolean;
   cities: MyCity[];
   /** Запросы и правки, ждущие моего решения. */
   incoming: AccessRequest[];

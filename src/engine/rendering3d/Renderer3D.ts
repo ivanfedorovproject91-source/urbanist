@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Atmosphere } from './Atmosphere';
+import { Atmosphere, ANIM, CLOCK } from './Atmosphere';
 import { Drifts } from './Drifts';
 import { gridLines, gridSpec } from '@/engine/grid/grid';
 import { cameraPose, FOV_DEG } from '@/engine/camera/orbit';
@@ -187,6 +187,8 @@ export class Renderer3D {
       if (this.voxels?.step()) this.dirty = true;
       if (this.play) this.dirty = true;
       if (this.atmo.tick(performance.now())) this.dirty = true;
+      CLOCK.value = performance.now() / 1000;
+      if (ANIM.on || ANIM.active.size > 0) { ANIM.on = false; this.dirty = true; } // экраны и картинки на щитах перерисовываются, пока в кадре
       if (this.dirty) { this.dirty = false; this.render(); }
       this.raf = requestAnimationFrame(loop);
     };

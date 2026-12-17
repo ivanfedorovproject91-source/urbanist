@@ -18,7 +18,7 @@ import { columnKey } from './world';
 const SOLID_FEATURES = new Set<FeatureType>([
   'garage', 'garageRow', 'garageCoop', 'rakushka', 'kiosk', 'shop', 'mall', 'fastfood', 'service', 'railStation',
   'icePalace', 'izba', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
-  'pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneNpp', 'checkpoint', 'blockWall', 'stalinTower', 'dacha', 'military', 'guardTower', 'containers',
+  'pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneNpp', 'checkpoint', 'blockWall', 'stalinTower', 'dacha', 'military', 'guardTower', 'containers', 'ostankino', 'whiteHouse', 'moscowCity', 'rt64', 'house16', 'monument', 'schoolH',
 ]);
 
 /** Площадные и линейные объекты без собственной поверхности на земле — под ними копать можно. */

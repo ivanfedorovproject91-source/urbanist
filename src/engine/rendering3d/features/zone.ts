@@ -416,7 +416,6 @@ export function zoneHouse1(p: Pen, o: FeatureObject): void {
     p.tube([0, -0.5, H + dz + rad], [0, -0.62, H + dz + rad], rad * 0.78, rad * 0.78, shade(emblem, 0.28), 28, true);
     p.tube([0, -0.62, H + dz + rad], [0, -0.74, H + dz + rad], rad * 0.46, rad * 0.46, shade(emblem, -0.2), 20, true);
   }
-  overgrow(p, [[-L / 2 + 2, -W / 2 - 0.2, 0.05], [L / 2 - 3, -W / 2 - 0.2, 0.05], [L * 0.15, W / 2 + 0.3, 0.05], [-L * 0.3, W / 2 + 0.3, 0.05]], ['poplar', 'birch', 'bush', 'poplar'], r, 4, 12);
   p.shadow(0, 0, L / 2 + 1, W / 2 + 1, 0.055);
 }
 
@@ -457,7 +456,6 @@ export function zoneSlab(p: Pen, o: FeatureObject): void {
   p.box(-L * 0.3, 0, H, 5, W * 0.5, 2.6, shade(wall, -0.06), 'concrete', 2);
   p.box(L * 0.25, 0, H, 4, W * 0.5, 2.4, shade(wall, -0.06), 'concrete', 2);
   p.tube([L * 0.38, 0, H], [L * 0.38, 0, H + 9], 0.12, 0.05, 0x6f7479, 6, false, 'metal');
-  overgrow(p, [[-L / 2 + 4, -W / 2 - 0.3, 0.05], [L * 0.1, -W / 2 - 0.3, 0.05], [L / 2 - 5, W / 2 + 0.3, 0.05], [-L * 0.1, W / 2 + 0.3, 0.05]], ['poplar', 'birch', 'bush', 'maple'], r, 4, 11);
   p.shadow(0, 0, L / 2 + 1, W / 2 + 1, 0.055);
 }
 
@@ -473,7 +471,6 @@ export function zoneRuin(p: Pen, o: FeatureObject): void {
   const podH = low ? H : clamp(H * 0.16, 3.6, 5);
   const floors = low ? 0 : clamp(Math.round((H - podH) / 2.8), 1, 24);
   const floorH = floors > 0 ? (H - podH) / floors : 0;
-  const trees: Array<[number, number, number]> = [];
 
   if (!low) {
     p.box(0, 0, podH, L, W, H - podH, wall, 'panel', 3);
@@ -517,14 +514,11 @@ export function zoneRuin(p: Pen, o: FeatureObject): void {
       continue;
     }
     if (!blank.has(side)) {
-      loggias(q, len, podH, floors, floorH, r, 0.55, side === 'front' ? trees : undefined);
+      loggias(q, len, podH, floors, floorH, r, 0.55);
     }
     streaks(q, len, podH, H, wall, r, clamp(Math.round(len / 3.5), 3, 18));
     patches(q, len, podH, H - 1, r, clamp(Math.round(len / 8), 3, 12));
   }
-  for (let i = 0; i < 5; i++) trees.push([-L / 2 + 3 + r() * (L - 6), -W / 2 - 0.8 - r(), 0.05]);
-  if (!low) for (let i = 0; i < 3; i++) trees.push([-L / 2 + 4 + r() * (L - 8), -W / 2 + 1 + r() * (W - 2), H + 0.02]);
-  overgrow(p, trees.map(([x, y, z]) => [x, clamp(y, -W / 2 - 2, W / 2), z] as [number, number, number]), ['birch', 'poplar', 'bush', 'maple'], r, 2, 6);
   // груды обвалившегося кирпича
   for (let i = 0; i < 4; i++) p.box(-L / 2 + 3 + r() * (L - 6), -W / 2 - 1.4 - r() * 0.6, 0.04, 1.6 + r() * 1.5, 1 + r(), 0.35 + r() * 0.3, shade(BRICK, (r() - 0.5) * 0.2), 'brick', 1.2);
   p.shadow(0, 0, L / 2 + 1, W / 2 + 1, 0.055);

@@ -13,7 +13,7 @@ import { isFeatureType, specOf, type FeaturePreset, type FeatureShape, type NumK
 export const FEATURE_LIMITS = { maxPoints: 2000, coordMax: 1_000_000 } as const;
 const NUM_KEYS: NumKey[] = ['height', 'length', 'width', 'spacing', 'density', 'beach', 'tiers'];
 /** Пределы параметров, для которых у типа нет редактируемого поля. */
-const HARD: Record<NumKey, [number, number]> = { height: [0.1, 600], length: [0.2, 600], width: [0.1, 600], spacing: [0.5, 1000], density: [0.02, 1], beach: [0, 100], tiers: [1, 4] };
+const HARD: Record<NumKey, [number, number]> = { height: [0.1, 600], length: [0.2, 600], width: [0.1, 600], spacing: [0.5, 1000], density: [0.02, 1], beach: [0, 100], tiers: [1, 6] };
 
 const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 
@@ -85,6 +85,10 @@ export function sanitizeFeaturePatch(o: FeatureObject, p: Partial<FeatureObject>
   if (out.name !== undefined) out.name = out.name.trim().slice(0, 120) || o.name;
   if (out.color !== undefined && out.color !== '' && !isColor(out.color)) delete out.color;
   if (out.sign !== undefined) out.sign = cleanSign(out.sign);
+  if (out.adImage !== undefined) out.adImage = cleanAd(out.adImage);
+  if (out.adZoom !== undefined) out.adZoom = clampNum(out.adZoom, 0.2, 5, 1);
+  if (out.adX !== undefined) out.adX = clampNum(out.adX, -1.5, 1.5, 0);
+  if (out.adY !== undefined) out.adY = clampNum(out.adY, -1.5, 1.5, 0);
   if (out.accent !== undefined && out.accent !== '' && !isColor(out.accent)) delete out.accent;
   if (out.roof !== undefined) out.roof = cleanRoof(o.type, out.roof);
   if (out.blank !== undefined) out.blank = s.walls ? cleanBlankWalls(String(out.blank).split(',')).join(',') : '';
@@ -93,6 +97,10 @@ export function sanitizeFeaturePatch(o: FeatureObject, p: Partial<FeatureObject>
 }
 
 export const MAX_SIGN = 48;
+/** Картинка щита: только JPEG в data-URL и не больше ~100 КБ, чтобы город оставался лёгким для рейтинга. */
+export const MAX_AD_CHARS = 100_000;
+const cleanAd = (v: unknown): string => (typeof v === 'string' && v.length <= MAX_AD_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '');
+const clampNum = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const cleanSign = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX_SIGN) : '');
 const cleanRoof = (type: FeatureObject['type'], v: unknown): string => (typeof v === 'string' && specOf(type).roofs?.some((r) => r.id === v) ? v : '');
 
@@ -209,6 +217,12 @@ export function parseFeature(raw: unknown, projectId: string): FeatureObject | n
     color: isColor(raw.color) ? raw.color : '',
     sign: typeof raw.sign === 'string' ? cleanSign(raw.sign) : base.sign,
     accent: isColor(raw.accent) ? raw.accent : '',
+    signLight: ['backlight', 'neon', 'letters'].includes(raw.signLight as string) ? (raw.signLight as string) : '',
+    signLightColor: isColor(raw.signLightColor) ? raw.signLightColor : '',
+    adImage: cleanAd(raw.adImage),
+    adZoom: clampNum(raw.adZoom, 0.2, 5, 1),
+    adX: clampNum(raw.adX, -1.5, 1.5, 0),
+    adY: clampNum(raw.adY, -1.5, 1.5, 0),
     roof: cleanRoof(type, raw.roof),
     blank: s.walls && typeof raw.blank === 'string' ? cleanBlankWalls(raw.blank.split(',')).join(',') : '',
     seed: typeof raw.seed === 'number' && Number.isFinite(raw.seed) ? raw.seed >>> 0 : seedOf(raw.id),

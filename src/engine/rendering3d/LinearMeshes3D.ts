@@ -10,6 +10,30 @@ const SURFACE: Record<RoadSurface, number> = { asphalt: 0x3b3f44, concrete: 0x6a
 const COLORS = { sidewalk: 0x5b6067, median: 0x4a5a46, ballast: 0x6c6a66, rail: 0xb9bec3, bridge: 0x9aa0a6 };
 const BRIDGE_HEIGHT = 6; // м над землёй
 const RAIL_WIDTH = 0.14; // м
+const SLEEPER_STEP = 0.6; // м между осями шпал
+const SLEEPER_WIDTH = 0.26; // м
+
+/** Шпалы поперёк оси пути: прямоугольники с равным шагом по всей длине линии. */
+function sleeperTriangles(pts: { x: number; y: number }[], length: number, closed: boolean): number[] {
+  const t: number[] = [];
+  const line = closed && pts.length > 2 ? [...pts, pts[0]] : pts;
+  let next = SLEEPER_STEP / 2;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]; const b = line[i];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1e-6) continue;
+    const ux = (b.x - a.x) / len; const uy = (b.y - a.y) / len;
+    const hx = -uy * length / 2; const hy = ux * length / 2;
+    const wx = ux * SLEEPER_WIDTH / 2; const wy = uy * SLEEPER_WIDTH / 2;
+    for (; next <= len; next += SLEEPER_STEP) {
+      const x = a.x + ux * next; const y = a.y + uy * next;
+      const p = [x - wx - hx, y - wy - hy, x + wx - hx, y + wy - hy, x + wx + hx, y + wy + hy, x - wx + hx, y - wy + hy];
+      t.push(p[0], p[1], p[2], p[3], p[4], p[5], p[0], p[1], p[4], p[5], p[6], p[7]);
+    }
+    next -= len;
+  }
+  return t;
+}
 
 /**
  * Дороги и пути в 3D: плоские поверхности из тех же осей и ширин, что и в 2D (покрытие, тротуары,
@@ -144,7 +168,9 @@ export class LinearMeshes3D {
       return;
     }
     const half = o.gauge / 2000;
+    const tie = o.sleepers === 'wood' ? 0x4a3a2c : 0x9d9a92;
     for (const tr of trackCenterlines(o)) {
+      add(rails, this.mesh(sleeperTriangles(tr, o.gauge / 1000 + 1.15, false), 0.11, tie, 2));
       add(root, this.mesh(bandTriangles(tr, BALLAST_WIDTH), 0.08, COLORS.ballast, 1));
       for (const s of [1, -1]) add(rails, this.mesh(bandTriangles(offsetPolyline(tr, s * half), RAIL_WIDTH, false, 4), 0.14, COLORS.rail, 3));
     }

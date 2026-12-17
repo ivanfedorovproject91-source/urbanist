@@ -33,7 +33,13 @@ function sheetStore(): Store {
       sheet.setFrozenRows(1);
     }
     const values: Cell[][] = sheet.getDataRange().getValues();
-    const header = values[0].map(String);
+    let header = values[0].map(String);
+    // новые столбцы дописываются справа: существующие данные не затрагиваются
+    const missing = TABLES[table].filter((h) => !header.includes(h));
+    if (missing.length) {
+      sheet.getRange(1, header.length + 1, 1, missing.length).setValues([[...missing]]);
+      header = [...header, ...missing];
+    }
     const rows = values.slice(1).map((line) => Object.fromEntries(header.map((h, i) => [h, line[i]])) as Row);
     t = { sheet, header, rows };
     cache.set(table, t);
@@ -98,6 +104,8 @@ function deps(): ServerDeps {
       telegramBotToken: props.getProperty('TELEGRAM_BOT_TOKEN') || undefined,
       vkSecureKey: props.getProperty('VK_SECURE_KEY') || undefined,
       vkAppId: props.getProperty('VK_APP_ID') || undefined,
+      // по умолчанию — Telegram владельца проекта; свои значения можно задать свойством ADMIN_IDS (через запятую)
+      adminIds: (props.getProperty('ADMIN_IDS') || 'tg:495666166').split(',').map((s: string) => s.trim()).filter(Boolean),
     },
     now: () => Date.now(),
     uuid: () => Utilities.getUuid(),

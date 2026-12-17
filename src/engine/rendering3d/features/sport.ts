@@ -121,14 +121,44 @@ export function yardField(p: Pen, o: FeatureObject): void {
   const post = v === 'turf' ? 0x2f5a46 : v === 'boards' ? 0x4d5357 : 0x7d5a45;
   if (v === 'boards') {
     const bh = 1.2;
-    const wood = 0x93693f;
+    const wood = 0x7b6a58;
     const board = (x0: number, y0: number, x1: number, y1: number): void => {
       const len = Math.hypot(x1 - x0, y1 - y0);
       const q = p.at((x0 + x1) / 2, (y0 + y1) / 2, (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI);
-      for (let k = 0; k < 6; k++) q.box(0, 0, 0.06 + k * (bh / 6), len, 0.07, bh / 6 - 0.025, shade(wood, ((k + o.seed) % 3 - 1) * 0.08));
+      for (let k = 0; k < 6; k++) {
+        // доски секциями: облезлая краска разного тона, кое-где выбиты
+        const n = Math.max(1, Math.round(len / 2.4)); const w = len / n;
+        for (let i = 0; i < n; i++) {
+          if (r() < 0.05 && k > 1) continue;
+          const paint = r() < 0.4 ? [0x55707c, 0x5f7258, 0x8a4f3f][(k < 3 ? 0 : 1) + (i % 2)] : wood;
+          q.box(-len / 2 + w * (i + 0.5), 0, 0.06 + k * (bh / 6), w - 0.03, 0.07, bh / 6 - 0.025, shade(paint, (r() - 0.5) * 0.3));
+        }
+      }
       q.box(0, 0, bh + 0.06, len + 0.05, 0.14, 0.07, 0x4c6f8c);
       for (let u = -len / 2; u <= len / 2 + 0.01; u += len / Math.max(1, Math.round(len / 2.4))) q.box(u, 0.06, 0, 0.1, 0.1, bh + 0.1, DARK);
     };
+    // заплатки и трещины на площадке
+    for (let i = 0; i < 22; i++) {
+      const x = (r() - 0.5) * (L - 3); const y = (r() - 0.5) * (W - 2); const s = 0.3 + r() * 1.2;
+      p.quad([x - s, y - s * 0.4, 0.062], [x + s * 0.7, y - s * 0.5, 0.062], [x + s, y + s * 0.3, 0.062], [x - s * 0.6, y + s * 0.5, 0.062], r() < 0.25 ? 0x5f6b3e : 0x66645f);
+    }
+    // баскетбольные щиты с ржавыми стойками
+    for (const s of [-1, 1]) {
+      const x = s * (a - 0.5);
+      p.beam([x, 1.8, 0], [x, 1.8, 3.4], 0.14, 0x7a4b32);
+      p.box(x - s * 0.25, 1.8, 2.9, 0.08, 1.6, 1.0, 0xb9b4a6, 'solid', 0, true);
+      for (let k = 0; k < 10; k++) {
+        const t = (k / 10) * Math.PI * 2; const u = ((k + 1) / 10) * Math.PI * 2; const cx = x - s * 0.55;
+        p.beam([cx + Math.cos(t) * 0.23, 1.8 + Math.sin(t) * 0.23, 3.05], [cx + Math.cos(u) * 0.23, 1.8 + Math.sin(u) * 0.23, 3.05], 0.035, 0xa8482a);
+      }
+    }
+    // мини-трибуна: три облезлые лавки ступенями
+    const tl = Math.min(14, L * 0.6);
+    for (let i = 0; i < 3; i++) {
+      const y = b + 0.5 + i * 0.6; const z = 0.4 + i * 0.35;
+      p.box(0, y, z, tl, 0.34, 0.07, shade(0x7b6a58, (r() - 0.5) * 0.3), 'solid', 0, true);
+      for (let x = -tl / 2; x <= tl / 2 + 0.01; x += tl / 5) p.box(x, y, 0, 0.1, 0.1, z, 0x5a4438);
+    }
     board(-a, b, a, b); board(a, -b, a, b); board(-a, -b, -a, b); board(-a, -b, -gate / 2, -b); board(gate / 2, -b, a, -b);
     for (const s of [-1, 1]) if (H > bh + 0.5) {
       mesh(p, [s * a, -b], [s * a, b], bh + 0.1, H - bh, post);
@@ -149,8 +179,8 @@ export function yardField(p: Pen, o: FeatureObject): void {
     p.box(0, -b, 2.5, sw + 0.2, 0.08, 0.75, 0x2c5b8a, 'solid', 0, true);
     p.sign(0, -b - 0.055, 2.875, sw, 0.55, o.sign, '#ffffff');
   }
-  // лавки за бровкой
-  for (const x of [-L * 0.28, L * 0.28]) {
+  // лавки за бровкой (в «коробке» вместо них трибуна)
+  for (const x of v === 'boards' ? [] : [-L * 0.28, L * 0.28]) {
     p.box(x, b + 0.55, 0.4, 3, 0.35, 0.07, 0x8c6a45);
     for (const s of [-1.3, 1.3]) p.box(x + s, b + 0.55, 0, 0.12, 0.3, 0.4, DARK);
   }

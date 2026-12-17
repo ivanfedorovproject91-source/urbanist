@@ -15,6 +15,8 @@ export interface AuthConfig {
   telegramBotToken?: string;
   vkSecureKey?: string;
   vkAppId?: string;
+  /** Кто может открывать админ-панель: идентификаторы вида tg:123456. */
+  adminIds?: string[];
 }
 
 export class ApiError extends Error {

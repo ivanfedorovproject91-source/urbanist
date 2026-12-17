@@ -402,7 +402,7 @@ var UrbanistServer = (() => {
   var cleanBlankCells = (v) => Array.isArray(v) ? [...new Set(v.filter((c) => typeof c === "string" && CELL.test(c)))].slice(0, MAX_BLANK_CELLS) : [];
 
   // src/modules/features/catalog.ts
-  var P = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: "", sign: "", accent: "", roof: "", blank: "" };
+  var P = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: "", sign: "", accent: "", roof: "", blank: "", signLight: "", signLightColor: "", adImage: "", adZoom: 1, adX: 0, adY: 0 };
   var f = (label, min, max) => ({ label, min, max });
   var height = (min, max, label = "Высота, м") => f(label, min, max);
   var spec2 = (s2) => {
@@ -652,12 +652,84 @@ var UrbanistServer = (() => {
     rocket: point("Горка-ракета", "yards", "yard", [3, 3, 6], { h: [3, 12] }),
     climber: point("Лестница-дуга", "yards", "yard", [4, 1.2, 2.2], { l: [2, 12] }),
     workout: point("Турники и брусья", "yards", "yard", [7, 3, 2.5], { l: [3, 30] }),
-    hockey: point("Хоккейная коробка", "yards", "yard", [40, 20, 1.2], { l: [16, 70], w: [9, 35] }),
+    hockey: point("Советская дворовая «коробка»", "yards", "yard", [40, 20, 1.2], { l: [16, 70], w: [9, 35] }),
     bench: point("Скамейка", "yards", "yard", [1.8, 0.7, 0.9], { l: [1.2, 40] }),
     carpetRack: point("Стойка для выбивания ковров", "yards", "yard", [3, 0.4, 1.9], { l: [1.5, 10] }),
     laundry: point("Столбы для сушки белья", "yards", "yard", [8, 3, 2.1], { l: [3, 30] }),
     domino: point("Стол для домино", "yards", "yard", [2.4, 2.2, 0.8]),
     gazebo: point("Беседка", "yards", "yard", [4, 4, 3], { l: [2.5, 10], w: [2.5, 10] }),
+    flowers: point("Цветы (аллея)", "yards", "yard", [8, 1, 0.4], { l: [1, 80], w: [0.4, 6], h: [0.2, 0.7] }, { hasColor: true, colorLabel: "Цвет цветов" }),
+    yardExtra: point("Дворовый инвентарь", "yards", "yard", [3, 2, 1], {}, { variantLabel: "Предмет", variants: [
+      { id: "pingpong", name: "Теннисный стол" },
+      { id: "table", name: "Стол с лавками" },
+      { id: "pump", name: "Водяная колонка" },
+      { id: "bikes", name: "Велопарковка" }
+    ] }),
+    roadSign: point("Дорожный знак", "yards", "yard", [0.8, 0.8, 2.6], {}, { variantLabel: "Знак", variants: [
+      { id: "main", name: "Главная дорога" },
+      { id: "yield", name: "Уступите дорогу" },
+      { id: "stop", name: "Стоп" },
+      { id: "noentry", name: "Въезд запрещён" },
+      { id: "limit40", name: "Ограничение 40" },
+      { id: "crossing", name: "Пешеходный переход" },
+      { id: "parking", name: "Парковка" }
+    ] }),
+    newYearTree: point("Новогодняя ёлка", "yards", "yard", [6, 6, 12], { h: [4, 40] }),
+    ostankino: point("Останкинская телебашня", "structures", "towers", [70, 70, 540], { h: [135, 540] }, { signLabel: "Бегущая строка на экране", defaults: { length: 70, width: 70, height: 540, sign: "URBANIST" }, note: "Декоративный объект." }),
+    whiteHouse: point("Белый дом", "structures", "public", [170, 110, 124], {}, { signLabel: "Надпись на фасаде", defaults: { length: 170, width: 110, height: 124, sign: "ДОМ ПРАВЛЕНИЯ URBANIST" }, note: "Декоративный объект: население не считается." }),
+    moscowCity: point("Башня «Москва-Сити»", "structures", "public", [80, 55, 246], {}, { signLabel: "Надпись на «Федерации»", defaults: { length: 80, width: 55, height: 246, sign: "URBANIST", signLight: "letters" }, variantLabel: "Башня", variants: [
+      { id: "evolution", name: "Башня «Эволюция»" },
+      { id: "federation", name: "Башни «Федерация»", set: { height: 374 } },
+      { id: "mercury", name: "Башня «Меркурий»", set: { height: 339 } },
+      { id: "oko", name: "Башни «ОКО»", set: { height: 354 } },
+      { id: "capitals", name: "Башни «Город Столиц»", set: { height: 302, length: 90 } },
+      { id: "eurasia", name: "Башня «Евразия»", set: { height: 309 } },
+      { id: "neva", name: "Башни Neva Towers", set: { height: 345, length: 90 } },
+      { id: "city", name: "«Москва-Сити»: весь комплекс", set: { length: 450, width: 210, height: 374 } }
+    ], note: "Декоративный объект: население не считается." }),
+    rt64: point("Радиотелескоп РТ-64", "structures", "towers", [64, 64, 79], {}, { note: "Декоративный объект." }),
+    monument: point("Памятник", "structures", "public", [9, 9, 11], {}, { variantLabel: "Памятник", variants: [
+      { id: "lenin", name: "Памятник Ленину" },
+      { id: "pushkin", name: "Памятник Пушкину" },
+      { id: "gagarin", name: "Памятник Гагарину", set: { length: 14, width: 14, height: 43 } },
+      { id: "worker", name: "«Рабочий и колхозница»", set: { length: 26, width: 18, height: 60 } },
+      { id: "motherland", name: "«Родина-мать зовёт!»", set: { length: 60, width: 60, height: 92 } }
+    ], note: "Декоративный объект." }),
+    schoolH: point("Школа и детский сад «Н»", "structures", "public", [60, 42, 11], {}, {
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      signLabel: "Надпись у входа",
+      variantLabel: "Здание",
+      defaults: { length: 60, width: 42, height: 11, tiers: 3, sign: "Школа №21" },
+      fields: { length: f("Длина, м", 36, 110), width: f("Ширина, м", 24, 80), tiers: f("Этажей", 2, 6) },
+      variants: [
+        { id: "school", name: "Школа типовая «Н»", set: { length: 60, width: 42, tiers: 3, sign: "Школа №21" } },
+        { id: "kindergarten", name: "Детский сад «Н»", set: { length: 46, width: 34, tiers: 2, sign: "Детский сад №7" } },
+        { id: "panel", name: "Старая панельная школа «Н»", set: { length: 60, width: 42, tiers: 3, sign: "Школа №3" } }
+      ],
+      note: "Декоративный объект: население не считается."
+    }),
+    kgPavilion: point("Павильон детского сада (советский)", "yards", "yard", [7, 4, 3], {}, { hasColor: true, colorLabel: "Цвет краски" }),
+    billboard: point("Рекламный щит", "yards", "yard", [8, 1.2, 10], { l: [5, 14] }, { note: "С одной стороны щит всегда показывает проект URBANIST, с другой — вашу картинку." }),
+    well: point("Колодец деревенский", "yards", "yard", [2.2, 2.2, 3.2], {}),
+    manhole: point("Люк", "yards", "yard", [1, 0.8, 0.12], {}, { variantLabel: "Вид", variants: [
+      { id: "round", name: "Люк чугунный круглый", set: { length: 0.9, width: 0.9 } },
+      { id: "hatch", name: "Люк прямоугольный", set: { length: 1, width: 0.75 } },
+      { id: "grate", name: "Ливнёвка (решётка)", set: { length: 0.8, width: 0.55 } }
+    ] }),
+    gate: point("Ворота", "yards", "fences", [4.5, 0.6, 2.4], { l: [2, 16], h: [1, 7] }, { variantLabel: "Вид ворот", variants: [
+      { id: "swing", name: "Классические кованые (школы, дворы)" },
+      { id: "industrial", name: "Промышленные стальные (заводы)", set: { length: 6, height: 3.2 } },
+      { id: "sliding", name: "Откатные" },
+      { id: "wood", name: "Деревянные сельские" }
+    ] }),
+    house16: point("Дом 16 этажей (панельная башня)", "yards", "residential", [36, 13, 46], { l: [24, 60], w: [11, 16] }, {
+      hasColor: true,
+      colorLabel: "Цвет панелей",
+      defaults: { length: 36, width: 13, height: 46, tiers: 16 },
+      fields: { length: f("Длина, м", 24, 60), width: f("Ширина, м", 11, 16), tiers: f("Этажей", 5, 25) },
+      note: "Декоративный объект: население не считается."
+    }),
     flowerbed: point("Клумба из покрышек", "yards", "yard", [4, 2, 0.6], { l: [1.5, 20], w: [1, 8] }),
     trash: point("Дворовая помойка", "yards", "yard", [9, 3.6, 1.8], { l: [3, 30] }, {
       variantLabel: "Вид",
@@ -873,14 +945,14 @@ var UrbanistServer = (() => {
       accentLabel: "Цвет полос трубы",
       note: "Длинный машинный зал, реакторный блок, красно-белая труба (в два с лишним раза выше здания), галереи, резервуары и открытое распредустройство."
     }),
-    car: point("Легковой автомобиль", "yards", "yard", [4.2, 1.75, 1.5], {}, {
+    car: point("Автомобиль", "yards", "transport", [4.2, 1.75, 1.5], {}, {
       hasColor: true,
       variantLabel: "Кузов",
       variants: [
-        { id: "sedan", name: "Седан", set: { length: 4.2, width: 1.75, height: 1.45 } },
-        { id: "hatch", name: "Хэтчбек", set: { length: 3.9, width: 1.72, height: 1.5 } },
-        { id: "van", name: "Микроавтобус", set: { length: 4.9, width: 2, height: 2.2 } },
-        { id: "bus", name: "Автобус", set: { length: 11, width: 2.5, height: 3 } },
+        { id: "sedan", name: "ВАЗ-2101 «Копейка»", set: { length: 4.07, width: 1.61, height: 1.44 } },
+        { id: "hatch", name: "ВАЗ-2109 «Девятка»", set: { length: 4, width: 1.65, height: 1.4 } },
+        { id: "van", name: "УАЗ-452 «Буханка»", set: { length: 4.4, width: 1.95, height: 2.1 } },
+        { id: "bus", name: "Автобус ПАЗ («Пазик»)", set: { length: 7, width: 2.5, height: 2.95 } },
         { id: "truck", name: "Грузовик с фургоном", set: { length: 7, width: 2.4, height: 3 } }
       ]
     }),
@@ -1209,6 +1281,16 @@ var UrbanistServer = (() => {
     preset("playgroundSoviet"),
     preset("playgroundModern"),
     ...["sandbox", "mushroom", "swing", "slide", "rocket", "carousel", "climber", "workout", "hockey", "bench", "gazebo", "domino", "carpetRack", "laundry", "flowerbed", "rakushka"].map((t) => preset(t)),
+    preset("newYearTree"),
+    preset("kgPavilion"),
+    preset("billboard"),
+    preset("well"),
+    ...each("manhole"),
+    ...each("gate"),
+    preset("house16"),
+    preset("flowers"),
+    ...each("yardExtra"),
+    ...each("roadSign", (v) => `Знак «${v.name}»`),
     ...each("trash", (v) => v.id === "site" ? v.name : `Помойка: ${v.name.toLowerCase()}`),
     ...each("garage", (v) => `Гараж ${v.name.toLowerCase()}`),
     ...each("garageRow", (v) => `Гаражи ${v.name.toLowerCase()}`),
@@ -1237,6 +1319,12 @@ var UrbanistServer = (() => {
     ...each("guardTower"),
     ...each("containers"),
     ...each("stalinTower"),
+    ...each("schoolH"),
+    preset("whiteHouse"),
+    preset("ostankino"),
+    preset("rt64"),
+    ...each("monument"),
+    ...each("moscowCity"),
     ...each("dacha"),
     ...each("military"),
     ...each("zoneNpp"),
@@ -1270,7 +1358,7 @@ var UrbanistServer = (() => {
   // src/modules/features/feature.ts
   var FEATURE_LIMITS = { maxPoints: 2e3, coordMax: 1e6 };
   var NUM_KEYS = ["height", "length", "width", "spacing", "density", "beach", "tiers"];
-  var HARD = { height: [0.1, 600], length: [0.2, 600], width: [0.1, 600], spacing: [0.5, 1e3], density: [0.02, 1], beach: [0, 100], tiers: [1, 4] };
+  var HARD = { height: [0.1, 600], length: [0.2, 600], width: [0.1, 600], spacing: [0.5, 1e3], density: [0.02, 1], beach: [0, 100], tiers: [1, 6] };
   var clamp2 = (v, min, max) => Math.min(max, Math.max(min, v));
   var shapeOf = (o) => specOf(o.type).shape;
   var minFeaturePoints = (shape) => shape === "area" ? 3 : shape === "line" ? 2 : 1;
@@ -1290,6 +1378,9 @@ var UrbanistServer = (() => {
   }
   var isColor = (v) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
   var MAX_SIGN = 48;
+  var MAX_AD_CHARS = 1e5;
+  var cleanAd = (v) => typeof v === "string" && v.length <= MAX_AD_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : "";
+  var clampNum = (v, lo, hi, d) => typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
   var cleanSign = (v) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_SIGN) : "";
   var cleanRoof = (type, v) => {
     var _a;
@@ -1348,6 +1439,12 @@ var UrbanistServer = (() => {
       color: isColor(raw.color) ? raw.color : "",
       sign: typeof raw.sign === "string" ? cleanSign(raw.sign) : base.sign,
       accent: isColor(raw.accent) ? raw.accent : "",
+      signLight: ["backlight", "neon", "letters"].includes(raw.signLight) ? raw.signLight : "",
+      signLightColor: isColor(raw.signLightColor) ? raw.signLightColor : "",
+      adImage: cleanAd(raw.adImage),
+      adZoom: clampNum(raw.adZoom, 0.2, 5, 1),
+      adX: clampNum(raw.adX, -1.5, 1.5, 0),
+      adY: clampNum(raw.adY, -1.5, 1.5, 0),
       roof: cleanRoof(type, raw.roof),
       blank: s2.walls && typeof raw.blank === "string" ? cleanBlankWalls(raw.blank.split(",")).join(",") : "",
       seed: typeof raw.seed === "number" && Number.isFinite(raw.seed) ? raw.seed >>> 0 : seedOf(raw.id),
@@ -1979,9 +2076,6 @@ var UrbanistServer = (() => {
     };
   }
 
-  // src/modules/rating/protocol.ts
-  var SORTS = ["score", "week", "population", "height", "green"];
-
   // src/modules/rating/base64.ts
   var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   function base64Url(bytes) {
@@ -2076,13 +2170,313 @@ var UrbanistServer = (() => {
     return fail("Неизвестный способ входа");
   }
 
+  // server/admin.ts
+  var str5 = (v) => String(v != null ? v : "");
+  var num = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+  var flag = (v) => v === true || ["1", "true", "да", "TRUE"].includes(str5(v).trim());
+  var AD_MAX_CHARS = 1e5;
+  var NEWS_IMAGE_MAX_CHARS = 22e4;
+  var JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+  var isJpeg = (v, max) => typeof v === "string" && v.length <= max && JPEG.test(v);
+  var adHash = (image) => textHash(image);
+  var text2 = (v, max) => typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, max) : "";
+  var isSuspicious = (c) => num(c.maxHeight) >= 150 && num(c.buildings) < 40;
+  function readSetting(store, key, fallback) {
+    const row = store.all("Settings").find((r) => str5(r.key) === key);
+    return row ? str5(row.value) : fallback;
+  }
+  function writeSetting(store, key, value) {
+    if (store.all("Settings").some((r) => str5(r.key) === key)) store.update("Settings", key, { value });
+    else store.insert("Settings", { key, value });
+  }
+  var premiumActive = (p, nowMs) => !!p && Date.parse(str5(p.premiumUntil)) > nowMs;
+  function publicNews(store) {
+    const rows = store.all("News").sort((a, b) => (flag(b.pinned) ? 1 : 0) - (flag(a.pinned) ? 1 : 0) || (str5(a.createdAt) < str5(b.createdAt) ? 1 : -1)).slice(0, 8);
+    return {
+      title: readSetting(store, "newsTitle", "Новости проекта"),
+      // картинки читаются с Google Drive медленно: только у трёх свежих новостей
+      items: rows.map((r, i) => {
+        let image = "";
+        if (i < 3 && str5(r.fileId)) try {
+          image = store.readFile(str5(r.fileId));
+        } catch {
+          image = "";
+        }
+        return { id: str5(r.newsId), title: str5(r.title), body: str5(r.body), image, createdAt: str5(r.createdAt), pinned: flag(r.pinned) };
+      })
+    };
+  }
+  function submitAd(ctx, owner, image, cityId = "", objectId = "") {
+    if (!isJpeg(image, AD_MAX_CHARS)) throw new ApiError("bad_request", "Картинка не подходит: нужен JPEG до 100 КБ");
+    const hash = adHash(image);
+    const found = ctx.store.all("Moderation").find((r) => str5(r.hash) === hash);
+    if (found) return { status: str5(found.status), hash };
+    const pending = ctx.store.all("Moderation").filter((r) => str5(r.ownerId) === owner && str5(r.status) === "pending").length;
+    if (pending >= 5) throw new ApiError("limit", "У вас уже есть картинки, ожидающие проверки. Дождитесь решения.");
+    ctx.store.insert("Moderation", {
+      adId: ctx.uuid(),
+      ownerId: owner,
+      cityId,
+      objectId,
+      hash,
+      fileId: ctx.store.writeFile(image),
+      status: "pending",
+      reason: "",
+      createdAt: new Date(ctx.now()).toISOString(),
+      decidedAt: ""
+    });
+    return { status: "pending", hash };
+  }
+  function moderateSnapshotAds(ctx, owner, cityId, objects) {
+    let stripped = 0;
+    for (const o of objects) {
+      if (o.type !== "billboard" || !o.adImage) continue;
+      const status = submitAdSafe(ctx, owner, o.adImage, cityId, o.id);
+      if (status !== "approved") {
+        o.adImage = "";
+        stripped++;
+      }
+    }
+    return stripped;
+  }
+  function submitAdSafe(ctx, owner, image, cityId, objectId) {
+    try {
+      return submitAd(ctx, owner, image, cityId, objectId).status;
+    } catch {
+      return "pending";
+    }
+  }
+  var log = (ctx, action, target, detail = "") => {
+    ctx.store.insert("AdminLog", { logId: ctx.uuid(), at: new Date(ctx.now()).toISOString(), admin: ctx.adminId, action, target, detail: detail.slice(0, 300) });
+  };
+  var byDay = (rows, field, days, now) => {
+    const out = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const day = new Date(now - i * 864e5).toISOString().slice(0, 10);
+      out.push({ day, n: rows.filter((r) => str5(r[field]).slice(0, 10) === day).length });
+    }
+    return out;
+  };
+  function runAdmin(ctx, body) {
+    var _a, _b;
+    const { store } = ctx;
+    const now = ctx.now();
+    const op = str5(body.op);
+    const players = () => store.all("Players");
+    const cities = () => store.all("Cities");
+    switch (op) {
+      case "overview": {
+        const p = players();
+        const c = cities();
+        const ads = store.all("Moderation");
+        const visible = c.filter((r) => !flag(r.hidden));
+        const platforms = {};
+        for (const r of p) platforms[str5(r.platform)] = ((_a = platforms[str5(r.platform)]) != null ? _a : 0) + 1;
+        return {
+          players: p.length,
+          banned: p.filter((r) => flag(r.banned)).length,
+          premium: p.filter((r) => premiumActive(r, now)).length,
+          cities: c.length,
+          visible: visible.length,
+          hidden: c.length - visible.length,
+          suspicious: visible.filter(isSuspicious).length,
+          pendingAds: ads.filter((r) => str5(r.status) === "pending").length,
+          platforms,
+          avgScore: visible.length ? Math.round(visible.reduce((s2, r) => s2 + num(r.score), 0) / visible.length) : 0,
+          newPlayers: byDay(p, "createdAt", 14, now),
+          newCities: byDay(c, "createdAt", 14, now),
+          updatedCities: byDay(c, "updatedAt", 14, now),
+          top: visible.sort((a, b) => num(b.score) - num(a.score)).slice(0, 5).map((r) => ({ cityName: str5(r.cityName), playerName: str5(r.playerName), score: num(r.score) }))
+        };
+      }
+      case "cities": {
+        const pl = new Map(players().map((r) => [str5(r.accountId), r]));
+        return {
+          cities: cities().sort((a, b) => num(b.score) - num(a.score)).map((r) => ({
+            cityId: str5(r.cityId),
+            cityName: str5(r.cityName),
+            playerName: str5(r.playerName),
+            ownerId: str5(r.ownerId),
+            platform: str5(r.platform),
+            score: num(r.score),
+            buildings: num(r.buildings),
+            maxHeight: num(r.maxHeight),
+            population: num(r.population),
+            hidden: flag(r.hidden),
+            suspicious: isSuspicious(r),
+            premium: premiumActive(pl.get(str5(r.ownerId)), now),
+            updatedAt: str5(r.updatedAt)
+          }))
+        };
+      }
+      case "citySet": {
+        const id = str5(body.cityId);
+        const row = cities().find((r) => str5(r.cityId) === id);
+        if (!row) throw new ApiError("not_found", "Город не найден");
+        const action = str5(body.act);
+        if (action === "hide" || action === "show") {
+          store.update("Cities", id, { hidden: action === "hide" ? "да" : "" });
+          log(ctx, `city.${action}`, id, str5(row.cityName));
+        } else if (action === "delete") {
+          ctx.removeCity(id);
+          log(ctx, "city.delete", id, str5(row.cityName));
+        } else throw new ApiError("bad_request", "Неизвестное действие");
+        return { ok: true };
+      }
+      case "hideSuspicious": {
+        let n = 0;
+        for (const r of cities()) if (!flag(r.hidden) && isSuspicious(r)) {
+          store.update("Cities", str5(r.cityId), { hidden: "да" });
+          n++;
+        }
+        log(ctx, "city.hideSuspicious", "", `скрыто: ${n}`);
+        return { hidden: n };
+      }
+      case "players": {
+        const c = cities();
+        return {
+          players: players().map((r) => {
+            const mine = c.filter((x) => str5(x.ownerId) === str5(r.accountId));
+            return {
+              accountId: str5(r.accountId),
+              name: str5(r.name),
+              platform: str5(r.platform),
+              createdAt: str5(r.createdAt),
+              banned: flag(r.banned),
+              premiumUntil: premiumActive(r, now) ? str5(r.premiumUntil) : "",
+              note: str5(r.note),
+              cities: mine.length,
+              bestScore: Math.max(0, ...mine.map((x) => num(x.score)))
+            };
+          })
+        };
+      }
+      case "playerSet": {
+        const id = str5(body.accountId);
+        const row = players().find((r) => str5(r.accountId) === id);
+        if (!row) throw new ApiError("not_found", "Игрок не найден");
+        const patch = {};
+        const notes = [];
+        if (typeof body.banned === "boolean") {
+          patch.banned = body.banned ? "да" : "";
+          notes.push(body.banned ? "бан" : "разбан");
+        }
+        if (typeof body.premiumDays === "number" && Number.isFinite(body.premiumDays)) {
+          const days = Math.max(0, Math.min(3650, Math.round(body.premiumDays)));
+          const from = Math.max(now, premiumActive(row, now) ? Date.parse(str5(row.premiumUntil)) : 0);
+          patch.premiumUntil = days === 0 ? "" : new Date(from + days * 864e5).toISOString();
+          notes.push(days === 0 ? "премиум снят" : `премиум +${days} дн.`);
+        }
+        if (typeof body.note === "string") {
+          patch.note = text2(body.note, 200);
+          notes.push("заметка");
+        }
+        if (!notes.length) throw new ApiError("bad_request", "Нечего менять");
+        store.update("Players", id, patch);
+        log(ctx, "player.set", `${id} ${str5(row.name)}`, notes.join(", "));
+        return { ok: true };
+      }
+      case "ads": {
+        return {
+          ads: store.all("Moderation").sort((a, b) => (str5(a.status) === "pending" ? 0 : 1) - (str5(b.status) === "pending" ? 0 : 1) || (str5(a.createdAt) < str5(b.createdAt) ? 1 : -1)).slice(0, 40).map((r) => {
+            let image = "";
+            if (str5(r.status) === "pending" && str5(r.fileId)) try {
+              image = store.readFile(str5(r.fileId));
+            } catch {
+              image = "";
+            }
+            const owner = players().find((p) => str5(p.accountId) === str5(r.ownerId));
+            return { adId: str5(r.adId), ownerName: str5(owner == null ? void 0 : owner.name), ownerId: str5(r.ownerId), status: str5(r.status), reason: str5(r.reason), createdAt: str5(r.createdAt), image };
+          })
+        };
+      }
+      case "adDecide": {
+        const id = str5(body.adId);
+        const ad = store.all("Moderation").find((r) => str5(r.adId) === id);
+        if (!ad) throw new ApiError("not_found", "Картинка не найдена");
+        const approve = body.decision === "approve";
+        if (!approve && body.decision !== "reject") throw new ApiError("bad_request", "Неизвестное решение");
+        store.update("Moderation", id, { status: approve ? "approved" : "rejected", reason: approve ? "" : text2(body.reason, 200), decidedAt: new Date(now).toISOString() });
+        if (approve) {
+          const image = str5(ad.fileId) ? store.readFile(str5(ad.fileId)) : "";
+          for (const c of cities().filter((x) => str5(x.ownerId) === str5(ad.ownerId))) {
+            const snap = JSON.parse(store.readFile(str5(c.fileId)));
+            let changed = false;
+            for (const o of (_b = snap.objects) != null ? _b : []) if (o.type === "billboard" && o.id === str5(ad.objectId) && image) {
+              o.adImage = image;
+              changed = true;
+            }
+            if (changed) {
+              const old = str5(c.fileId);
+              store.update("Cities", str5(c.cityId), { fileId: store.writeFile(JSON.stringify(snap)) });
+              store.deleteFile(old);
+            }
+          }
+        }
+        log(ctx, `ad.${approve ? "approve" : "reject"}`, id, str5(ad.ownerId));
+        return { ok: true };
+      }
+      case "newsList":
+        return publicNews(store);
+      case "newsSave": {
+        const title = text2(body.title, 80);
+        const content = text2(body.body, 4e3);
+        if (!title) throw new ApiError("bad_request", "Нужен заголовок новости");
+        const image = body.image;
+        if (image !== void 0 && image !== "" && !isJpeg(image, NEWS_IMAGE_MAX_CHARS)) throw new ApiError("bad_request", "Картинка новости: JPEG до 160 КБ");
+        const id = str5(body.newsId);
+        const existing = id ? store.all("News").find((r) => str5(r.newsId) === id) : void 0;
+        const stamp = new Date(now).toISOString();
+        let fileId = existing ? str5(existing.fileId) : "";
+        if (typeof image === "string") {
+          if (fileId) store.deleteFile(fileId);
+          fileId = image ? store.writeFile(image) : "";
+        }
+        const fields = { title, body: content, fileId, pinned: body.pinned === true ? "да" : "", updatedAt: stamp };
+        if (existing) store.update("News", id, fields);
+        else store.insert("News", { newsId: ctx.uuid(), createdAt: stamp, ...fields });
+        log(ctx, existing ? "news.edit" : "news.add", id, title);
+        return { ok: true };
+      }
+      case "newsDelete": {
+        const id = str5(body.newsId);
+        const row = store.all("News").find((r) => str5(r.newsId) === id);
+        if (!row) throw new ApiError("not_found", "Новость не найдена");
+        if (str5(row.fileId)) store.deleteFile(str5(row.fileId));
+        store.remove("News", id);
+        log(ctx, "news.delete", id, str5(row.title));
+        return { ok: true };
+      }
+      case "settingsGet":
+        return { newsTitle: readSetting(store, "newsTitle", "Новости проекта") };
+      case "settingsSet": {
+        const title = text2(body.newsTitle, 40);
+        if (!title) throw new ApiError("bad_request", "Название блока не может быть пустым");
+        writeSetting(store, "newsTitle", title);
+        log(ctx, "settings.newsTitle", "", title);
+        return { ok: true };
+      }
+      case "log":
+        return { log: store.all("AdminLog").sort((a, b) => str5(a.at) < str5(b.at) ? 1 : -1).slice(0, 100).map((r) => ({ at: str5(r.at), action: str5(r.action), target: str5(r.target), detail: str5(r.detail) })) };
+      default:
+        throw new ApiError("bad_request", "Неизвестная команда админ-панели");
+    }
+  }
+
+  // src/modules/rating/protocol.ts
+  var SORTS = ["score", "week", "population", "height", "green"];
+
   // server/core.ts
   var TABLES = {
     Cities: ["cityId", "cityName", "playerName", "score", "weekBase", "weekKey", "population", "maxHeight", "green", "buildings", "platform", "hidden", "version", "updatedAt", "createdAt", "publishedMs", "ownerId", "projectId", "fileId", "fingerprint"],
-    Players: ["accountId", "name", "platform", "createdAt", "banned"],
+    Players: ["accountId", "name", "platform", "createdAt", "banned", "premiumUntil", "note"],
     Links: ["identity", "accountId"],
     LinkCodes: ["codeHash", "accountId", "expiresMs"],
     Requests: ["requestId", "cityId", "fromId", "message", "status", "updatedAt"],
+    Moderation: ["adId", "ownerId", "cityId", "objectId", "hash", "fileId", "status", "reason", "createdAt", "decidedAt"],
+    News: ["newsId", "title", "body", "fileId", "pinned", "createdAt", "updatedAt"],
+    Settings: ["key", "value"],
+    AdminLog: ["logId", "at", "admin", "action", "target", "detail"],
     Proposals: ["proposalId", "cityId", "fromId", "note", "added", "changed", "removed", "baseVersion", "fileId", "status", "createdAt"]
   };
   var LIMITS2 = {
@@ -2097,7 +2491,7 @@ var UrbanistServer = (() => {
     linkCodeTtlMs: 10 * 60 * 1e3
   };
   var MAX_BODY_CHARS = MAX_SNAPSHOT_CHARS + 1e5;
-  var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["ping", "top", "city", "me", "myCity", "proposal"]);
+  var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["ping", "top", "city", "me", "myCity", "proposal", "news"]);
   function weekKey(ms) {
     const d = new Date(ms);
     d.setUTCHours(0, 0, 0, 0);
@@ -2121,33 +2515,35 @@ var UrbanistServer = (() => {
     for (const b of blds) if (b.kind === "building") parts.push(`${Math.round(b.length)},${Math.round(b.width)},${b.floors},${Math.round(b.center.x - minX)},${Math.round(b.center.y - minY)}`);
     return textHash(parts.sort().join(";"));
   }
-  var str5 = (v) => String(v != null ? v : "");
-  var num = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
-  var flag = (v) => v === true || ["1", "true", "да", "TRUE"].includes(str5(v).trim());
+  var str6 = (v) => String(v != null ? v : "");
+  var num2 = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+  var flag2 = (v) => v === true || ["1", "true", "да", "TRUE"].includes(str6(v).trim());
   var isId = (v) => typeof v === "string" && v.length > 0 && v.length <= 100;
   function createServer(deps2) {
     const { store } = deps2;
     const iso = () => new Date(deps2.now()).toISOString();
-    const find = (table, key) => store.all(table).find((r) => str5(r[TABLES[table][0]]) === key);
-    const hexHash = (text2) => deps2.crypto.sha256(deps2.crypto.utf8(text2)).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
-    const bannedAccounts = () => new Set(store.all("Players").filter((p) => flag(p.banned)).map((p) => str5(p.accountId)));
-    const gainOf = (r, week) => str5(r.weekKey) === week ? Math.max(0, num(r.score) - num(r.weekBase)) : 0;
+    const find = (table, key) => store.all(table).find((r) => str6(r[TABLES[table][0]]) === key);
+    const hexHash = (text3) => deps2.crypto.sha256(deps2.crypto.utf8(text3)).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+    const bannedAccounts = () => new Set(store.all("Players").filter((p) => flag2(p.banned)).map((p) => str6(p.accountId)));
+    const gainOf = (r, week) => str6(r.weekKey) === week ? Math.max(0, num2(r.score) - num2(r.weekBase)) : 0;
     function ranked(sort) {
       const week = weekKey(deps2.now());
       const banned = bannedAccounts();
-      const rows = store.all("Cities").filter((r) => !flag(r.hidden) && !banned.has(str5(r.ownerId))).map((r) => ({
+      const premiumIds = new Set(store.all("Players").filter((p) => premiumActive(p, deps2.now())).map((p) => str6(p.accountId)));
+      const rows = store.all("Cities").filter((r) => !flag2(r.hidden) && !banned.has(str6(r.ownerId))).map((r) => ({
+        premium: premiumIds.has(str6(r.ownerId)),
         place: 0,
-        cityId: str5(r.cityId),
-        cityName: str5(r.cityName),
-        playerName: str5(r.playerName),
-        platform: str5(r.platform),
-        score: num(r.score),
+        cityId: str6(r.cityId),
+        cityName: str6(r.cityName),
+        playerName: str6(r.playerName),
+        platform: str6(r.platform),
+        score: num2(r.score),
         weekGain: gainOf(r, week),
-        population: num(r.population),
-        maxHeight: num(r.maxHeight),
-        green: num(r.green),
-        buildings: num(r.buildings),
-        updatedAt: str5(r.updatedAt)
+        population: num2(r.population),
+        maxHeight: num2(r.maxHeight),
+        green: num2(r.green),
+        buildings: num2(r.buildings),
+        updatedAt: str6(r.updatedAt)
       }));
       const value = (r) => sort === "week" ? r.weekGain : sort === "population" ? r.population : sort === "height" ? r.maxHeight : sort === "green" ? r.green : r.score;
       const list = sort === "score" ? rows : rows.filter((r) => value(r) > 0);
@@ -2166,28 +2562,28 @@ var UrbanistServer = (() => {
     }
     const visibleCity = (cityId) => {
       const row = isId(cityId) ? find("Cities", cityId) : void 0;
-      if (!row || flag(row.hidden) || bannedAccounts().has(str5(row.ownerId))) throw new ApiError("not_found", "Город не найден: возможно, автор снял его с рейтинга");
+      if (!row || flag2(row.hidden) || bannedAccounts().has(str6(row.ownerId))) throw new ApiError("not_found", "Город не найден: возможно, автор снял его с рейтинга");
       return row;
     };
     function city(body) {
       const row = visibleCity(body.cityId);
-      const info = ranked("score").find((r) => r.cityId === str5(row.cityId));
-      return { info, version: num(row.version), snapshot: JSON.parse(store.readFile(str5(row.fileId))) };
+      const info = ranked("score").find((r) => r.cityId === str6(row.cityId));
+      return { info, version: num2(row.version), snapshot: JSON.parse(store.readFile(str6(row.fileId))) };
     }
     const accountOf = (who) => {
       var _a;
-      return str5((_a = find("Links", who.id)) == null ? void 0 : _a.accountId) || who.id;
+      return str6((_a = find("Links", who.id)) == null ? void 0 : _a.accountId) || who.id;
     };
     function ensurePlayer(accountId, platform, rawName) {
       const name = cleanText(rawName, 40);
       const existing = find("Players", accountId);
-      if (existing && flag(existing.banned)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
+      if (existing && flag2(existing.banned)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
       if (existing) {
-        if (name && name !== str5(existing.name)) {
+        if (name && name !== str6(existing.name)) {
           store.update("Players", accountId, { name });
-          for (const c of store.all("Cities")) if (str5(c.ownerId) === accountId) store.update("Cities", str5(c.cityId), { playerName: name });
+          for (const c of store.all("Cities")) if (str6(c.ownerId) === accountId) store.update("Cities", str6(c.cityId), { playerName: name });
         }
-        return name || str5(existing.name);
+        return name || str6(existing.name);
       }
       if (name.length < 2) throw new ApiError("name_required", "Укажите имя игрока (не короче 2 символов)");
       if (platform === "web" && deps2.hit("new-guests", 3600) > LIMITS2.newGuestsPerHour) throw new ApiError("busy", "Слишком много новых игроков за последний час. Попробуйте позже.");
@@ -2196,48 +2592,49 @@ var UrbanistServer = (() => {
     }
     const nameOf = (accountId) => {
       var _a;
-      return str5((_a = find("Players", accountId)) == null ? void 0 : _a.name) || "Игрок";
+      return str6((_a = find("Players", accountId)) == null ? void 0 : _a.name) || "Игрок";
     };
     const ownCity = (accountId, cityId) => {
       const row = isId(cityId) ? find("Cities", cityId) : void 0;
-      if (!row || str5(row.ownerId) !== accountId) throw new ApiError("forbidden", "Это не ваш город");
+      if (!row || str6(row.ownerId) !== accountId) throw new ApiError("forbidden", "Это не ваш город");
       return row;
     };
     function publish(accountId, platform, body) {
       var _a, _b, _c;
       const projectId = body.projectId;
       if (!isId(projectId)) throw new ApiError("bad_request", "Нет идентификатора проекта");
-      const text2 = JSON.stringify((_a = body.snapshot) != null ? _a : null);
-      if (text2.length > MAX_SNAPSHOT_CHARS) throw new ApiError("too_large", "Город слишком большой для рейтинга");
+      const text3 = JSON.stringify((_a = body.snapshot) != null ? _a : null);
+      if (text3.length > MAX_SNAPSHOT_CHARS) throw new ApiError("too_large", "Город слишком большой для рейтинга");
       const parsed = parseSnapshot(body.snapshot);
       if (parsed.objects.length < MIN_PUBLISH_OBJECTS) throw new ApiError("too_small", `Для участия постройте хотя бы ${MIN_PUBLISH_OBJECTS} объектов`);
       if (parsed.project.passport.history.startsWith("Синтетический город")) throw new ApiError("synthetic", "Тестовые города не участвуют в рейтинге");
       const cityName = cleanText(parsed.project.passport.name || parsed.project.name, 60);
       if (!cityName) throw new ApiError("bad_request", "У города должно быть название");
       const cities = store.all("Cities");
-      const existing = cities.find((c) => str5(c.ownerId) === accountId && str5(c.projectId) === projectId);
+      const existing = cities.find((c) => str6(c.ownerId) === accountId && str6(c.projectId) === projectId);
       if (existing) {
-        if (deps2.now() - num(existing.publishedMs) < LIMITS2.publishIntervalMs) throw new ApiError("too_often", "Слишком часто. Повторите через несколько секунд.");
-        if (body.force !== true && Number(body.baseVersion) !== num(existing.version)) {
+        if (deps2.now() - num2(existing.publishedMs) < LIMITS2.publishIntervalMs) throw new ApiError("too_often", "Слишком часто. Повторите через несколько секунд.");
+        if (body.force !== true && Number(body.baseVersion) !== num2(existing.version)) {
           throw new ApiError("conflict", "В рейтинге лежит другая версия этого города (например, опубликованная с другого устройства)");
         }
       } else if (body.force !== true && Number(body.baseVersion) > 0) {
         throw new ApiError("conflict", "Этот город снят с рейтинга (возможно, с другого устройства)");
-      } else if (cities.filter((c) => str5(c.ownerId) === accountId).length >= LIMITS2.citiesPerPlayer) {
+      } else if (cities.filter((c) => str6(c.ownerId) === accountId).length >= LIMITS2.citiesPerPlayer) {
         throw new ApiError("limit", `Не больше ${LIMITS2.citiesPerPlayer} городов от одного игрока`);
       }
       const print = fingerprint(parsed.objects);
-      if (print && cities.some((c) => str5(c.fingerprint) === print && str5(c.ownerId) !== accountId)) {
+      if (print && cities.some((c) => str6(c.fingerprint) === print && str6(c.ownerId) !== accountId)) {
         throw new ApiError("copy", "Такой город уже есть в рейтинге у другого игрока. Копии чужих городов не принимаются.");
       }
       const playerName = ensurePlayer(accountId, platform, body.playerName);
-      const cityId = existing ? str5(existing.cityId) : deps2.uuid();
+      const cityId = existing ? str6(existing.cityId) : deps2.uuid();
       const details = scoreCity(parsed.objects, new Date(deps2.now()).getUTCFullYear());
+      moderateSnapshotAds(adCtx(accountId), accountId, cityId, parsed.objects);
       const snapshot = buildSnapshot({ ...parsed.project, passport: { ...parsed.project.passport, name: cityName } }, parsed.objects, cityId);
       const fileId = store.writeFile(JSON.stringify(snapshot));
       const week = weekKey(deps2.now());
-      const weekBase = !existing ? details.score : str5(existing.weekKey) === week ? num(existing.weekBase) : num(existing.score);
-      const version = existing ? num(existing.version) + 1 : 1;
+      const weekBase = !existing ? details.score : str6(existing.weekKey) === week ? num2(existing.weekBase) : num2(existing.score);
+      const version = existing ? num2(existing.version) + 1 : 1;
       const fields = {
         cityName,
         playerName,
@@ -2256,7 +2653,7 @@ var UrbanistServer = (() => {
       };
       if (existing) {
         store.update("Cities", cityId, fields);
-        store.deleteFile(str5(existing.fileId));
+        store.deleteFile(str6(existing.fileId));
       } else {
         store.insert("Cities", { cityId, platform, hidden: "", createdAt: iso(), ownerId: accountId, projectId, ...fields });
       }
@@ -2264,58 +2661,78 @@ var UrbanistServer = (() => {
       return { cityId, version, score: details.score, details, place: (_c = (_b = list.find((r) => r.cityId === cityId)) == null ? void 0 : _b.place) != null ? _c : 0, total: list.length };
     }
     function removeProposal(p) {
-      if (str5(p.fileId)) store.deleteFile(str5(p.fileId));
-      store.remove("Proposals", str5(p.proposalId));
+      if (str6(p.fileId)) store.deleteFile(str6(p.fileId));
+      store.remove("Proposals", str6(p.proposalId));
     }
+    function dropCity(cityId, fileId) {
+      for (const r of store.all("Requests")) if (str6(r.cityId) === cityId) store.remove("Requests", str6(r.requestId));
+      for (const p of store.all("Proposals")) if (str6(p.cityId) === cityId) removeProposal(p);
+      store.deleteFile(fileId);
+      store.remove("Cities", cityId);
+    }
+    const adCtx = (adminId) => ({
+      store,
+      now: deps2.now,
+      uuid: deps2.uuid,
+      adminId,
+      removeCity: (id) => {
+        const row = find("Cities", id);
+        if (row) dropCity(id, str6(row.fileId));
+      }
+    });
+    const isAdmin = (identity) => {
+      var _a;
+      return ((_a = deps2.config.adminIds) != null ? _a : []).includes(identity);
+    };
     function unpublish(accountId, body) {
       const row = ownCity(accountId, body.cityId);
-      const cityId = str5(row.cityId);
-      if (flag(row.hidden)) throw new ApiError("hidden", "Город скрыт модератором. Снять и опубликовать его заново нельзя.");
-      for (const r of store.all("Requests")) if (str5(r.cityId) === cityId) store.remove("Requests", str5(r.requestId));
-      for (const p of store.all("Proposals")) if (str5(p.cityId) === cityId) removeProposal(p);
-      store.deleteFile(str5(row.fileId));
+      const cityId = str6(row.cityId);
+      if (flag2(row.hidden)) throw new ApiError("hidden", "Город скрыт модератором. Снять и опубликовать его заново нельзя.");
+      for (const r of store.all("Requests")) if (str6(r.cityId) === cityId) store.remove("Requests", str6(r.requestId));
+      for (const p of store.all("Proposals")) if (str6(p.cityId) === cityId) removeProposal(p);
+      store.deleteFile(str6(row.fileId));
       store.remove("Cities", cityId);
       return { ok: true };
     }
     function requestAccess(accountId, platform, body) {
       const row = visibleCity(body.cityId);
-      if (str5(row.ownerId) === accountId) throw new ApiError("own_city", "Это ваш собственный город");
+      if (str6(row.ownerId) === accountId) throw new ApiError("own_city", "Это ваш собственный город");
       ensurePlayer(accountId, platform, body.playerName);
       const requests = store.all("Requests");
-      const mine = requests.find((r) => str5(r.cityId) === str5(row.cityId) && str5(r.fromId) === accountId);
-      if (mine && (str5(mine.status) === "pending" || str5(mine.status) === "approved")) return { requestId: str5(mine.requestId), status: str5(mine.status) };
-      if (requests.filter((r) => str5(r.fromId) === accountId && str5(r.status) === "pending").length >= LIMITS2.pendingRequestsPerPlayer) {
+      const mine = requests.find((r) => str6(r.cityId) === str6(row.cityId) && str6(r.fromId) === accountId);
+      if (mine && (str6(mine.status) === "pending" || str6(mine.status) === "approved")) return { requestId: str6(mine.requestId), status: str6(mine.status) };
+      if (requests.filter((r) => str6(r.fromId) === accountId && str6(r.status) === "pending").length >= LIMITS2.pendingRequestsPerPlayer) {
         throw new ApiError("limit", "Слишком много запросов без ответа");
       }
-      if (mine && deps2.now() - Date.parse(str5(mine.updatedAt)) < 24 * 3600 * 1e3) throw new ApiError("too_often", "Автор уже ответил на ваш запрос. Повторить можно через сутки.");
+      if (mine && deps2.now() - Date.parse(str6(mine.updatedAt)) < 24 * 3600 * 1e3) throw new ApiError("too_often", "Автор уже ответил на ваш запрос. Повторить можно через сутки.");
       const message = cleanText(body.message, 300);
       if (mine) {
-        store.update("Requests", str5(mine.requestId), { message, status: "pending", updatedAt: iso() });
-        return { requestId: str5(mine.requestId), status: "pending" };
+        store.update("Requests", str6(mine.requestId), { message, status: "pending", updatedAt: iso() });
+        return { requestId: str6(mine.requestId), status: "pending" };
       }
       const requestId = deps2.uuid();
-      store.insert("Requests", { requestId, cityId: str5(row.cityId), fromId: accountId, message, status: "pending", updatedAt: iso() });
+      store.insert("Requests", { requestId, cityId: str6(row.cityId), fromId: accountId, message, status: "pending", updatedAt: iso() });
       return { requestId, status: "pending" };
     }
     function resolveRequest(accountId, body) {
       const req = isId(body.requestId) ? find("Requests", body.requestId) : void 0;
       if (!req) throw new ApiError("not_found", "Запрос не найден");
-      ownCity(accountId, str5(req.cityId));
+      ownCity(accountId, str6(req.cityId));
       const next = { approve: "approved", deny: "denied", revoke: "revoked" };
-      const status = next[str5(body.decision)];
-      const from = str5(req.status);
+      const status = next[str6(body.decision)];
+      const from = str6(req.status);
       if (!status || (status === "revoked" ? from !== "approved" : from !== "pending")) throw new ApiError("bad_request", "Это действие сейчас недоступно");
-      store.update("Requests", str5(req.requestId), { status, updatedAt: iso() });
+      store.update("Requests", str6(req.requestId), { status, updatedAt: iso() });
       if (status === "revoked") {
-        for (const p of store.all("Proposals")) if (str5(p.cityId) === str5(req.cityId) && str5(p.fromId) === str5(req.fromId) && str5(p.status) === "pending") removeProposal(p);
+        for (const p of store.all("Proposals")) if (str6(p.cityId) === str6(req.cityId) && str6(p.fromId) === str6(req.fromId) && str6(p.status) === "pending") removeProposal(p);
       }
       return { status };
     }
-    const hasAccess = (accountId, cityId) => store.all("Requests").some((r) => str5(r.cityId) === cityId && str5(r.fromId) === accountId && str5(r.status) === "approved");
+    const hasAccess = (accountId, cityId) => store.all("Requests").some((r) => str6(r.cityId) === cityId && str6(r.fromId) === accountId && str6(r.status) === "approved");
     function submitProposal(accountId, body) {
       var _a;
       const row = visibleCity(body.cityId);
-      const cityId = str5(row.cityId);
+      const cityId = str6(row.cityId);
       if (bannedAccounts().has(accountId)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
       if (!hasAccess(accountId, cityId)) throw new ApiError("forbidden", "Автор не давал вам разрешение на редактирование этого города");
       if (JSON.stringify((_a = body.changes) != null ? _a : null).length > MAX_SNAPSHOT_CHARS) throw new ApiError("too_large", "Слишком большой объём правок");
@@ -2323,8 +2740,8 @@ var UrbanistServer = (() => {
       const counts = countChanges(changes);
       if (counts.added + counts.changed + counts.removed === 0) throw new ApiError("empty", "Изменений нет");
       const proposals = store.all("Proposals");
-      for (const p of proposals) if (str5(p.cityId) === cityId && str5(p.fromId) === accountId) removeProposal(p);
-      if (proposals.filter((p) => str5(p.cityId) === cityId && str5(p.fromId) !== accountId && str5(p.status) === "pending").length >= LIMITS2.pendingProposalsPerCity) {
+      for (const p of proposals) if (str6(p.cityId) === cityId && str6(p.fromId) === accountId) removeProposal(p);
+      if (proposals.filter((p) => str6(p.cityId) === cityId && str6(p.fromId) !== accountId && str6(p.status) === "pending").length >= LIMITS2.pendingProposalsPerCity) {
         throw new ApiError("limit", "У автора слишком много нерассмотренных правок");
       }
       const proposalId = deps2.uuid();
@@ -2344,85 +2761,86 @@ var UrbanistServer = (() => {
     function ownProposal(accountId, proposalId) {
       const p = isId(proposalId) ? find("Proposals", proposalId) : void 0;
       if (!p) throw new ApiError("not_found", "Правки не найдены: возможно, соавтор прислал новые");
-      ownCity(accountId, str5(p.cityId));
-      if (str5(p.status) !== "pending") throw new ApiError("bad_request", "Эти правки уже рассмотрены");
+      ownCity(accountId, str6(p.cityId));
+      if (str6(p.status) !== "pending") throw new ApiError("bad_request", "Эти правки уже рассмотрены");
       return p;
     }
     function proposal(accountId, body) {
       const p = ownProposal(accountId, body.proposalId);
-      return { changes: JSON.parse(store.readFile(str5(p.fileId))) };
+      return { changes: JSON.parse(store.readFile(str6(p.fileId))) };
     }
     function resolveProposal(accountId, body) {
       const p = ownProposal(accountId, body.proposalId);
       if (body.decision !== "accept" && body.decision !== "reject") throw new ApiError("bad_request", "Неизвестное решение");
-      store.deleteFile(str5(p.fileId));
-      store.update("Proposals", str5(p.proposalId), { status: body.decision === "accept" ? "accepted" : "rejected", fileId: "" });
+      store.deleteFile(str6(p.fileId));
+      store.update("Proposals", str6(p.proposalId), { status: body.decision === "accept" ? "accepted" : "rejected", fileId: "" });
       return { ok: true };
     }
     function me(accountId) {
       var _a;
       const cities = store.all("Cities");
-      const byId = new Map(cities.map((c) => [str5(c.cityId), c]));
+      const byId = new Map(cities.map((c) => [str6(c.cityId), c]));
       const toRequest = (r) => {
-        const c = byId.get(str5(r.cityId));
+        const c = byId.get(str6(r.cityId));
         return {
-          requestId: str5(r.requestId),
-          cityId: str5(r.cityId),
-          cityName: str5(c == null ? void 0 : c.cityName),
-          ownerName: str5(c == null ? void 0 : c.playerName),
-          fromName: nameOf(str5(r.fromId)),
-          message: str5(r.message),
-          status: str5(r.status),
-          updatedAt: str5(r.updatedAt)
+          requestId: str6(r.requestId),
+          cityId: str6(r.cityId),
+          cityName: str6(c == null ? void 0 : c.cityName),
+          ownerName: str6(c == null ? void 0 : c.playerName),
+          fromName: nameOf(str6(r.fromId)),
+          message: str6(r.message),
+          status: str6(r.status),
+          updatedAt: str6(r.updatedAt)
         };
       };
       const toProposal = (p) => {
         var _a2;
         return {
-          proposalId: str5(p.proposalId),
-          cityId: str5(p.cityId),
-          cityName: str5((_a2 = byId.get(str5(p.cityId))) == null ? void 0 : _a2.cityName),
-          fromName: nameOf(str5(p.fromId)),
-          note: str5(p.note),
-          added: num(p.added),
-          changed: num(p.changed),
-          removed: num(p.removed),
-          status: str5(p.status),
-          createdAt: str5(p.createdAt)
+          proposalId: str6(p.proposalId),
+          cityId: str6(p.cityId),
+          cityName: str6((_a2 = byId.get(str6(p.cityId))) == null ? void 0 : _a2.cityName),
+          fromName: nameOf(str6(p.fromId)),
+          note: str6(p.note),
+          added: num2(p.added),
+          changed: num2(p.changed),
+          removed: num2(p.removed),
+          status: str6(p.status),
+          createdAt: str6(p.createdAt)
         };
       };
       const isMyCity = (r) => {
         var _a2;
-        return str5((_a2 = byId.get(str5(r.cityId))) == null ? void 0 : _a2.ownerId) === accountId;
+        return str6((_a2 = byId.get(str6(r.cityId))) == null ? void 0 : _a2.ownerId) === accountId;
       };
-      const requests = store.all("Requests").filter((r) => byId.has(str5(r.cityId)));
-      const proposals = store.all("Proposals").filter((r) => byId.has(str5(r.cityId)));
+      const requests = store.all("Requests").filter((r) => byId.has(str6(r.cityId)));
+      const proposals = store.all("Proposals").filter((r) => byId.has(str6(r.cityId)));
       return {
-        name: str5((_a = find("Players", accountId)) == null ? void 0 : _a.name),
-        cities: cities.filter((c) => str5(c.ownerId) === accountId).map((c) => ({
-          cityId: str5(c.cityId),
-          projectId: str5(c.projectId),
-          cityName: str5(c.cityName),
-          score: num(c.score),
-          version: num(c.version),
-          updatedAt: str5(c.updatedAt),
-          hidden: flag(c.hidden)
+        name: str6((_a = find("Players", accountId)) == null ? void 0 : _a.name),
+        premium: premiumActive(find("Players", accountId), deps2.now()),
+        cities: cities.filter((c) => str6(c.ownerId) === accountId).map((c) => ({
+          cityId: str6(c.cityId),
+          projectId: str6(c.projectId),
+          cityName: str6(c.cityName),
+          score: num2(c.score),
+          version: num2(c.version),
+          updatedAt: str6(c.updatedAt),
+          hidden: flag2(c.hidden)
         })),
-        incoming: requests.filter((r) => isMyCity(r) && str5(r.status) === "pending").map(toRequest),
-        granted: requests.filter((r) => isMyCity(r) && str5(r.status) === "approved").map(toRequest),
-        proposals: proposals.filter((p) => isMyCity(p) && str5(p.status) === "pending").map(toProposal),
-        outgoing: requests.filter((r) => str5(r.fromId) === accountId).map(toRequest),
-        myProposals: proposals.filter((p) => str5(p.fromId) === accountId).map(toProposal)
+        incoming: requests.filter((r) => isMyCity(r) && str6(r.status) === "pending").map(toRequest),
+        granted: requests.filter((r) => isMyCity(r) && str6(r.status) === "approved").map(toRequest),
+        proposals: proposals.filter((p) => isMyCity(p) && str6(p.status) === "pending").map(toProposal),
+        outgoing: requests.filter((r) => str6(r.fromId) === accountId).map(toRequest),
+        myProposals: proposals.filter((p) => str6(p.fromId) === accountId).map(toProposal)
       };
     }
     function myCity(accountId, body) {
       const row = ownCity(accountId, body.cityId);
-      return { version: num(row.version), projectId: str5(row.projectId), snapshot: JSON.parse(store.readFile(str5(row.fileId))) };
+      return { version: num2(row.version), projectId: str6(row.projectId), snapshot: JSON.parse(store.readFile(str6(row.fileId))) };
     }
     const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     function linkCreate(accountId, platform, body) {
       ensurePlayer(accountId, platform, body.playerName);
-      for (const c of store.all("LinkCodes")) if (str5(c.accountId) === accountId || num(c.expiresMs) < deps2.now()) store.remove("LinkCodes", str5(c.codeHash));
+      for (const c of store.all("LinkCodes")) if (str6(c.accountId) === accountId || num2(c.expiresMs) < deps2.now()) store.remove("LinkCodes", str6(c.codeHash));
       const random = deps2.randomHex();
       let code = "";
       for (let i = 0; i < 10; i++) code += CODE_ALPHABET[parseInt(random.slice(i * 2, i * 2 + 2), 16) % CODE_ALPHABET.length];
@@ -2432,42 +2850,44 @@ var UrbanistServer = (() => {
     }
     function linkUse(who, accountId, body) {
       if (deps2.hit(`link:${who.id}`, 600) > LIMITS2.linkAttempts) throw new ApiError("too_often", "Слишком много попыток. Подождите 10 минут.");
-      const code = str5(body.code).toUpperCase().replace(/[\s-]+/g, "");
+      const code = str6(body.code).toUpperCase().replace(/[\s-]+/g, "");
       const found = find("LinkCodes", hexHash(code));
-      if (!found || num(found.expiresMs) < deps2.now()) throw new ApiError("bad_code", "Код недействителен или истёк");
-      const target = str5(found.accountId);
+      if (!found || num2(found.expiresMs) < deps2.now()) throw new ApiError("bad_code", "Код недействителен или истёк");
+      const target = str6(found.accountId);
       if (target === accountId) throw new ApiError("same_account", "Это код той же самой учётной записи");
       const name = nameOf(target);
       const banned = bannedAccounts();
       if (banned.has(accountId) || banned.has(target)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
-      for (const c of store.all("Cities")) if (str5(c.ownerId) === accountId) store.update("Cities", str5(c.cityId), { ownerId: target, playerName: name });
-      const cities = new Map(store.all("Cities").map((c) => [str5(c.cityId), str5(c.ownerId)]));
+      for (const c of store.all("Cities")) if (str6(c.ownerId) === accountId) store.update("Cities", str6(c.cityId), { ownerId: target, playerName: name });
+      const cities = new Map(store.all("Cities").map((c) => [str6(c.cityId), str6(c.ownerId)]));
       for (const r of store.all("Requests")) {
-        if (str5(r.fromId) !== accountId) continue;
-        const duplicate = store.all("Requests").some((x) => str5(x.fromId) === target && str5(x.cityId) === str5(r.cityId));
-        if (duplicate || cities.get(str5(r.cityId)) === target) store.remove("Requests", str5(r.requestId));
-        else store.update("Requests", str5(r.requestId), { fromId: target });
+        if (str6(r.fromId) !== accountId) continue;
+        const duplicate = store.all("Requests").some((x) => str6(x.fromId) === target && str6(x.cityId) === str6(r.cityId));
+        if (duplicate || cities.get(str6(r.cityId)) === target) store.remove("Requests", str6(r.requestId));
+        else store.update("Requests", str6(r.requestId), { fromId: target });
       }
       for (const p of store.all("Proposals")) {
-        if (str5(p.fromId) !== accountId) continue;
-        if (cities.get(str5(p.cityId)) === target) removeProposal(p);
-        else store.update("Proposals", str5(p.proposalId), { fromId: target });
+        if (str6(p.fromId) !== accountId) continue;
+        if (cities.get(str6(p.cityId)) === target) removeProposal(p);
+        else store.update("Proposals", str6(p.proposalId), { fromId: target });
       }
-      for (const l of store.all("Links")) if (str5(l.accountId) === accountId) store.update("Links", str5(l.identity), { accountId: target });
+      for (const l of store.all("Links")) if (str6(l.accountId) === accountId) store.update("Links", str6(l.identity), { accountId: target });
       for (const identity of /* @__PURE__ */ new Set([who.id, accountId])) {
         if (identity === target) continue;
         if (find("Links", identity)) store.update("Links", identity, { accountId: target });
         else store.insert("Links", { identity, accountId: target });
       }
       if (find("Players", accountId)) store.remove("Players", accountId);
-      store.remove("LinkCodes", str5(found.codeHash));
+      store.remove("LinkCodes", str6(found.codeHash));
       return { name };
     }
     function dispatch(body) {
-      const action = str5(body.action);
+      var _a, _b;
+      const action = str6(body.action);
       if (action === "ping") return { service: "urbanist-rating", version: 1 };
       if (action === "top") return top(body);
       if (action === "city") return city(body);
+      if (action === "news") return publicNews(store);
       const who = verifyAuth(body.auth, deps2.config, deps2.crypto, deps2.now());
       const accountId = accountOf(who);
       switch (action) {
@@ -2495,6 +2915,19 @@ var UrbanistServer = (() => {
           return linkCreate(accountId, who.platform, body);
         case "linkUse":
           return linkUse(who, accountId, body);
+        case "adSubmit": {
+          if (bannedAccounts().has(accountId)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
+          return submitAd(adCtx(accountId), accountId, body.image, String((_a = body.cityId) != null ? _a : ""), String((_b = body.objectId) != null ? _b : ""));
+        }
+        case "adStatus": {
+          const hashes = new Set(Array.isArray(body.hashes) ? body.hashes.slice(0, 50).map(str6) : []);
+          return { ads: store.all("Moderation").filter((r) => hashes.has(str6(r.hash))).map((r) => ({ hash: str6(r.hash), status: str6(r.status), reason: str6(r.reason) })) };
+        }
+        case "admin":
+          if (!isAdmin(who.id)) throw new ApiError("forbidden", "Нет доступа");
+          return runAdmin(adCtx(who.id), body);
+        case "amIAdmin":
+          return { admin: isAdmin(who.id) };
         default:
           throw new ApiError("bad_request", "Неизвестное действие");
       }
@@ -2528,7 +2961,12 @@ var UrbanistServer = (() => {
         sheet.setFrozenRows(1);
       }
       const values = sheet.getDataRange().getValues();
-      const header = values[0].map(String);
+      let header = values[0].map(String);
+      const missing = TABLES[table].filter((h) => !header.includes(h));
+      if (missing.length) {
+        sheet.getRange(1, header.length + 1, 1, missing.length).setValues([[...missing]]);
+        header = [...header, ...missing];
+      }
       const rows = values.slice(1).map((line) => Object.fromEntries(header.map((h, i) => [h, line[i]])));
       t = { sheet, header, rows };
       cache.set(table, t);
@@ -2590,14 +3028,16 @@ var UrbanistServer = (() => {
     return {
       store: sheetStore(),
       crypto: {
-        utf8: (text2) => unsigned(Utilities.newBlob(text2).getBytes()),
+        utf8: (text3) => unsigned(Utilities.newBlob(text3).getBytes()),
         hmacSha256: (key, message) => unsigned(Utilities.computeHmacSha256Signature(signed(message), signed(key))),
         sha256: (message) => unsigned(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, signed(message)))
       },
       config: {
         telegramBotToken: props.getProperty("TELEGRAM_BOT_TOKEN") || void 0,
         vkSecureKey: props.getProperty("VK_SECURE_KEY") || void 0,
-        vkAppId: props.getProperty("VK_APP_ID") || void 0
+        vkAppId: props.getProperty("VK_APP_ID") || void 0,
+        // по умолчанию — Telegram владельца проекта; свои значения можно задать свойством ADMIN_IDS (через запятую)
+        adminIds: (props.getProperty("ADMIN_IDS") || "tg:495666166").split(",").map((s2) => s2.trim()).filter(Boolean)
       },
       now: () => Date.now(),
       uuid: () => Utilities.getUuid(),
@@ -2617,11 +3057,11 @@ var UrbanistServer = (() => {
   }
   function doPost(e) {
     var _a, _b;
-    const text2 = (_b = (_a = e == null ? void 0 : e.postData) == null ? void 0 : _a.contents) != null ? _b : "";
-    if (text2.length > MAX_BODY_CHARS) return failure("too_large", "Слишком большой запрос");
+    const text3 = (_b = (_a = e == null ? void 0 : e.postData) == null ? void 0 : _a.contents) != null ? _b : "";
+    if (text3.length > MAX_BODY_CHARS) return failure("too_large", "Слишком большой запрос");
     let body;
     try {
-      body = JSON.parse(text2);
+      body = JSON.parse(text3);
     } catch {
       return failure("bad_request", "Некорректный запрос");
     }

@@ -9,11 +9,11 @@ import { MeshBuilder, type MaterialKey, type P3 } from '../facade/MeshBuilder';
 export interface TreeInstance { species: string; x: number; y: number; z: number; height: number; crown: number; rot: number; tone: number }
 
 /** Надпись на плоскости: центр, поворот (радианы; 0 — смотрит в −Y), размеры в метрах и цвета. */
-export interface SignSpec { text: string; pos: P3; angle: number; w: number; h: number; color: string; bg: string | null }
+export interface SignSpec { text: string; pos: P3; angle: number; w: number; h: number; color: string; bg: string | null; ring?: { r: number; h: number }; image?: string; fit?: [number, number, number]; light?: string; lightColor?: string }
 
 /** Результат построения объекта: треугольники, тонкие провода (пары точек), места деревьев и надписи. */
 /** Источник света для ночи: позиция, цвет, радиус пятна на земле. */
-export interface LightSpec { x: number; y: number; z: number; color: number; r: number }
+export interface LightSpec { air?: boolean; x: number; y: number; z: number; color: number; r: number }
 export interface FeatureScene { mesh: MeshBuilder; wires: number[]; trees: TreeInstance[]; signs: SignSpec[]; lights: LightSpec[] }
 
 export const newScene = (): FeatureScene => ({ mesh: new MeshBuilder(), wires: [], trees: [], signs: [], lights: [] });
@@ -123,6 +123,11 @@ export class Pen {
   sign(cx: number, cy: number, cz: number, w: number, h: number, text: string, color = '#ffffff', bg: string | null = null): void {
     if (!text || w <= 0 || h <= 0) return;
     this.scene.signs.push({ text, pos: this.p([cx, cy, cz]), angle: this.angle, w, h, color, bg });
+  }
+
+  /** Картинка на плоскости (рекламный щит): turn = Math.PI разворачивает её на тыльную сторону. */
+  image(cx: number, cy: number, cz: number, w: number, h: number, image: string, turn = 0, fit?: [number, number, number]): void {
+    this.scene.signs.push({ text: '', pos: this.p([cx, cy, cz]), angle: this.angle + turn, w, h, color: '#fff', bg: '#fff', image, fit });
   }
 
   /** Мягкая тень-пятно под предметом. */
