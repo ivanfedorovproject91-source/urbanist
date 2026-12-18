@@ -14,7 +14,8 @@ import { FENCE_COLORS } from '@/engine/rendering3d/features/fences';
 import type { CityModel } from '@/modules/city/model';
 import { featureAxis, featureBounds, shapeOf } from '@/modules/features/feature';
 import { specOf } from '@/modules/features/catalog';
-import { forestTrees, ForestTracker } from '@/modules/features/scatter';
+import { forestTreeBatches, ForestTracker } from '@/modules/features/scatter';
+import type { TreeSpot } from '@/modules/features/scatter';
 import type { FeatureObject } from '@/types/objects';
 
 type Tier = 'ground' | 'objects' | 'top';
@@ -30,6 +31,9 @@ interface Item {
   /** Масштаб, при котором рисовались тонкие линии. */
   lineZoom: number;
   size: number;
+  treeJob?: Generator<TreeSpot[], void, unknown>;
+  treeShadows?: Container;
+  treeCrowns?: Container;
 }
 
 const TREE_TYPES = new Set(['tree', 'treeRow', 'forest']);
@@ -104,7 +108,7 @@ export class FeatureLayer {
     it.dirty = true;
   }
 
-  update(visible: Bounds, zoom: number): void {
+  update(visible: Bounds, zoom: number): boolean {
     // SpatialGrid возвращает только объекты из ячеек области просмотра. Это избегает
     // полного прохода по всем особенностям города на каждом кадре.
     const nextVisible = new Set<string>();
@@ -133,10 +137,30 @@ export class FeatureLayer {
       }
     }
     this.visibleItems = nextVisible;
+    // За один кадр обрабатываем не более двух порций, чтобы лес не блокировал интерфейс.
+    let batches = 0;
+    for (const id of nextVisible) {
+      if (batches >= 2) break;
+      const it = this.items.get(id);
+      if (!it?.treeJob || !it.treeShadows || !it.treeCrowns) continue;
+      const next = it.treeJob.next();
+      batches++;
+      if (next.done) {
+        it.treeJob = undefined;
+        it.treeShadows = undefined;
+        it.treeCrowns = undefined;
+      } else if (next.value.length > 0) {
+        this.addTreeBatch(it.treeShadows, it.treeCrowns, next.value, zoom);
+      }
+    }
+    return [...nextVisible].some((id) => !!this.items.get(id)?.treeJob);
   }
 
   private draw(it: Item, o: FeatureObject, zoom: number, detail: Detail): void {
     for (const child of it.root.removeChildren()) child.destroy({ children: true });
+    it.treeJob = undefined;
+    it.treeShadows = undefined;
+    it.treeCrowns = undefined;
     const origin = originOf(o);
     it.root.position.set(origin.x, origin.y);
     it.root.rotation = shapeOf(o) === 'point' ? (o.rotation * Math.PI) / 180 : 0;
@@ -146,7 +170,14 @@ export class FeatureLayer {
       const ring = featureAxis(o).flatMap((p) => [p.x - origin.x, p.y - origin.y]);
       const under = new Graphics().poly(ring).fill({ color: o.variant === 'park' ? 0x667a45 : 0x475a33, alpha: o.variant === 'park' ? 0.4 : 0.55 });
       it.root.addChild(under);
-      this.addTrees(it.root, forestTrees(this.model, o).map((t) => ({ ...t, x: t.x - origin.x, y: t.y - origin.y })), zoom);
+      const shadows = new Container();
+      const crowns = new Container();
+      shadows.sortableChildren = true;
+      crowns.sortableChildren = true;
+      it.root.addChild(shadows, crowns);
+      it.treeShadows = shadows;
+      it.treeCrowns = crowns;
+      it.treeJob = forestTreeBatches(this.model, o);
       return;
     }
 
@@ -282,14 +313,18 @@ export class FeatureLayer {
   }
 
   private addTrees(root: Container, trees: TreeInstance[], zoom: number): void {
-    const tex = treeTextures();
     const shadows = new Container();
     const crowns = new Container();
+    shadows.sortableChildren = true;
+    crowns.sortableChildren = true;
     root.addChild(shadows, crowns);
-    // южные деревья рисуются поверх северных
-    const sorted = trees.length > 1 ? [...trees].sort((a, b) => b.y - a.y) : trees;
+    this.addTreeBatch(shadows, crowns, trees, zoom);
+  }
+
+  private addTreeBatch(shadows: Container, crowns: Container, trees: TreeInstance[], zoom: number): void {
+    const tex = treeTextures();
     const withShadows = zoom >= 0.7;
-    for (const t of sorted) {
+    for (const t of trees) {
       const size = Math.max(t.crown, 2.2 / zoom);
       if (withShadows) {
         const s = new Sprite(tex.shadow);
@@ -297,6 +332,7 @@ export class FeatureLayer {
         s.position.set(t.x + t.crown * 0.28, t.y - t.crown * 0.28);
         s.width = size * 1.15; s.height = size * 1.15;
         s.alpha = 0.3;
+        s.zIndex = -t.y;
         shadows.addChild(s);
       }
       const c = new Sprite(t.species === 'spruce' ? tex.conifer : tex.broad);
@@ -307,6 +343,7 @@ export class FeatureLayer {
       c.scale.y = -Math.abs(c.scale.y);
       if (t.species !== 'willow') c.rotation = ((t.rot % 1) - 0.5) * 0.7;
       c.tint = crownTint(t.species, t.tone);
+      c.zIndex = -t.y;
       crowns.addChild(c);
     }
   }

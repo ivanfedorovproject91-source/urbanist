@@ -143,7 +143,7 @@ export class MapRenderer {
     this.areas?.update(visible);
     this.linear?.update(visible, cam.zoom);
     this.buildings?.update(visible, cam.zoom);
-    this.features?.update(visible, cam.zoom);
+    if (this.features?.update(visible, cam.zoom)) this.dirty = true;
     this.drawGround(cam, vp, this.state.greenGround);
 
     this.drawGrid(cam, vp, showGrid);

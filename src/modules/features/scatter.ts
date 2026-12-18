@@ -83,11 +83,14 @@ function blockerOf(o: CityObject): Blocker | null {
 }
 
 /** Деревья леса. cap ограничивает число деревьев (на очень больших лесах шаг посадки растёт). */
-export function forestTrees(model: CityModel, o: FeatureObject, cap = MAX_TREES_PER_FOREST): TreeSpot[] {
+/**
+ * Порционная генерация деревьев леса. Один вызов next() проверяет ограниченное число ячеек,
+ * поэтому большой лес не блокирует главный поток одним длинным циклом.
+ */
+export function* forestTreeBatches(model: CityModel, o: FeatureObject, cap = MAX_TREES_PER_FOREST, scanBatch = 512): Generator<TreeSpot[], void, unknown> {
   const ring = featureAxis(o);
-  if (ring.length < 3) return [];
+  if (ring.length < 3) return;
   const bush = o.variant === 'bush';
-  // расстояние между деревьями зависит от густоты и размера деревьев
   const scale = bush ? 0.32 : Math.max(0.45, Math.min(1.5, o.height / 17));
   let cell = (13 - 9 * Math.sqrt(Math.min(1, o.density))) * scale;
   const area = polygonArea(ring);
@@ -95,22 +98,39 @@ export function forestTrees(model: CityModel, o: FeatureObject, cap = MAX_TREES_
   const b = polygonBounds(ring);
   const blockers = model.query(b).filter((x) => x.id !== o.id && model.isVisible(x)).map(blockerOf).filter((x): x is Blocker => !!x);
   const mix = MIXES[o.variant] ?? MIXES.mixed;
-  const out: TreeSpot[] = [];
   const salt = Math.round(cell * 100);
-  for (let j = Math.floor(b.minY / cell); j <= Math.ceil(b.maxY / cell) && out.length < cap; j++) {
-    for (let i = Math.floor(b.minX / cell); i <= Math.ceil(b.maxX / cell) && out.length < cap; i++) {
+  let out: TreeSpot[] = [];
+  let scanned = 0;
+  let count = 0;
+  for (let j = Math.floor(b.minY / cell); j <= Math.ceil(b.maxY / cell) && count < cap; j++) {
+    for (let i = Math.floor(b.minX / cell); i <= Math.ceil(b.maxX / cell) && count < cap; i++) {
       const p = { x: (i + 0.12 + hash(i, j, salt) * 0.76) * cell, y: (j + 0.12 + hash(i, j, salt + 1) * 0.76) * cell };
-      if (!pointInPolygon(p, ring)) continue;
-      // породы растут группами: ближайшие деревья чаще одной породы
-      let pick = hash(i, j, salt + 2) < 0.6 ? hash(Math.floor(i / 4), Math.floor(j / 4), salt + 7) : hash(i, j, salt + 3);
-      let species = mix[0][0];
-      for (const [name, share] of mix) { if (pick < share) { species = name; break; } pick -= share; }
-      const spot = treeAt(species, p.x, p.y, species === 'bush' && !bush ? 2 : o.height, [hash(i, j, 11), hash(i, j, 12), hash(i, j, 13), hash(i, j, 14)]);
-      const radius = Math.min(3, spot.crown * 0.3);
-      if (blockers.some((k) => p.x >= k.bounds.minX && p.x <= k.bounds.maxX && p.y >= k.bounds.minY && p.y <= k.bounds.maxY && k.test(p, radius))) continue;
-      out.push(spot);
+      if (pointInPolygon(p, ring)) {
+        let pick = hash(i, j, salt + 2) < 0.6 ? hash(Math.floor(i / 4), Math.floor(j / 4), salt + 7) : hash(i, j, salt + 3);
+        let species = mix[0][0];
+        for (const [name, share] of mix) { if (pick < share) { species = name; break; } pick -= share; }
+        const spot = treeAt(species, p.x, p.y, species === 'bush' && !bush ? 2 : o.height, [hash(i, j, 11), hash(i, j, 12), hash(i, j, 13), hash(i, j, 14)]);
+        const radius = Math.min(3, spot.crown * 0.3);
+        if (!blockers.some((k) => p.x >= k.bounds.minX && p.x <= k.bounds.maxX && p.y >= k.bounds.minY && p.y <= k.bounds.maxY && k.test(p, radius))) {
+          out.push(spot);
+          count++;
+        }
+      }
+      scanned++;
+      if (scanned >= scanBatch) {
+        yield out;
+        out = [];
+        scanned = 0;
+      }
     }
   }
+  if (out.length > 0) yield out;
+}
+
+/** Совместимый синхронный интерфейс для генераторов и тестов, которым нужен полный массив. */
+export function forestTrees(model: CityModel, o: FeatureObject, cap = MAX_TREES_PER_FOREST): TreeSpot[] {
+  const out: TreeSpot[] = [];
+  for (const batch of forestTreeBatches(model, o, cap, 4096)) out.push(...batch);
   return out;
 }
 
