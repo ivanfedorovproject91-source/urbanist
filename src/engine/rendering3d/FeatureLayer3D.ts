@@ -216,16 +216,21 @@ export class FeatureLayer3D {
       item.lt = shape.lights.length > 0 ? { s: shape.lights, x: origin.x, y: origin.y, a: item.group.rotation.z } : undefined;
       this.lightsVersion++;
     }
-    const trees = isForest
-      ? forestTrees(this.model, o)
-      : shape.trees.map((t) => {
+    if (isForest) {
+      // В 3D оставляем проверенную генерацию леса целиком: порционная версия требует
+      // отдельного управления очередью и пока приводила к пропаже зелени на больших картах.
+      item.trees = forestTrees(this.model, o);
+      this.treesDirty = true;
+    } else {
+      const trees = shape.trees.map((t) => {
         // деревья внутри повёрнутого точечного объекта (участок) поворачиваются вместе с ним
         const a = o.type !== 'tree' && shapeOf(o) === 'point' ? (o.rotation * Math.PI) / 180 : 0;
         const c = Math.cos(a); const sn = Math.sin(a);
         return { ...t, x: origin.x + t.x * c - t.y * sn, y: origin.y + t.x * sn + t.y * c, rot: t.rot + (o.type === 'tree' ? (o.rotation * Math.PI) / 180 : 0) };
       });
-    if (trees.length > 0 || item.trees.length > 0) this.treesDirty = true;
-    item.trees = trees;
+      if (trees.length > 0 || item.trees.length > 0) this.treesDirty = true;
+      item.trees = trees;
+    }
     const b = featureBounds(o);
     item.x = (b.minX + b.maxX) / 2;
     item.y = (b.minY + b.maxY) / 2;
