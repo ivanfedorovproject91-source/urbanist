@@ -135,13 +135,43 @@ export class TreeInstances {
   update(trees: TreeInstance[], focus: { x: number; y: number; distance: number }): void {
     const nearRadius = Math.min(600, 130 + focus.distance * 0.9);
     const farRadius = Math.max(2500, focus.distance * 7);
+    const nearCap = focus.distance > 1400 ? 0 : this.limit.near;
+    // Нам нужны только ближайшие nearCap + far деревьев. Полная сортировка всех
+    // деревьев города тратила время даже на экземпляры, которые всё равно не попадут в кадр.
+    // Max-heap ограничивает выборку лимитом отображения: O(n log K), затем сортируется только K.
+    const maxKeep = nearCap + this.limit.far;
     const order: Array<[number, number]> = [];
+    const siftDown = (start: number): void => {
+      let parent = start;
+      while (true) {
+        const left = parent * 2 + 1;
+        const right = left + 1;
+        let largest = parent;
+        if (left < order.length && order[left][0] > order[largest][0]) largest = left;
+        if (right < order.length && order[right][0] > order[largest][0]) largest = right;
+        if (largest === parent) return;
+        [order[parent], order[largest]] = [order[largest], order[parent]];
+        parent = largest;
+      }
+    };
     for (let i = 0; i < trees.length; i++) {
       const d = Math.hypot(trees[i].x - focus.x, trees[i].y - focus.y);
-      if (d <= farRadius) order.push([d, i]);
+      if (d > farRadius) continue;
+      if (order.length < maxKeep) {
+        order.push([d, i]);
+        let child = order.length - 1;
+        while (child > 0) {
+          const parent = Math.floor((child - 1) / 2);
+          if (order[parent][0] >= order[child][0]) break;
+          [order[parent], order[child]] = [order[child], order[parent]];
+          child = parent;
+        }
+      } else if (d < order[0][0]) {
+        order[0] = [d, i];
+        siftDown(0);
+      }
     }
     order.sort((a, b) => a[0] - b[0]);
-    const nearCap = focus.distance > 1400 ? 0 : this.limit.near;
     const buckets = new Map<string, { species: string; variant: number; lod: 0 | 1; items: TreeInstance[] }>();
     let near = 0; let far = 0;
     for (const [d, i] of order) {
