@@ -7,7 +7,7 @@ import type { CityModel } from '@/modules/city/model';
 import { featureBounds, shapeOf } from '@/modules/features/feature';
 import { specOf } from '@/modules/features/catalog';
 import { nightPatch, nightReady } from './Atmosphere';
-import { forestTreeBatches, ForestTracker } from '@/modules/features/scatter';
+import { forestTrees, ForestTracker } from '@/modules/features/scatter';
 import type { FeatureObject } from '@/types/objects';
 import { createFacadeMaterials, type FacadeMaterials } from './facade/textures';
 import type { MaterialKey } from './facade/MeshBuilder';
@@ -23,7 +23,7 @@ const BUDGET_MS = 12;
 export const HOLE_STENCIL = 1;
 
 interface Shape { parts: Array<{ key: MaterialKey; geometry: THREE.BufferGeometry }>; wires: THREE.BufferGeometry | null; trees: TreeInstance[]; signs: SignMeshes | null; lights: LightSpec[]; users: number }
-interface Item { lt?: { s: LightSpec[]; x: number; y: number; a: number }; key: string; group: THREE.Group; trees: TreeInstance[]; treeJob?: Generator<import('@/modules/features/scatter').TreeSpot[], void, unknown>; extra: THREE.BufferGeometry[]; x: number; y: number; radius: number; size: number }
+interface Item { lt?: { s: LightSpec[]; x: number; y: number; a: number }; key: string; group: THREE.Group; trees: TreeInstance[]; extra: THREE.BufferGeometry[]; x: number; y: number; radius: number; size: number }
 
 export interface Focus3D { x: number; y: number; distance: number }
 
@@ -139,20 +139,6 @@ export class FeatureLayer3D {
         changed = true;
       }
     }
-    // Генерация каждого леса продолжается порциями. Даже очень большой полигон не занимает
-    // главный поток одним синхронным циклом.
-    const treeStart = performance.now();
-    let treeBatches = 0;
-    for (const it of this.items.values()) {
-      if (!it.treeJob || treeBatches >= 2 || performance.now() - treeStart > BUDGET_MS) continue;
-      const next = it.treeJob.next();
-      treeBatches++;
-      if (next.done) it.treeJob = undefined;
-      else if (next.value.length > 0) {
-        it.trees.push(...next.value);
-        this.treesDirty = true;
-      }
-    }
     if (this.treesDirty) {
       this.treesDirty = false;
       this.treeFocus = { ...this.focus };
@@ -231,12 +217,11 @@ export class FeatureLayer3D {
       this.lightsVersion++;
     }
     if (isForest) {
-      // Не генерируем весь лес внутри apply(): генерация продолжится небольшими порциями в step().
-      item.trees = [];
-      item.treeJob = forestTreeBatches(this.model, o);
+      // В 3D оставляем проверенную генерацию леса целиком: порционная версия требует
+      // отдельного управления очередью и пока приводила к пропаже зелени на больших картах.
+      item.trees = forestTrees(this.model, o);
       this.treesDirty = true;
     } else {
-      item.treeJob = undefined;
       const trees = shape.trees.map((t) => {
         // деревья внутри повёрнутого точечного объекта (участок) поворачиваются вместе с ним
         const a = o.type !== 'tree' && shapeOf(o) === 'point' ? (o.rotation * Math.PI) / 180 : 0;
