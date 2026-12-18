@@ -53,6 +53,8 @@ export class FeatureLayer {
   private items = new Map<string, Item>();
   private tracker = new ForestTracker();
   private pendingForests = new Set<string>();
+  /** Объекты, попавшие в предыдущую область просмотра: только их нужно скрывать при уходе камеры. */
+  private visibleItems = new Set<string>();
   private unsubscribe: () => void;
 
   constructor(private model: CityModel) {
@@ -72,6 +74,7 @@ export class FeatureLayer {
 
   private rebuild(): void {
     for (const id of [...this.items.keys()]) this.remove(id);
+    this.visibleItems.clear();
     this.pendingForests.clear();
     this.tracker.reset(this.model);
     for (const o of this.model.visibleKind('feature')) this.track(o.id);
@@ -91,6 +94,7 @@ export class FeatureLayer {
     if (!it) {
       const tier = tierOf(o);
       it = { root: new Container(), tier, bounds: featureBounds(o), dirty: true, detail: 1, lineZoom: 1, size: 1 };
+      it.root.visible = false;
       it.root.zIndex = tier === 'ground' ? GROUND_ORDER[o.type] ?? 0 : o.type === 'powerLine' || o.type === 'utilityLine' ? 2 : TREE_TYPES.has(o.type) ? 0 : 1;
       this[tier].addChild(it.root);
       this.items.set(id, it);
@@ -101,22 +105,34 @@ export class FeatureLayer {
   }
 
   update(visible: Bounds, zoom: number): void {
-    for (const [id, it] of this.items) {
+    // SpatialGrid возвращает только объекты из ячеек области просмотра. Это избегает
+    // полного прохода по всем особенностям города на каждом кадре.
+    const nextVisible = new Set<string>();
+    for (const o of this.model.query(visible)) {
+      if (o.kind !== 'feature') continue;
+      const id = o.id;
+      const it = this.items.get(id);
+      if (!it) continue;
       const b = it.bounds;
-      const vis = b.maxX >= visible.minX && b.minX <= visible.maxX && b.maxY >= visible.minY && b.minY <= visible.maxY;
-      it.root.visible = vis;
-      if (!vis) continue;
+      if (b.maxX < visible.minX || b.minX > visible.maxX || b.maxY < visible.minY || b.minY > visible.maxY) continue;
+      nextVisible.add(id);
+      it.root.visible = true;
       const detail: Detail = it.size * zoom >= 7 ? 1 : 0;
       // тонкие линии (провода) перерисовываются, когда масштаб заметно изменился
       if (detail !== it.detail || zoom > it.lineZoom * 1.6 || zoom < it.lineZoom / 1.6) it.dirty = true;
       if (!it.dirty) continue;
-      const o = this.model.get(id);
-      if (!o || o.kind !== 'feature') continue;
       it.dirty = false;
       it.detail = detail;
       it.lineZoom = zoom;
       this.draw(it, o, zoom, detail);
     }
+    for (const id of this.visibleItems) {
+      if (!nextVisible.has(id)) {
+        const it = this.items.get(id);
+        if (it) it.root.visible = false;
+      }
+    }
+    this.visibleItems = nextVisible;
   }
 
   private draw(it: Item, o: FeatureObject, zoom: number, detail: Detail): void {
