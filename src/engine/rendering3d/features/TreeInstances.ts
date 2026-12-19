@@ -9,7 +9,14 @@ import { leafAtlasTexture } from './leafAtlas';
 import { buildTreeModel, SHAPE_VARIANTS, type Arrays } from './treeGeometry';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const Z_UP = new THREE.Vector3(0, 0, 1);
+/** Матрица «поворот вокруг Z на angle, масштаб (sx, sy, sz), сдвиг» в столбцовом порядке three.js, прямо в буфер. */
+function putZ(a: Float32Array, o: number, angle: number, sx: number, sy: number, sz: number, x: number, y: number, z: number): void {
+  const c = Math.cos(angle); const s = Math.sin(angle);
+  a[o] = c * sx; a[o + 1] = s * sx; a[o + 2] = 0; a[o + 3] = 0;
+  a[o + 4] = -s * sy; a[o + 5] = c * sy; a[o + 6] = 0; a[o + 7] = 0;
+  a[o + 8] = 0; a[o + 9] = 0; a[o + 10] = sz; a[o + 11] = 0;
+  a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1;
+}
 /** Неправильный сугроб: три слитых бугра, смятая поверхность, не идеальный полушар. */
 function driftGeometry(): THREE.BufferGeometry {
   const parts = ([[0, 0, 1.3, 1, 1], [0.7, 0.25, 0.9, 0.8, 0.7], [-0.65, -0.3, 0.8, 0.7, 0.55]] as Array<[number, number, number, number, number]>).map(([x, y, sx, sy, sz]) => {
@@ -31,6 +38,15 @@ const DESKTOP = { near: 2200, far: 36000 };
 const TOUCH = { near: 650, far: 9000 };
 const limits = (): typeof DESKTOP =>
   typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? TOUCH : DESKTOP;
+
+/** Дерево рисуется простейшей моделью, когда расстояние до камеры больше crown × LOD2_RANGE (крона занимает на экране около 14 пикселей). */
+const LOD2_RANGE = 90;
+
+/** Расстояния отбора деревьев по высоте камеры: ближе nearRadius — подробные, дальше farRadius — не рисуются. */
+export function treeRadii(distance: number): { near: number; far: number } {
+  const d = Number.isFinite(distance) && distance > 0 ? distance : 1000;
+  return { near: Math.min(600, 130 + d * 0.9), far: Math.max(2500, d * 7) };
+}
 
 interface Pool { capacity: number; count: number; wood: THREE.InstancedMesh | null; leaves: THREE.InstancedMesh; shadow: THREE.InstancedMesh | null }
 
@@ -91,7 +107,7 @@ export class TreeInstances {
     this.shadowMaterial = new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
   }
 
-  private model(species: string, variant: number, lod: 0 | 1): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
+  private model(species: string, variant: number, lod: 0 | 1 | 2): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
     const key = `${species}:${variant}:${lod}`;
     let m = this.geometries.get(key);
     if (!m) {
@@ -102,7 +118,7 @@ export class TreeInstances {
     return m;
   }
 
-  private pool(key: string, species: string, variant: number, lod: 0 | 1, need: number): Pool {
+  private pool(key: string, species: string, variant: number, lod: 0 | 1 | 2, need: number): Pool {
     let p = this.pools.get(key);
     if (p && p.capacity >= need) return p;
     if (p) this.dropPool(p);
@@ -125,65 +141,106 @@ export class TreeInstances {
   }
 
   private dropPool(p: Pool): void {
-    for (const mesh of [p.leaves, p.wood, p.shadow]) if (mesh) { this.group.remove(mesh); mesh.dispose(); }
+    for (const mesh of [p.leaves, p.wood, p.shadow]) if (mesh) {
+      // сугробы — вложенная сетка тени: без явного освобождения её буфер оставался в видеопамяти
+      for (const child of [...mesh.children]) if (child instanceof THREE.InstancedMesh) { mesh.remove(child); child.dispose(); }
+      this.group.remove(mesh); mesh.dispose();
+    }
   }
+
+  private scratchD = new Float64Array(0);
+  private scratchI = new Int32Array(0);
+  private speciesIds = new Map<string, number>();
 
   /**
    * Расставляет деревья. trees — в мировых координатах; focus — центр обзора и расстояние камеры:
-   * по ним выбираются подробные и упрощённые модели.
+   * по ним выбираются подробные, упрощённые и совсем простые модели. Расчёт без полной сортировки и без строк на каждое дерево:
+   * на карте с десятками тысяч деревьев это главное, что выполняется при каждом сдвиге камеры.
    */
   update(trees: TreeInstance[], focus: { x: number; y: number; distance: number }): void {
-    const nearRadius = Math.min(600, 130 + focus.distance * 0.9);
-    const farRadius = Math.max(2500, focus.distance * 7);
-    const order: Array<[number, number]> = [];
-    for (let i = 0; i < trees.length; i++) {
-      const d = Math.hypot(trees[i].x - focus.x, trees[i].y - focus.y);
-      if (d <= farRadius) order.push([d, i]);
-    }
-    order.sort((a, b) => a[0] - b[0]);
-    const nearCap = focus.distance > 1400 ? 0 : this.limit.near;
-    const buckets = new Map<string, { species: string; variant: number; lod: 0 | 1; items: TreeInstance[] }>();
-    let near = 0; let far = 0;
-    for (const [d, i] of order) {
+    const { near: nearRadius, far: farRadius } = treeRadii(focus.distance);
+    const n = trees.length;
+    if (this.scratchD.length < n) { const size = Math.ceil(n * 1.25) + 16; this.scratchD = new Float64Array(size); this.scratchI = new Int32Array(size); }
+    const D = this.scratchD; const I = this.scratchI;
+    let m = 0;
+    for (let i = 0; i < n; i++) {
       const t = trees[i];
-      const lod: 0 | 1 = near < nearCap && d <= nearRadius ? 0 : 1;
-      if (lod === 0) near++; else if (++far > this.limit.far) break;
+      const d = Math.hypot(t.x - focus.x, t.y - focus.y);
+      if (d <= farRadius) { D[m] = d; I[m] = i; m++; }
+    }
+    // подробные: ближайшие nearCap деревьев в пределах nearRadius
+    const nearCap = focus.distance > 1400 ? 0 : this.limit.near;
+    const lod0 = new Uint8Array(m);
+    let nLod0 = 0;
+    if (nearCap > 0) {
+      const cand: number[] = [];
+      for (let k = 0; k < m; k++) if (D[k] <= nearRadius) cand.push(k);
+      if (cand.length > nearCap) cand.sort((a, b) => D[a] - D[b]);
+      const take = Math.min(nearCap, cand.length);
+      for (let q = 0; q < take; q++) lod0[cand[q]] = 1;
+      nLod0 = take;
+    }
+    // остальные рисуются не дальше предела по числу: самые дальние отбрасываются
+    let cutoff = Infinity;
+    const rest = m - nLod0;
+    if (rest > this.limit.far) {
+      const ds = new Float64Array(rest); let q = 0;
+      for (let k = 0; k < m; k++) if (!lod0[k]) ds[q++] = D[k];
+      ds.sort();
+      cutoff = ds[this.limit.far - 1];
+    }
+    type Bucket = { key: string; species: string; variant: number; lod: 0 | 1 | 2; items: TreeInstance[] };
+    const buckets = new Map<number, Bucket>();
+    const camD = focus.distance;
+    for (let k = 0; k < m; k++) {
+      const t = trees[I[k]];
+      let lod: 0 | 1 | 2 = 0;
+      if (!lod0[k]) {
+        if (D[k] > cutoff) continue;
+        // дерево с крохотным изображением на экране рисуется простейшей моделью
+        lod = Math.hypot(D[k], camD) > t.crown * LOD2_RANGE ? 2 : 1;
+      }
       const variant = Math.floor((t.rot * 1000) % SHAPE_VARIANTS);
-      const key = `${t.species}:${variant}:${lod}`;
-      let b = buckets.get(key);
-      if (!b) { b = { species: t.species, variant, lod, items: [] }; buckets.set(key, b); }
+      let sid = this.speciesIds.get(t.species);
+      if (sid === undefined) { sid = this.speciesIds.size; this.speciesIds.set(t.species, sid); }
+      const id = (sid * SHAPE_VARIANTS + variant) * 3 + lod;
+      let b = buckets.get(id);
+      if (!b) { b = { key: `${t.species}:${variant}:${lod}`, species: t.species, variant, lod, items: [] }; buckets.set(id, b); }
       b.items.push(t);
     }
-    for (const [key, p] of this.pools) if (!buckets.has(key)) { p.leaves.count = 0; if (p.wood) p.wood.count = 0; if (p.shadow) p.shadow.count = 0; }
+    const active = new Set<string>();
+    for (const b of buckets.values()) active.add(b.key);
+    for (const [key, p] of this.pools) if (!active.has(key)) { p.leaves.count = 0; if (p.wood) p.wood.count = 0; if (p.shadow) p.shadow.count = 0; const mound = p.shadow?.children[0] as THREE.InstancedMesh | undefined; if (mound) mound.count = 0; }
 
-    const matrix = new THREE.Matrix4();
-    const quat = new THREE.Quaternion();
-    const pos = new THREE.Vector3();
-    const scale = new THREE.Vector3();
-    const up = new THREE.Vector3(0, 0, 1);
-    const color = new THREE.Color();
-    for (const [key, b] of buckets) {
-      const p = this.pool(key, b.species, b.variant, b.lod, b.items.length);
-      b.items.forEach((t, i) => {
-        quat.setFromAxisAngle(up, t.rot);
-        matrix.compose(pos.set(t.x, t.y, t.z), quat, scale.set(t.crown, t.crown, t.height));
-        p.leaves.setMatrixAt(i, matrix);
-        p.wood?.setMatrixAt(i, matrix);
+    for (const b of buckets.values()) {
+      const p = this.pool(b.key, b.species, b.variant, b.lod, b.items.length);
+      const la = p.leaves.instanceMatrix.array as Float32Array;
+      const wa = p.wood ? (p.wood.instanceMatrix.array as Float32Array) : null;
+      const sa = p.shadow ? (p.shadow.instanceMatrix.array as Float32Array) : null;
+      const mound = p.shadow?.children[0] as THREE.InstancedMesh | undefined;
+      const ma = mound ? (mound.instanceMatrix.array as Float32Array) : null;
+      const ca = p.leaves.instanceColor!.array as Float32Array;
+      const items = b.items;
+      // матрицы и цвета записываются прямо в буферы: без объектов Matrix4, Quaternion и Color на каждое дерево
+      for (let i = 0; i < items.length; i++) {
+        const t = items[i];
+        const o = i * 16;
+        putZ(la, o, t.rot, t.crown, t.crown, t.height, t.x, t.y, t.z);
+        if (wa) for (let q = 0; q < 16; q++) wa[o + q] = la[o + q];
         // каждое дерево немного отличается оттенком
         const k = 0.86 + t.tone * 0.26;
-        p.leaves.setColorAt(i, color.setRGB(k * (0.95 + ((t.tone * 7) % 1) * 0.14), k, k * 0.94));
-        if (p.shadow) {
-          matrix.compose(pos.set(t.x + t.crown * 0.1, t.y + t.crown * 0.14, t.z + 0.07), quat.identity(), scale.set(t.crown * 1.05, t.crown * 1.05, 1));
-          p.shadow.setMatrixAt(i, matrix);
-          const mound = p.shadow.children[0] as THREE.InstancedMesh | undefined;
-          if (mound) { const r = Math.min(2.4, 0.3 * t.crown + 0.35); const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1; const hw = Math.abs(Math.sin(t.y * 39.3468 + t.x * 11.135) * 24634.6345) % 1;
-            matrix.compose(pos.set(t.x, t.y, t.z), quat.setFromAxisAngle(Z_UP, hv * 6.283), scale.set(r * (0.8 + 0.9 * hv), r * (0.65 + 0.5 * hw), r * 0.28 * (0.7 + 0.6 * hw))); mound.setMatrixAt(i, matrix); }
+        ca[i * 3] = k * (0.95 + ((t.tone * 7) % 1) * 0.14); ca[i * 3 + 1] = k; ca[i * 3 + 2] = k * 0.94;
+        if (sa) putZ(sa, o, 0, t.crown * 1.05, t.crown * 1.05, 1, t.x + t.crown * 0.1, t.y + t.crown * 0.14, t.z + 0.07);
+        if (ma) {
+          const r = Math.min(2.4, 0.3 * t.crown + 0.35);
+          const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1;
+          const hw = Math.abs(Math.sin(t.y * 39.3468 + t.x * 11.135) * 24634.6345) % 1;
+          putZ(ma, o, hv * 6.283, r * (0.8 + 0.9 * hv), r * (0.65 + 0.5 * hw), r * 0.28 * (0.7 + 0.6 * hw), t.x, t.y, t.z);
         }
-      });
-      for (const mesh of [p.leaves, p.wood, p.shadow]) if (mesh) { mesh.count = b.items.length; mesh.instanceMatrix.needsUpdate = true; }
-      const mnd = p.shadow?.children[0] as THREE.InstancedMesh | undefined;
-      if (mnd) { mnd.count = b.items.length; mnd.instanceMatrix.needsUpdate = true; }
-      if (p.leaves.instanceColor) p.leaves.instanceColor.needsUpdate = true;
+      }
+      for (const mesh of [p.leaves, p.wood, p.shadow]) if (mesh) { mesh.count = items.length; mesh.instanceMatrix.needsUpdate = true; }
+      if (mound) { mound.count = items.length; mound.instanceMatrix.needsUpdate = true; }
+      p.leaves.instanceColor!.needsUpdate = true;
     }
   }
 

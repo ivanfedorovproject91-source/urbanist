@@ -83,8 +83,8 @@ function card(out: Arrays, center: V, right: V, up: V, normal: V, color: [number
   for (const [p, u, v] of quad) { out.pos.push(...p); out.nor.push(...normal); out.col.push(...color); out.uv.push(u, v); }
 }
 
-/** lod 0 — близкое дерево, 1 — упрощённое дальнее (несколько крупных карточек). */
-export function buildTreeModel(species: string, variant: number, lod: 0 | 1): TreeModel {
+/** lod 0 — близкое дерево, 1 — упрощённое среднее, 2 — очень далёкое (несколько огромных карточек без ствола, несколько пикселей на экране). */
+export function buildTreeModel(species: string, variant: number, lod: 0 | 1 | 2): TreeModel {
   const look = TREE_LOOKS[species] ?? TREE_LOOKS.linden;
   const r = rng(species.length * 977 + species.charCodeAt(0) * 131 + variant * 7919 + 1);
   const wood = arrays();
@@ -97,7 +97,7 @@ export function buildTreeModel(species: string, variant: number, lod: 0 | 1): Tr
   // у берёзы — тёмные чечевички и основание
   const trunkColor = (s: number): number => (birch ? (s === 0 ? 0x4a453d : (s * 7 + variant) % 5 === 0 ? 0x55514a : look.trunk) : look.trunk);
   const lean: V = [(r() - 0.5) * 0.04, (r() - 0.5) * 0.04, 0];
-  if (!bush) limb(wood, [0, 0, 0], [lean[0], lean[1], trunkTop], tw, tw * 0.28, trunkColor, lod ? 4 : 7, birch && !lod ? 12 : 1);
+  if (!bush && lod < 2) limb(wood, [0, 0, 0], [lean[0], lean[1], trunkTop], tw, tw * 0.28, trunkColor, lod ? 4 : 7, birch && !lod ? 12 : 1);
   if (!lod && !conifer) {
     const branches = bush ? 5 : 6;
     for (let i = 0; i < branches; i++) {
@@ -109,8 +109,8 @@ export function buildTreeModel(species: string, variant: number, lod: 0 | 1): Tr
   }
 
   const span = 1 - look.base;
-  const count = lod ? (conifer ? 15 : 12) : look.cards;
-  const size = look.size * (lod ? 1.75 : 1);
+  const count = lod === 2 ? (conifer ? 5 : 4) : lod ? (conifer ? 15 : 12) : look.cards;
+  const size = look.size * (lod === 2 ? 2.9 : lod ? 1.75 : 1);
   const golden = 2.39996;
   const centerZ = look.base + span * 0.45;
   for (let i = 0; i < count; i++) {

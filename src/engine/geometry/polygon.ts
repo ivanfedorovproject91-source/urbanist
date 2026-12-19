@@ -55,6 +55,20 @@ export function pointInPolygon(pt: Vec2, pts: Vec2[]): boolean {
   return inside;
 }
 
+/** Контур без повторяющихся точек и замыкающей копии первой: готовится один раз для множества проверок. */
+export function cleanRing(pts: Vec2[]): Vec2[] { return ring(pts); }
+
+/** То же, что pointInPolygon, но для уже подготовленного контура (cleanRing): без копирования точек на каждый вызов. */
+export function pointInRing(x: number, y: number, p: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i];
+    const b = p[j];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
 export function polygonBounds(pts: Vec2[], pad = 0): Bounds {
   let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
   for (const q of pts) {

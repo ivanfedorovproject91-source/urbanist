@@ -182,9 +182,10 @@ export class Renderer3D {
     this.resize();
     const loop = (): void => {
       if (this.destroyed) return;
-      if (this.detailed?.step()) this.dirty = true;
-      if (this.features?.step()) this.dirty = true;
-      if (this.voxels?.step()) this.dirty = true;
+      // сбой в одном слое не должен останавливать весь цикл отрисовки
+      try { if (this.detailed?.step()) this.dirty = true; } catch (e) { console.error('URBANIST: detailed', e); }
+      try { if (this.features?.step()) this.dirty = true; } catch (e) { console.error('URBANIST: features', e); }
+      try { if (this.voxels?.step()) this.dirty = true; } catch (e) { console.error('URBANIST: voxels', e); }
       if (this.play) this.dirty = true;
       if (this.atmo.tick(performance.now())) this.dirty = true;
       CLOCK.value = performance.now() / 1000;
