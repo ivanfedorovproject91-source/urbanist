@@ -402,7 +402,7 @@ var UrbanistServer = (() => {
   var cleanBlankCells = (v) => Array.isArray(v) ? [...new Set(v.filter((c) => typeof c === "string" && CELL.test(c)))].slice(0, MAX_BLANK_CELLS) : [];
 
   // src/modules/features/catalog.ts
-  var P = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: "", sign: "", accent: "", roof: "", blank: "", signLight: "", signLightColor: "", adImage: "", adZoom: 1, adX: 0, adY: 0 };
+  var P = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: "", sign: "", accent: "", roof: "", blank: "", signLight: "", signLightColor: "", adImage: "", adImage2: "", adImage3: "", adImage4: "", adFits: "", caption: "", menu: "", street: "", houseNo: "", plate: "front", banner: "", adZoom: 1, adX: 0, adY: 0 };
   var f = (label, min, max) => ({ label, min, max });
   var height = (min, max, label = "Высота, м") => f(label, min, max);
   var spec2 = (s2) => {
@@ -672,7 +672,10 @@ var UrbanistServer = (() => {
       { id: "noentry", name: "Въезд запрещён" },
       { id: "limit40", name: "Ограничение 40" },
       { id: "crossing", name: "Пешеходный переход" },
-      { id: "parking", name: "Парковка" }
+      { id: "parking", name: "Парковка" },
+      { id: "bump", name: "Искусственная неровность (1.17)" },
+      { id: "bump520", name: "Искусственная неровность (5.20)" },
+      { id: "settlement", name: "Ограничение 60 в населённом пункте" }
     ] }),
     newYearTree: point("Новогодняя ёлка", "yards", "yard", [6, 6, 12], { h: [4, 40] }),
     ostankino: point("Останкинская телебашня", "structures", "towers", [70, 70, 540], { h: [135, 540] }, { signLabel: "Бегущая строка на экране", defaults: { length: 70, width: 70, height: 540, sign: "URBANIST" }, note: "Декоративный объект." }),
@@ -688,9 +691,10 @@ var UrbanistServer = (() => {
       { id: "city", name: "«Москва-Сити»: весь комплекс", set: { length: 450, width: 210, height: 374 } }
     ], note: "Декоративный объект: население не считается." }),
     rt64: point("Радиотелескоп РТ-64", "structures", "towers", [64, 64, 79], {}, { note: "Декоративный объект." }),
-    monument: point("Памятник", "structures", "public", [9, 9, 11], {}, { variantLabel: "Памятник", variants: [
+    monument: point("Памятник", "structures", "public", [9, 9, 11], {}, { signLabel: "Имя на памятнике", signVariants: ["bust"], variantLabel: "Памятник", variants: [
       { id: "lenin", name: "Памятник Ленину" },
       { id: "pushkin", name: "Памятник Пушкину" },
+      { id: "bust", name: "Памятник", set: { length: 5, width: 5, height: 5.4, sign: "ВВЕДИ СЛОВО" } },
       { id: "gagarin", name: "Памятник Гагарину", set: { length: 14, width: 14, height: 43 } },
       { id: "worker", name: "«Рабочий и колхозница»", set: { length: 26, width: 18, height: 60 } },
       { id: "motherland", name: "«Родина-мать зовёт!»", set: { length: 60, width: 60, height: 92 } }
@@ -945,6 +949,144 @@ var UrbanistServer = (() => {
       accentLabel: "Цвет полос трубы",
       note: "Длинный машинный зал, реакторный блок, красно-белая труба (в два с лишним раза выше здания), галереи, резервуары и открытое распредустройство."
     }),
+    // ---------- обновление 1.4: дорожное оборудование ----------
+    trafficLight: spec2({
+      name: "Светофор",
+      shape: "point",
+      layer: "structures",
+      tab: "transport",
+      variantLabel: "Вид",
+      variants: [
+        { id: "cross4", name: "Светофор: перекрёсток (4 стороны)", set: { length: 22, width: 22 } },
+        { id: "single", name: "Светофор: одиночный на столбе", set: { length: 1.2, width: 1.2 } },
+        { id: "ped", name: "Светофор: пешеходный переход", set: { length: 14, width: 1.2, height: 3.2 } }
+      ],
+      defaults: { length: 22, width: 22, height: 4.5, spacing: 25, beach: 0, tiers: 1 },
+      fields: { length: f("Размер по оси X между столбами, м", 1, 60), width: f("Размер по оси Y между столбами, м", 1, 60), height: height(3, 8, "Высота столба, м"), spacing: f("Зелёный сигнал, с", 5, 120), beach: f("Сдвиг цикла, с (для «зелёной волны»)", 0, 100) },
+      align: "junction",
+      note: "Поставьте рядом с перекрёстком: светофор сам встанет в его центр и развернётся по главной дороге. Две фазы: пока на одной дороге зелёный, на другой красный; зелёный мигает, затем жёлтый; перед включением зелёного — красный с жёлтым. Для пешеходов горит встречная фаза."
+    }),
+    speedBump: point("Лежачий полицейский", "structures", "transport", [7, 0.9, 0.1], { l: [2, 30, "Длина поперёк дороги, м"], w: [0.5, 3, "Ширина, м"] }, {
+      align: "onRoad",
+      note: "Ставится на дорогу, сам разворачивается поперёк и растягивается на ширину проезжей части. Рядом поставьте знак «Искусственная неровность»."
+    }),
+    crosswalk: spec2({
+      name: "Пешеходный переход",
+      shape: "point",
+      layer: "structures",
+      tab: "transport",
+      variantLabel: "Вид",
+      variants: [
+        { id: "zebra", name: "Пешеходный переход: «зебра» (разметка 1.14.1)" },
+        { id: "signed", name: "Пешеходный переход: «зебра» со знаками 5.19.1 и 5.19.2" },
+        { id: "raised", name: "Пешеходный переход: приподнятый («лежачий полицейский»)" }
+      ],
+      defaults: { length: 7, width: 4, height: 2.6 },
+      fields: { length: f("Ширина дороги, м", 2, 40), width: f("Ширина перехода, м", 2.5, 8) },
+      align: "onRoad",
+      note: "Ставится на дорогу, сам разворачивается поперёк и растягивается на ширину проезжей части."
+    }),
+    townSign: spec2({
+      name: "Знак въезда в населённый пункт",
+      shape: "point",
+      layer: "structures",
+      tab: "transport",
+      variantLabel: "Вид",
+      variants: [
+        { id: "white", name: "Знак «Начало населённого пункта» (белый, 5.22)" },
+        { id: "blue", name: "Знак «Начало населённого пункта» (синий, 5.23.1)" },
+        { id: "stela", name: "Въездная стела с названием", set: { length: 9, width: 1.4, height: 5 } }
+      ],
+      defaults: { length: 2.6, width: 0.5, height: 3.4, sign: "" },
+      fields: { height: height(2.5, 8, "Высота знака, м") },
+      signLabel: "Название населённого пункта",
+      signDefault: "city",
+      align: "roadFacing",
+      note: "Ставится у дороги и поворачивается к едущим по ней; с обратной стороны — знак окончания населённого пункта. Название берётся из названия вашего города."
+    }),
+    roadBoard: spec2({
+      name: "Дорожная вывеска (указатель)",
+      shape: "point",
+      layer: "structures",
+      tab: "transport",
+      variantLabel: "Вид",
+      variants: [
+        { id: "green", name: "Указатель на магистрали (зелёный)" },
+        { id: "blue", name: "Указатель в населённом пункте (синий)" }
+      ],
+      defaults: { length: 5, width: 0.5, height: 6, sign: "МОСКВА 120 КМ" },
+      fields: { length: f("Ширина щита, м", 2, 16), height: height(3, 9, "Высота установки, м") },
+      signLabel: "Текст на указателе",
+      align: "roadFacing",
+      note: "Щит на двух стойках, повёрнут к едущим по дороге."
+    }),
+    // ---------- обновление 1.4: дома по референсам ----------
+    refBlock9: spec2({
+      name: "Дом с надписью",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Состояние дома",
+      variants: [
+        { id: "worn-live", name: "Дом с надписью" },
+        { id: "worn", name: "Дом с надписью: заброшенный" }
+      ],
+      defaults: { length: 48, width: 13, height: 25.2, sign: "ВСЁ БУДЕТ ХОРОШО!", street: "ул. Центральная", houseNo: "1", spacing: 12, beach: 4, density: 0.5 },
+      fields: { length: f("Длина, м", 12, 300), width: f("Ширина, м", 9, 30), height: height(6, 120, "Высота, м (около 2,8 м на этаж)"), spacing: f("Ширина баннера, м", 1, 300), beach: f("Высота баннера, м", 1, 120), density: f("Положение баннера по высоте, %", 0.1, 0.95) },
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет акцентных вставок",
+      walls: true,
+      signLabel: "Светодиодная надпись на крыше",
+      ledSign: true,
+      address: true,
+      banner: true,
+      note: "Девятиэтажка: этажи, окна, балконы и подъезды растут вместе с размерами. Новый жилой вид — чистый фасад; заброшенный — мрачный, облупленный, с заколоченными окнами. Декоративный объект: население не считается."
+    }),
+    refStalin3: spec2({
+      name: "Шлаковый дом",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Состояние дома",
+      variants: [
+        { id: "ruin-live", name: "Шлаковый дом" },
+        { id: "ruin", name: "Шлаковый дом: заброшенный" }
+      ],
+      defaults: { length: 36, width: 14, height: 11.4, sign: "", street: "ул. Центральная", houseNo: "2", spacing: 10, beach: 3.5, density: 0.5 },
+      fields: { length: f("Длина, м", 14, 200), width: f("Ширина, м", 10, 24), height: height(4, 60, "Высота стен, м (около 3,8 м на этаж)"), spacing: f("Ширина баннера, м", 1, 300), beach: f("Высота баннера, м", 1, 120), density: f("Положение баннера по высоте, %", 0.1, 0.95) },
+      hasColor: true,
+      colorLabel: "Цвет штукатурки",
+      accentLabel: "Цвет кровли",
+      walls: true,
+      signLabel: "Светодиодная надпись на крыше",
+      ledSign: true,
+      address: true,
+      banner: true,
+      note: "Дом из шлакоблоков с вальмовой крышей, подъездами и балконами. Этажи, окна и подъезды растут вместе с размерами. Декоративный объект: население не считается."
+    }),
+    refStripe10: spec2({
+      name: "Панельная девятиэтажка с полосами",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Состояние дома",
+      variants: [
+        { id: "stripe-live", name: "Панельная девятиэтажка с полосами" },
+        { id: "stripe", name: "Панельная девятиэтажка с полосами: заброшенная" }
+      ],
+      defaults: { length: 66, width: 12, height: 25.2, sign: "", street: "ул. Центральная", houseNo: "3", spacing: 14, beach: 4.5, density: 0.5 },
+      fields: { length: f("Длина, м", 12, 300), width: f("Ширина, м", 9, 30), height: height(6, 120, "Высота, м (около 2,8 м на этаж)"), spacing: f("Ширина баннера, м", 1, 300), beach: f("Высота баннера, м", 1, 120), density: f("Положение баннера по высоте, %", 0.1, 0.95) },
+      hasColor: true,
+      colorLabel: "Цвет панелей",
+      accentLabel: "Цвет полос",
+      walls: true,
+      signLabel: "Светодиодная надпись на крыше",
+      ledSign: true,
+      address: true,
+      banner: true,
+      note: "Типовая российская панелька: полосы, остеклённые лоджии, подъезды с козырьками. Этажи, окна и подъезды растут вместе с размерами. Баннеры можно повесить с любой стороны. Декоративный объект: население не считается."
+    }),
     car: point("Автомобиль", "yards", "transport", [4.2, 1.75, 1.5], {}, {
       hasColor: true,
       variantLabel: "Кузов",
@@ -1170,6 +1312,44 @@ var UrbanistServer = (() => {
       align: "road",
       note: "Чем длиннее здание, тем больше боксов или павильонов."
     }),
+    shawarmaTent: spec2({
+      name: "Палатка с шаурмой",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      variantLabel: "Вид",
+      variants: [
+        { id: "classic", name: "Палатка с шаурмой: арочный навес, окно выдачи, меню" },
+        { id: "small", name: "Палатка с шаурмой: малая", set: { length: 4.8, width: 2.8, height: 2.5 } }
+      ],
+      defaults: { length: 7.2, width: 3.6, height: 2.6, sign: "ШАУРМА", caption: "БУРГЕРЫ · СВЕЖАЯ ВЫПЕЧКА · НАПИТКИ", menu: "Шаурма свиная — 220\nШаурма куриная — 170\nЛюля-кебаб — 180\nГиро — 150\nХачапури — 70\nСамса — 70\nХот-дог — 80\nГамбургер — 80\nЧай — 30\nКофе — 35" },
+      fields: { length: f("Длина, м", 3.6, 14), width: f("Ширина, м", 2.4, 6), height: height(2.2, 3.6, "Высота стен, м") },
+      signLabel: "Название на вывеске",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет навеса",
+      align: "road",
+      note: "Своё название, подпись и меню с ценами; картинки на торцах, задней стенке и нижних панелях (проходят проверку модератором). Ставится у дороги: окнами к проезжей части."
+    }),
+    gasStationPro: spec2({
+      name: "АЗС улучшенная",
+      shape: "point",
+      layer: "commerce",
+      tab: "trade",
+      variantLabel: "Вид",
+      variants: [
+        { id: "modern", name: "АЗС улучшенная: навес, магазин, ценовая стела" },
+        { id: "compact", name: "АЗС улучшенная: малая", set: { length: 44, width: 34 } }
+      ],
+      defaults: { length: 64, width: 46, height: 5.6, sign: "АЗС" },
+      fields: { length: f("Длина участка, м", 30, 150), width: f("Глубина участка, м", 24, 100), height: height(4.5, 8, "Высота навеса, м") },
+      signLabel: "Название",
+      hasColor: true,
+      colorLabel: "Цвет здания",
+      accentLabel: "Фирменный цвет",
+      align: "road",
+      note: "Навес с подсвеченной кромкой, острова с колонками, магазин со стеклянным фасадом, ценовая стела, резервуары и фонари. Ставится рядом с дорогой: сама разворачивается и встаёт въездами к проезжей части. Машин на участке нет."
+    }),
     gasStation: spec2({
       name: "Заправка (АЗС)",
       shape: "point",
@@ -1239,6 +1419,11 @@ var UrbanistServer = (() => {
       note: "Поставьте рядом с путями: платформа сама встанет вдоль них. Название появляется на табличках по всей длине."
     })
   };
+  for (const t of ["ostankino", "moscowCity", "stalinTower"]) {
+    const s2 = FEATURE_SPECS[t];
+    s2.defaults = { ...s2.defaults, spacing: 1, density: 0.7, tiers: 1 };
+    s2.fields = { ...s2.fields, spacing: f("Скорость подсветки", 0.3, 4), density: f("Яркость подсветки", 0.1, 1) };
+  }
   var isFeatureType = (v) => typeof v === "string" && Object.prototype.hasOwnProperty.call(FEATURE_SPECS, v);
   var specOf = (type) => FEATURE_SPECS[type];
   function preset(type, variant = "", over = {}) {
@@ -1340,6 +1525,9 @@ var UrbanistServer = (() => {
     preset("dumpTruck"),
     ...each("mall", (v) => v.id === "hyper" ? v.name : `ТЦ: ${v.name.toLowerCase()}`),
     preset("gasStation"),
+    ...each("gasStationPro"),
+    preset("shawarmaTent", "classic", { key: "", name: "Палатка с шаурмой" }),
+    preset("shawarmaTent", "small", { key: "small", name: "Палатка с шаурмой: малая" }),
     ...each("shop"),
     ...each("fastfood"),
     ...each("service"),
@@ -1351,6 +1539,19 @@ var UrbanistServer = (() => {
     ...each("pripyatPalace"),
     ...each("zoneWheel"),
     preset("railStation"),
+    preset("trafficLight", "cross4"),
+    preset("trafficLight", "single"),
+    preset("trafficLight", "ped"),
+    preset("speedBump"),
+    ...each("crosswalk"),
+    ...each("townSign"),
+    ...each("roadBoard"),
+    preset("refBlock9", "worn-live", { key: "live", name: "Дом с надписью" }),
+    preset("refBlock9", "worn", { key: "ruin", name: "Дом с надписью: заброшенный" }),
+    preset("refStalin3", "ruin-live", { key: "live", name: "Шлаковый дом" }),
+    preset("refStalin3", "ruin", { key: "ruin", name: "Шлаковый дом: заброшенный" }),
+    preset("refStripe10", "stripe-live", { key: "live", name: "Панельная девятиэтажка с полосами" }),
+    preset("refStripe10", "stripe", { key: "ruin", name: "Панельная девятиэтажка с полосами: заброшенная" }),
     ...each("busStop", (v) => `Остановка: ${v.name.toLowerCase()}`)
   ];
   var BY_ID = new Map(FEATURE_PRESETS.map((p) => [p.id, p]));
@@ -1386,6 +1587,13 @@ var UrbanistServer = (() => {
     var _a;
     return typeof v === "string" && ((_a = specOf(type).roofs) == null ? void 0 : _a.some((r) => r.id === v)) ? v : "";
   };
+  function cleanMenu(v) {
+    if (typeof v !== "string") return "";
+    return v.replace(/\r/g, "").split("\n").map((l) => l.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60)).filter(Boolean).slice(0, 14).join("\n");
+  }
+  function cleanFits(v) {
+    return typeof v === "string" && v.length <= 160 && /^[-0-9.,;]*$/.test(v) ? v : "";
+  }
   function seedOf(id) {
     let h = 2166136261;
     for (let i = 0; i < id.length; i++) {
@@ -1441,7 +1649,17 @@ var UrbanistServer = (() => {
       accent: isColor(raw.accent) ? raw.accent : "",
       signLight: ["backlight", "neon", "letters"].includes(raw.signLight) ? raw.signLight : "",
       signLightColor: isColor(raw.signLightColor) ? raw.signLightColor : "",
+      street: typeof raw.street === "string" ? cleanSign(raw.street).slice(0, 40) : base.street,
+      houseNo: typeof raw.houseNo === "string" ? cleanSign(raw.houseNo).slice(0, 8) : base.houseNo,
+      plate: s2.address && typeof raw.plate === "string" && ["front", "back", "left", "right", "none"].includes(raw.plate) ? raw.plate : "front",
+      banner: s2.banner && typeof raw.banner === "string" ? cleanBlankWalls(raw.banner.split(",")).join(",") : "",
       adImage: cleanAd(raw.adImage),
+      adImage2: cleanAd(raw.adImage2),
+      adImage3: cleanAd(raw.adImage3),
+      adImage4: cleanAd(raw.adImage4),
+      adFits: cleanFits(raw.adFits),
+      caption: typeof raw.caption === "string" ? cleanSign(raw.caption).slice(0, 60) : base.caption,
+      menu: typeof raw.menu === "string" ? cleanMenu(raw.menu) : base.menu,
       adZoom: clampNum(raw.adZoom, 0.2, 5, 1),
       adX: clampNum(raw.adX, -1.5, 1.5, 0),
       adY: clampNum(raw.adY, -1.5, 1.5, 0),
@@ -1495,6 +1713,13 @@ var UrbanistServer = (() => {
     }
     if (out.residents !== void 0 && out.residents !== null) out.residents = Math.min(1e5, Math.max(0, Math.round(out.residents)));
     if (out.blankWalls !== void 0) out.blankWalls = cleanBlankWalls(out.blankWalls);
+    if (out.street !== void 0) out.street = out.street.replace(/\s+/g, " ").trim().slice(0, 40);
+    if (out.houseNo !== void 0) out.houseNo = out.houseNo.replace(/\s+/g, " ").trim().slice(0, 8);
+    if (out.fx !== void 0 && (out.fx < 2 || out.fx > 6)) delete out.fx;
+    if (out.fxColor !== void 0 && !HEX.test(out.fxColor)) delete out.fxColor;
+    if (out.fxSpeed !== void 0) out.fxSpeed = Math.min(4, Math.max(0.3, out.fxSpeed));
+    if (out.fxInt !== void 0) out.fxInt = Math.min(1, Math.max(0.1, out.fxInt));
+    if (out.plate !== void 0 && !["front", "back", "left", "right", "none"].includes(out.plate)) delete out.plate;
     if (out.blankCells !== void 0) out.blankCells = cleanBlankCells(out.blankCells);
     if (out.name !== void 0) out.name = out.name.trim().slice(0, 120);
     if (out.facadeColor !== void 0 && !HEX.test(out.facadeColor)) delete out.facadeColor;
@@ -1529,6 +1754,13 @@ var UrbanistServer = (() => {
       ...isFacadeStyle(raw.facadeStyle) ? { facadeStyle: raw.facadeStyle } : {},
       ...cleanBlankWalls(raw.blankWalls).length ? { blankWalls: cleanBlankWalls(raw.blankWalls) } : {},
       ...cleanBlankCells(raw.blankCells).length ? { blankCells: cleanBlankCells(raw.blankCells) } : {},
+      ...typeof raw.street === "string" && raw.street.trim() ? { street: raw.street.replace(/\s+/g, " ").trim().slice(0, 40) } : {},
+      ...typeof raw.houseNo === "string" && raw.houseNo.trim() ? { houseNo: raw.houseNo.replace(/\s+/g, " ").trim().slice(0, 8) } : {},
+      ...fin2(raw.fx) && raw.fx >= 2 && raw.fx <= 6 ? { fx: Math.round(raw.fx) } : {},
+      ...typeof raw.fxColor === "string" && HEX.test(raw.fxColor) ? { fxColor: raw.fxColor } : {},
+      ...fin2(raw.fxSpeed) ? { fxSpeed: Math.min(4, Math.max(0.3, raw.fxSpeed)) } : {},
+      ...fin2(raw.fxInt) ? { fxInt: Math.min(1, Math.max(0.1, raw.fxInt)) } : {},
+      ...typeof raw.plate === "string" && ["front", "back", "left", "right", "none"].includes(raw.plate) ? { plate: raw.plate } : {},
       sections: fin2(raw.sections) ? raw.sections : 1,
       entrances: fin2(raw.entrances) ? raw.entrances : 1,
       createdAt: s(raw.createdAt, now),
@@ -1543,6 +1775,9 @@ var UrbanistServer = (() => {
   var ROAD_CATEGORIES = ["yard", "street", "collector", "arterial", "highway"];
   var ROAD_SURFACES = ["asphalt", "concrete", "cobble", "gravel", "dirt"];
   var LINEAR_LEVELS = ["ground", "bridge", "tunnel"];
+  var ROAD_LAMPS = ["none", "one", "both", "median"];
+  var GUARDRAILS = ["none", "one", "both"];
+  var autoEdgeLine = (category, level) => category === "arterial" || category === "highway" || category === "collector" || level === "bridge";
   var RAIL_PURPOSES = ["main", "station", "siding", "industrial", "yard", "depot"];
   var ELECTRIFICATIONS = ["none", "dc3000", "ac25000"];
   var RAIL_TYPES = ["R50", "R65", "R75"];
@@ -1592,6 +1827,14 @@ var UrbanistServer = (() => {
     if (out.widthOverride !== void 0 && out.widthOverride !== null) out.widthOverride = roundTo(clamp4(out.widthOverride, LINEAR_LIMITS.widthMin, LINEAR_LIMITS.widthMax), 2);
     if (out.yearBuilt !== void 0 && out.yearBuilt !== null) out.yearBuilt = clamp4(Math.round(out.yearBuilt), LINEAR_LIMITS.yearMin, LINEAR_LIMITS.yearMax);
     if (out.name !== void 0) out.name = out.name.trim().slice(0, 120);
+    if (out.lamps !== void 0 && !ROAD_LAMPS.includes(out.lamps)) delete out.lamps;
+    if (out.shoulder !== void 0) out.shoulder = roundTo(clamp4(out.shoulder, 0, 8), 2);
+    for (const k of ["cornerRadius", "cornerStart", "cornerEnd"]) {
+      const v = out[k];
+      if (v !== void 0 && v !== null) out[k] = roundTo(clamp4(v, 0, 12), 2);
+    }
+    if (out.deckHeight !== void 0) out.deckHeight = roundTo(clamp4(out.deckHeight, 3, 24), 2);
+    if (out.guardrail !== void 0 && !GUARDRAILS.includes(out.guardrail)) delete out.guardrail;
     return sanitizeLifecycle(out);
   }
   function sanitizeRailPatch(p) {
@@ -1639,6 +1882,21 @@ var UrbanistServer = (() => {
       surface: oneOf2(raw.surface, ROAD_SURFACES, "asphalt"),
       oneWay: raw.oneWay === true,
       lighting: raw.lighting === true,
+      // у сохранённых до обновления дорог бордюра и столбов не было: они не появляются сами
+      curb: raw.curb === true,
+      lamps: oneOf2(raw.lamps, ROAD_LAMPS, "none"),
+      curbStyle: raw.curbStyle === "striped" ? "striped" : "plain",
+      edgeLine: typeof raw.edgeLine === "boolean" ? raw.edgeLine : autoEdgeLine(oneOf2(raw.category, ROAD_CATEGORIES, "street"), oneOf2(raw.level, LINEAR_LEVELS, "ground")),
+      shoulder: fin3(raw.shoulder) ? raw.shoulder : 0,
+      guardrail: oneOf2(raw.guardrail, GUARDRAILS, "none"),
+      cornerRadius: fin3(raw.cornerRadius) ? Math.min(12, Math.max(0, raw.cornerRadius)) : 1,
+      cornerStart: fin3(raw.cornerStart) ? Math.min(12, Math.max(0, raw.cornerStart)) : null,
+      cornerEnd: fin3(raw.cornerEnd) ? Math.min(12, Math.max(0, raw.cornerEnd)) : null,
+      guardType: raw.guardType === "concrete" ? "concrete" : "metal",
+      medianGuard: raw.medianGuard === true,
+      deckHeight: fin3(raw.deckHeight) ? raw.deckHeight : 6,
+      rampStart: raw.rampStart !== false,
+      rampEnd: raw.rampEnd !== false,
       level: oneOf2(raw.level, LINEAR_LEVELS, "ground"),
       ...parseLifecycle(raw),
       createdAt: str3(raw.createdAt, now),
@@ -1813,8 +2071,8 @@ var UrbanistServer = (() => {
 
   // src/modules/rating/snapshot.ts
   var SNAPSHOT_FORMAT = "urbanist-city";
-  var MAX_SNAPSHOT_CHARS = 8e6;
-  var MAX_SNAPSHOT_OBJECTS = 2e4;
+  var MAX_SNAPSHOT_CHARS = 4e7;
+  var MAX_SNAPSHOT_OBJECTS = 8e4;
   var MIN_PUBLISH_OBJECTS = 5;
   function buildSnapshot(project, objects, publicId = "city") {
     return {
@@ -1862,6 +2120,101 @@ var UrbanistServer = (() => {
     return { upserts, deletes, baseHashes };
   }
 
+  // src/modules/rating/quality.ts
+  var RULES_VERSION = 2;
+  var QUALITY = {
+    /** Здания до этой отметки приносят баллы полностью, дальше — вдвое и вчетверо меньше. */
+    saturationFull: 200,
+    saturationHalf: 600,
+    /** Здание «у дороги», если дорога не дальше этого (плюс половина размера дома), м. */
+    accessDistance: 40,
+    /** Нужно общественных зданий на жителей и метров дорог на здание. */
+    peoplePerService: 1800,
+    roadPerBuilding: 14,
+    floor: 0.25,
+    /** Малые города оцениваются мягче: качество вступает в силу с 40 зданий. */
+    lenientUntil: 40,
+    likesMax: 0.6,
+    likesScale: 10
+  };
+  var clamp01 = (v) => Math.max(0, Math.min(1, v));
+  function effectiveBuildings(n) {
+    if (n <= QUALITY.saturationFull) return n;
+    if (n <= QUALITY.saturationHalf) return QUALITY.saturationFull + (n - QUALITY.saturationFull) * 0.5;
+    return QUALITY.saturationFull + (QUALITY.saturationHalf - QUALITY.saturationFull) * 0.5 + (n - QUALITY.saturationHalf) * 0.25;
+  }
+  var saturationOf = (n) => n <= 0 ? 1 : effectiveBuildings(n) / n;
+  var CELL2 = 64;
+  function accessShare(buildings, objects) {
+    var _a;
+    if (buildings.length === 0) return 1;
+    const grid = /* @__PURE__ */ new Map();
+    const put = (x, y) => {
+      const k = `${Math.floor(x / CELL2)}:${Math.floor(y / CELL2)}`;
+      const l = grid.get(k);
+      if (l) l.push([x, y]);
+      else grid.set(k, [[x, y]]);
+    };
+    for (const o of objects) {
+      if (o.kind !== "road" && o.kind !== "railway") continue;
+      const line = centerline(o);
+      for (let i = 0; i + 1 < line.length; i++) {
+        const a = line[i];
+        const b = line[i + 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const n = Math.max(1, Math.ceil(len / 20));
+        for (let k = 0; k <= n; k++) put(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n);
+      }
+    }
+    let near = 0;
+    for (const b of buildings) {
+      const reach = QUALITY.accessDistance + Math.max(b.length, b.width) / 2;
+      const cx = Math.floor(b.center.x / CELL2);
+      const cy = Math.floor(b.center.y / CELL2);
+      let ok = false;
+      for (let x = cx - 1; x <= cx + 1 && !ok; x++) for (let y = cy - 1; y <= cy + 1 && !ok; y++) {
+        for (const [sx, sy] of (_a = grid.get(`${x}:${y}`)) != null ? _a : []) if (Math.hypot(sx - b.center.x, sy - b.center.y) <= reach) {
+          ok = true;
+          break;
+        }
+      }
+      if (ok) near++;
+    }
+    return near / buildings.length;
+  }
+  function assessQuality(inp) {
+    var _a, _b;
+    const n = inp.buildings.length;
+    const sat = saturationOf(n);
+    if (n === 0) return { value: 1, saturation: 1, access: 1, services: 1, variety: 1, roads: 1, green: 1, tips: [] };
+    const access = accessShare(inp.buildings, inp.objects);
+    const need = inp.population > 300 ? inp.population / QUALITY.peoplePerService : 0;
+    const services = need <= 1 ? 1 : clamp01(inp.publicCount / need);
+    const kinds = /* @__PURE__ */ new Map();
+    for (const b of inp.buildings) {
+      const k = (_a = b.templateId) != null ? _a : `custom:${b.category}`;
+      kinds.set(k, ((_b = kinds.get(k)) != null ? _b : 0) + 1);
+    }
+    const target = Math.min(14, 3 + n / 30);
+    let variety = clamp01(kinds.size / target);
+    const top = Math.max(...kinds.values());
+    if (n >= 30 && top / n > 0.75) variety *= 0.6;
+    const roads = clamp01(inp.roadKm * 1e3 / (n * QUALITY.roadPerBuilding));
+    const green = clamp01(inp.greenPoints / (0.06 * inp.buildingBase + 30));
+    const raw = QUALITY.floor + (1 - QUALITY.floor) * (0.3 * access + 0.2 * services + 0.2 * variety + 0.15 * roads + 0.15 * green);
+    const lenient = Math.min(1, n / QUALITY.lenientUntil) ** 2;
+    const value = 1 - (1 - raw) * lenient;
+    const tips = [];
+    if (access < 0.8) tips.push("Подведите дороги к домам: часть зданий стоит далеко от дорог.");
+    if (services < 0.7) tips.push("Мало школ, больниц и общественных зданий на число жителей.");
+    if (variety < 0.6) tips.push("Разнообразьте застройку: разные типы домов, районы, объекты.");
+    if (roads < 0.6) tips.push("Дорог мало для такого числа зданий.");
+    if (green < 0.6) tips.push("Добавьте парки, деревья, дворы и благоустройство.");
+    if (sat < 0.9) tips.push("Сотни однотипных домов приносят всё меньше баллов: ценится качество, а не количество.");
+    return { value, saturation: sat, access, services, variety, roads, green, tips };
+  }
+  var likeMultiplier = (likes) => 1 + QUALITY.likesMax * (1 - Math.exp(-Math.max(0, likes) / QUALITY.likesScale));
+
   // src/modules/rating/score.ts
   var RULES = {
     /** 1 балл за столько кубометров застройки. */
@@ -1888,7 +2241,7 @@ var UrbanistServer = (() => {
     maxZones: 30,
     bonusPerAchievement: 0.05
   };
-  var CELL2 = 64;
+  var CELL3 = 64;
   var Footprints = class {
     constructor() {
       __publicField(this, "cells", /* @__PURE__ */ new Map());
@@ -1898,10 +2251,10 @@ var UrbanistServer = (() => {
       const xs = c.map((p) => p.x);
       const ys = c.map((p) => p.y);
       const out = [];
-      const x0 = Math.floor(Math.min(...xs) / CELL2);
-      const x1 = Math.min(x0 + 64, Math.floor(Math.max(...xs) / CELL2));
-      const y0 = Math.floor(Math.min(...ys) / CELL2);
-      const y1 = Math.min(y0 + 64, Math.floor(Math.max(...ys) / CELL2));
+      const x0 = Math.floor(Math.min(...xs) / CELL3);
+      const x1 = Math.min(x0 + 64, Math.floor(Math.max(...xs) / CELL3));
+      const y0 = Math.floor(Math.min(...ys) / CELL3);
+      const y1 = Math.min(y0 + 64, Math.floor(Math.max(...ys) / CELL3));
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push(`${x}:${y}`);
       return out;
     }
@@ -2049,18 +2402,26 @@ var UrbanistServer = (() => {
     ];
     const subtotal = base + roadPoints + railPoints + greenPoints + structurePoints + zonePoints;
     const bonus = subtotal * achievements.filter((a) => a.done).length * RULES.bonusPerAchievement;
+    const rawScore = Math.round(subtotal + bonus);
+    const quality = assessQuality({ buildings: standingBuildings, objects, population, publicCount, roadKm, greenPoints, buildingBase: base });
+    const score = Math.round(rawScore * quality.saturation * quality.value);
+    const parts = {
+      volume: Math.round(volumePoints),
+      buildings: Math.round(buildingPoints),
+      roads: Math.round(roadPoints),
+      rail: Math.round(railPoints),
+      green: Math.round(greenPoints),
+      structures: Math.round(structurePoints),
+      zones: Math.round(zonePoints),
+      bonus: Math.round(bonus),
+      balance: 0
+    };
+    parts.balance = score - (parts.volume + parts.buildings + parts.roads + parts.rail + parts.green + parts.structures + parts.zones + parts.bonus);
     return {
-      score: Math.round(subtotal + bonus),
-      parts: {
-        volume: Math.round(volumePoints),
-        buildings: Math.round(buildingPoints),
-        roads: Math.round(roadPoints),
-        rail: Math.round(railPoints),
-        green: Math.round(greenPoints),
-        structures: Math.round(structurePoints),
-        zones: Math.round(zonePoints),
-        bonus: Math.round(bonus)
-      },
+      score,
+      rawScore,
+      quality,
+      parts,
       metrics: {
         volume: Math.round(volume),
         population,
@@ -2189,6 +2550,14 @@ var UrbanistServer = (() => {
     if (store.all("Settings").some((r) => str5(r.key) === key)) store.update("Settings", key, { value });
     else store.insert("Settings", { key, value });
   }
+  function weekMonday(ms) {
+    const d = new Date(ms);
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+    return d.toISOString().slice(0, 10);
+  }
+  var DEFAULT_PREMIUM_TEXT = "Спасибо, что поддерживаете проект! У вас активен премиум: ваш город выделен золотом в рейтинге и виден всем игрокам.";
+  var premiumText = (store) => readSetting(store, "premiumText", DEFAULT_PREMIUM_TEXT) || DEFAULT_PREMIUM_TEXT;
   var premiumActive = (p, nowMs) => !!p && Date.parse(str5(p.premiumUntil)) > nowMs;
   function publicNews(store) {
     const rows = store.all("News").sort((a, b) => (flag(b.pinned) ? 1 : 0) - (flag(a.pinned) ? 1 : 0) || (str5(a.createdAt) < str5(b.createdAt) ? 1 : -1)).slice(0, 8);
@@ -2206,7 +2575,9 @@ var UrbanistServer = (() => {
       })
     };
   }
-  function submitAd(ctx, owner, image, cityId = "", objectId = "") {
+  var AD_SLOTS = ["adImage", "adImage2", "adImage3", "adImage4"];
+  var cleanSlot = (v) => AD_SLOTS.includes(String(v)) ? String(v) : "adImage";
+  function submitAd(ctx, owner, image, cityId = "", objectId = "", slot = "adImage") {
     if (!isJpeg(image, AD_MAX_CHARS)) throw new ApiError("bad_request", "Картинка не подходит: нужен JPEG до 100 КБ");
     const hash = adHash(image);
     const found = ctx.store.all("Moderation").find((r) => str5(r.hash) === hash);
@@ -2218,6 +2589,7 @@ var UrbanistServer = (() => {
       ownerId: owner,
       cityId,
       objectId,
+      slot: cleanSlot(slot),
       hash,
       fileId: ctx.store.writeFile(image),
       status: "pending",
@@ -2230,18 +2602,22 @@ var UrbanistServer = (() => {
   function moderateSnapshotAds(ctx, owner, cityId, objects) {
     let stripped = 0;
     for (const o of objects) {
-      if (o.type !== "billboard" || !o.adImage) continue;
-      const status = submitAdSafe(ctx, owner, o.adImage, cityId, o.id);
-      if (status !== "approved") {
-        o.adImage = "";
-        stripped++;
+      for (const slot of AD_SLOTS) {
+        const image = o[slot];
+        if (typeof image !== "string" || !image) continue;
+        if (slot === "adImage" && !(o.type === "billboard" || o.banner || o.type === "shawarmaTent")) continue;
+        const status = submitAdSafe(ctx, owner, image, cityId, o.id, slot);
+        if (status !== "approved") {
+          o[slot] = "";
+          stripped++;
+        }
       }
     }
     return stripped;
   }
-  function submitAdSafe(ctx, owner, image, cityId, objectId) {
+  function submitAdSafe(ctx, owner, image, cityId, objectId, slot) {
     try {
-      return submitAd(ctx, owner, image, cityId, objectId).status;
+      return submitAd(ctx, owner, image, cityId, objectId, slot).status;
     } catch {
       return "pending";
     }
@@ -2323,6 +2699,36 @@ var UrbanistServer = (() => {
         } else throw new ApiError("bad_request", "Неизвестное действие");
         return { ok: true };
       }
+      case "rescore": {
+        const todo = cities().filter((r) => num(r.ruleVer) !== RULES_VERSION);
+        let done = 0;
+        let failed = 0;
+        const week = weekMonday(now);
+        for (const r of todo.slice(0, 3)) {
+          try {
+            const snap = parseSnapshot(JSON.parse(store.readFile(str5(r.fileId))));
+            const d = scoreCity(snap.objects, new Date(now).getUTCFullYear());
+            store.update("Cities", str5(r.cityId), {
+              score: d.score,
+              rawScore: d.rawScore,
+              quality: Math.round(d.quality.value * 100),
+              ruleVer: RULES_VERSION,
+              weekBase: d.score,
+              weekKey: week,
+              population: d.metrics.population,
+              maxHeight: d.metrics.maxHeight,
+              green: d.metrics.greenPoints,
+              buildings: d.metrics.buildings
+            });
+            done++;
+          } catch {
+            store.update("Cities", str5(r.cityId), { ruleVer: RULES_VERSION });
+            failed++;
+          }
+        }
+        log(ctx, "rating.rescore", "", `пересчитано: ${done}, пропущено: ${failed}`);
+        return { done, failed, left: Math.max(0, todo.length - 3) };
+      }
       case "hideSuspicious": {
         let n = 0;
         for (const r of cities()) if (!flag(r.hidden) && isSuspicious(r)) {
@@ -2402,8 +2808,8 @@ var UrbanistServer = (() => {
           for (const c of cities().filter((x) => str5(x.ownerId) === str5(ad.ownerId))) {
             const snap = JSON.parse(store.readFile(str5(c.fileId)));
             let changed = false;
-            for (const o of (_b = snap.objects) != null ? _b : []) if (o.type === "billboard" && o.id === str5(ad.objectId) && image) {
-              o.adImage = image;
+            for (const o of (_b = snap.objects) != null ? _b : []) if (o.id === str5(ad.objectId) && image) {
+              o[cleanSlot(ad.slot)] = image;
               changed = true;
             }
             if (changed) {
@@ -2448,12 +2854,23 @@ var UrbanistServer = (() => {
         return { ok: true };
       }
       case "settingsGet":
-        return { newsTitle: readSetting(store, "newsTitle", "Новости проекта") };
+        return { newsTitle: readSetting(store, "newsTitle", "Новости проекта"), premiumText: premiumText(store) };
       case "settingsSet": {
-        const title = text2(body.newsTitle, 40);
-        if (!title) throw new ApiError("bad_request", "Название блока не может быть пустым");
-        writeSetting(store, "newsTitle", title);
-        log(ctx, "settings.newsTitle", "", title);
+        let changed = false;
+        if (body.newsTitle !== void 0) {
+          const title = text2(body.newsTitle, 40);
+          if (!title) throw new ApiError("bad_request", "Название блока не может быть пустым");
+          writeSetting(store, "newsTitle", title);
+          log(ctx, "settings.newsTitle", "", title);
+          changed = true;
+        }
+        if (body.premiumText !== void 0) {
+          const note = text2(body.premiumText, 400);
+          writeSetting(store, "premiumText", note);
+          log(ctx, "settings.premiumText", "", note.slice(0, 80));
+          changed = true;
+        }
+        if (!changed) throw new ApiError("bad_request", "Нечего менять");
         return { ok: true };
       }
       case "log":
@@ -2464,19 +2881,20 @@ var UrbanistServer = (() => {
   }
 
   // src/modules/rating/protocol.ts
-  var SORTS = ["score", "week", "population", "height", "green"];
+  var SORTS = ["score", "week", "population", "height", "green", "likes"];
 
   // server/core.ts
   var TABLES = {
-    Cities: ["cityId", "cityName", "playerName", "score", "weekBase", "weekKey", "population", "maxHeight", "green", "buildings", "platform", "hidden", "version", "updatedAt", "createdAt", "publishedMs", "ownerId", "projectId", "fileId", "fingerprint"],
+    Cities: ["cityId", "cityName", "playerName", "score", "weekBase", "weekKey", "population", "maxHeight", "green", "buildings", "platform", "hidden", "version", "updatedAt", "createdAt", "publishedMs", "ownerId", "projectId", "fileId", "fingerprint", "quality", "rawScore", "ruleVer", "views"],
     Players: ["accountId", "name", "platform", "createdAt", "banned", "premiumUntil", "note"],
     Links: ["identity", "accountId"],
     LinkCodes: ["codeHash", "accountId", "expiresMs"],
     Requests: ["requestId", "cityId", "fromId", "message", "status", "updatedAt"],
-    Moderation: ["adId", "ownerId", "cityId", "objectId", "hash", "fileId", "status", "reason", "createdAt", "decidedAt"],
+    Moderation: ["adId", "ownerId", "cityId", "objectId", "slot", "hash", "fileId", "status", "reason", "createdAt", "decidedAt"],
     News: ["newsId", "title", "body", "fileId", "pinned", "createdAt", "updatedAt"],
     Settings: ["key", "value"],
     AdminLog: ["logId", "at", "admin", "action", "target", "detail"],
+    Likes: ["likeId", "cityId", "accountId", "createdAt"],
     Proposals: ["proposalId", "cityId", "fromId", "note", "added", "changed", "removed", "baseVersion", "fileId", "status", "createdAt"]
   };
   var LIMITS2 = {
@@ -2488,9 +2906,11 @@ var UrbanistServer = (() => {
     topMax: 100,
     newGuestsPerHour: 300,
     linkAttempts: 8,
-    linkCodeTtlMs: 10 * 60 * 1e3
+    linkCodeTtlMs: 10 * 60 * 1e3,
+    likesPerDay: 30
   };
-  var MAX_BODY_CHARS = MAX_SNAPSHOT_CHARS + 1e5;
+  var MAX_BODY_CHARS = 3e7;
+  var MAX_UNPACKED_CHARS = MAX_SNAPSHOT_CHARS + 2e5;
   var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["ping", "top", "city", "me", "myCity", "proposal", "news"]);
   function weekKey(ms) {
     const d = new Date(ms);
@@ -2526,26 +2946,42 @@ var UrbanistServer = (() => {
     const hexHash = (text3) => deps2.crypto.sha256(deps2.crypto.utf8(text3)).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
     const bannedAccounts = () => new Set(store.all("Players").filter((p) => flag2(p.banned)).map((p) => str6(p.accountId)));
     const gainOf = (r, week) => str6(r.weekKey) === week ? Math.max(0, num2(r.score) - num2(r.weekBase)) : 0;
+    function likeCounts() {
+      var _a;
+      const m = /* @__PURE__ */ new Map();
+      for (const l of store.all("Likes")) m.set(str6(l.cityId), ((_a = m.get(str6(l.cityId))) != null ? _a : 0) + 1);
+      return m;
+    }
     function ranked(sort) {
       const week = weekKey(deps2.now());
       const banned = bannedAccounts();
       const premiumIds = new Set(store.all("Players").filter((p) => premiumActive(p, deps2.now())).map((p) => str6(p.accountId)));
-      const rows = store.all("Cities").filter((r) => !flag2(r.hidden) && !banned.has(str6(r.ownerId))).map((r) => ({
-        premium: premiumIds.has(str6(r.ownerId)),
-        place: 0,
-        cityId: str6(r.cityId),
-        cityName: str6(r.cityName),
-        playerName: str6(r.playerName),
-        platform: str6(r.platform),
-        score: num2(r.score),
-        weekGain: gainOf(r, week),
-        population: num2(r.population),
-        maxHeight: num2(r.maxHeight),
-        green: num2(r.green),
-        buildings: num2(r.buildings),
-        updatedAt: str6(r.updatedAt)
-      }));
-      const value = (r) => sort === "week" ? r.weekGain : sort === "population" ? r.population : sort === "height" ? r.maxHeight : sort === "green" ? r.green : r.score;
+      const likes = likeCounts();
+      const rows = store.all("Cities").filter((r) => !flag2(r.hidden) && !banned.has(str6(r.ownerId))).map((r) => {
+        var _a;
+        const n = (_a = likes.get(str6(r.cityId))) != null ? _a : 0;
+        return {
+          premium: premiumIds.has(str6(r.ownerId)),
+          place: 0,
+          cityId: str6(r.cityId),
+          cityName: str6(r.cityName),
+          playerName: str6(r.playerName),
+          platform: str6(r.platform),
+          // итоговый рейтинг: баллы города с учётом качества × множитель лайков
+          score: Math.round(num2(r.score) * likeMultiplier(n)),
+          baseScore: num2(r.score),
+          likes: n,
+          quality: num2(r.quality) || 0,
+          weekGain: gainOf(r, week),
+          population: num2(r.population),
+          maxHeight: num2(r.maxHeight),
+          green: num2(r.green),
+          buildings: num2(r.buildings),
+          updatedAt: str6(r.updatedAt),
+          views: num2(r.views)
+        };
+      });
+      const value = (r) => sort === "week" ? r.weekGain : sort === "population" ? r.population : sort === "height" ? r.maxHeight : sort === "green" ? r.green : sort === "likes" ? r.likes : r.score;
       const list = sort === "score" ? rows : rows.filter((r) => value(r) > 0);
       list.sort((a, b) => value(b) - value(a) || b.score - a.score || (a.updatedAt < b.updatedAt ? -1 : a.updatedAt > b.updatedAt ? 1 : 0));
       list.forEach((r, i) => {
@@ -2665,8 +3101,10 @@ var UrbanistServer = (() => {
       store.remove("Proposals", str6(p.proposalId));
     }
     function dropCity(cityId, fileId) {
+      for (const l of store.all("Likes")) if (str6(l.cityId) === cityId) store.remove("Likes", str6(l.likeId));
       for (const r of store.all("Requests")) if (str6(r.cityId) === cityId) store.remove("Requests", str6(r.requestId));
       for (const p of store.all("Proposals")) if (str6(p.cityId) === cityId) removeProposal(p);
+      for (const l of store.all("Likes")) if (str6(l.cityId) === cityId) store.remove("Likes", str6(l.likeId));
       store.deleteFile(fileId);
       store.remove("Cities", cityId);
     }
@@ -2758,6 +3196,32 @@ var UrbanistServer = (() => {
       });
       return { proposalId };
     }
+    function view(accountId, body) {
+      var _a;
+      const row = visibleCity(body.cityId);
+      const cityId = str6(row.cityId);
+      if (str6(row.ownerId) !== accountId && deps2.hit(`view:${accountId}:${cityId}`, 6 * 3600) === 1) store.update("Cities", cityId, { views: num2(row.views) + 1 });
+      return { views: num2((_a = find("Cities", cityId)) == null ? void 0 : _a.views) };
+    }
+    function like(accountId, body) {
+      const row = visibleCity(body.cityId);
+      const cityId = str6(row.cityId);
+      if (bannedAccounts().has(accountId)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
+      if (str6(row.ownerId) === accountId) throw new ApiError("own_city", "За свой город лайк поставить нельзя");
+      const all = store.all("Likes");
+      const mine = all.find((l) => str6(l.cityId) === cityId && str6(l.accountId) === accountId);
+      const want = body.on !== false;
+      if (!want) {
+        if (mine) store.remove("Likes", str6(mine.likeId));
+      } else if (!mine) {
+        if (!store.all("Cities").some((c) => str6(c.ownerId) === accountId && !flag2(c.hidden))) throw new ApiError("need_city", "Лайки ставят игроки со своим городом в рейтинге: опубликуйте свой город.");
+        const since = deps2.now() - 24 * 3600 * 1e3;
+        if (all.filter((l) => str6(l.accountId) === accountId && Date.parse(str6(l.createdAt)) > since).length >= LIMITS2.likesPerDay) throw new ApiError("limit", "Сегодня вы уже поставили много лайков. Продолжите завтра.");
+        store.insert("Likes", { likeId: deps2.uuid(), cityId, accountId, createdAt: iso() });
+      }
+      const count2 = store.all("Likes").filter((l) => str6(l.cityId) === cityId).length;
+      return { likes: count2, liked: want };
+    }
     function ownProposal(accountId, proposalId) {
       const p = isId(proposalId) ? find("Proposals", proposalId) : void 0;
       if (!p) throw new ApiError("not_found", "Правки не найдены: возможно, соавтор прислал новые");
@@ -2777,7 +3241,7 @@ var UrbanistServer = (() => {
       return { ok: true };
     }
     function me(accountId) {
-      var _a;
+      var _a, _b;
       const cities = store.all("Cities");
       const byId = new Map(cities.map((c) => [str6(c.cityId), c]));
       const toRequest = (r) => {
@@ -2815,8 +3279,11 @@ var UrbanistServer = (() => {
       const requests = store.all("Requests").filter((r) => byId.has(str6(r.cityId)));
       const proposals = store.all("Proposals").filter((r) => byId.has(str6(r.cityId)));
       return {
+        liked: store.all("Likes").filter((l) => str6(l.accountId) === accountId).map((l) => str6(l.cityId)),
         name: str6((_a = find("Players", accountId)) == null ? void 0 : _a.name),
         premium: premiumActive(find("Players", accountId), deps2.now()),
+        premiumUntil: premiumActive(find("Players", accountId), deps2.now()) ? str6((_b = find("Players", accountId)) == null ? void 0 : _b.premiumUntil) : "",
+        premiumText: premiumActive(find("Players", accountId), deps2.now()) ? premiumText(store) : "",
         cities: cities.filter((c) => str6(c.ownerId) === accountId).map((c) => ({
           cityId: str6(c.cityId),
           projectId: str6(c.projectId),
@@ -2911,13 +3378,17 @@ var UrbanistServer = (() => {
           return proposal(accountId, body);
         case "resolveProposal":
           return resolveProposal(accountId, body);
+        case "like":
+          return like(accountId, body);
+        case "view":
+          return view(accountId, body);
         case "linkCreate":
           return linkCreate(accountId, who.platform, body);
         case "linkUse":
           return linkUse(who, accountId, body);
         case "adSubmit": {
           if (bannedAccounts().has(accountId)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
-          return submitAd(adCtx(accountId), accountId, body.image, String((_a = body.cityId) != null ? _a : ""), String((_b = body.objectId) != null ? _b : ""));
+          return submitAd(adCtx(accountId), accountId, body.image, String((_a = body.cityId) != null ? _a : ""), String((_b = body.objectId) != null ? _b : ""), body.slot);
         }
         case "adStatus": {
           const hashes = new Set(Array.isArray(body.hashes) ? body.hashes.slice(0, 50).map(str6) : []);
@@ -3066,6 +3537,16 @@ var UrbanistServer = (() => {
       return failure("bad_request", "Некорректный запрос");
     }
     if (!body || typeof body !== "object") return failure("bad_request", "Некорректный запрос");
+    if (typeof body.z === "string") {
+      try {
+        const unpacked = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(body.z), "application/x-gzip")).getDataAsString("UTF-8");
+        if (unpacked.length > MAX_UNPACKED_CHARS) return failure("too_large", "Город слишком большой для рейтинга");
+        body = JSON.parse(unpacked);
+      } catch {
+        return failure("bad_request", "Не удалось распаковать запрос");
+      }
+      if (!body || typeof body !== "object") return failure("bad_request", "Некорректный запрос");
+    }
     const lock = READ_ONLY_ACTIONS.has(String(body.action)) ? null : LockService.getScriptLock();
     if (lock && !lock.tryLock(25e3)) return failure("busy", "Сервер занят. Повторите через минуту.");
     try {

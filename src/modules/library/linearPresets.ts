@@ -15,6 +15,8 @@ export interface RoadPreset {
   surface: RoadSurface;
   oneWay: boolean;
   lighting: boolean;
+  /** Бордюр вдоль проезжей части. */
+  curb: boolean;
   level: LinearLevel;
 }
 
@@ -36,13 +38,13 @@ export interface RailPreset {
  * ширину можно задать вручную. Значения ориентировочные.
  */
 export const ROAD_PRESETS: RoadPreset[] = [
-  { id: 'road:yard', name: 'Дворовой проезд', category: 'yard', lanes: 1, laneWidth: 3.5, median: 0, sidewalk: 0, surface: 'asphalt', oneWay: false, lighting: false, level: 'ground' },
-  { id: 'road:oneway', name: 'Однополосная дорога', category: 'street', lanes: 1, laneWidth: 3.5, median: 0, sidewalk: 1.5, surface: 'asphalt', oneWay: true, lighting: true, level: 'ground' },
-  { id: 'road:street2', name: 'Улица, 2 полосы', category: 'street', lanes: 2, laneWidth: 3.5, median: 0, sidewalk: 2, surface: 'asphalt', oneWay: false, lighting: true, level: 'ground' },
-  { id: 'road:arterial4', name: 'Магистраль, 4 полосы', category: 'arterial', lanes: 4, laneWidth: 3.5, median: 3, sidewalk: 3, surface: 'asphalt', oneWay: false, lighting: true, level: 'ground' },
-  { id: 'road:arterial6', name: 'Магистраль, 6 полос', category: 'arterial', lanes: 6, laneWidth: 3.5, median: 4, sidewalk: 3, surface: 'asphalt', oneWay: false, lighting: true, level: 'ground' },
-  { id: 'road:bridge', name: 'Мост / эстакада, 2 полосы', category: 'arterial', lanes: 2, laneWidth: 3.75, median: 0, sidewalk: 0, surface: 'asphalt', oneWay: false, lighting: true, level: 'bridge' },
-  { id: 'road:tunnel', name: 'Подземный участок, 2 полосы', category: 'arterial', lanes: 2, laneWidth: 3.5, median: 0, sidewalk: 0, surface: 'asphalt', oneWay: false, lighting: true, level: 'tunnel' },
+  { id: 'road:yard', name: 'Дворовой проезд', category: 'yard', lanes: 1, laneWidth: 3.5, median: 0, sidewalk: 0, surface: 'asphalt', oneWay: false, lighting: false, curb: false, level: 'ground' },
+  { id: 'road:oneway', name: 'Однополосная дорога', category: 'street', lanes: 1, laneWidth: 3.5, median: 0, sidewalk: 1.5, surface: 'asphalt', oneWay: true, lighting: true, curb: true, level: 'ground' },
+  { id: 'road:street2', name: 'Улица, 2 полосы', category: 'street', lanes: 2, laneWidth: 3.5, median: 0, sidewalk: 2, surface: 'asphalt', oneWay: false, lighting: true, curb: true, level: 'ground' },
+  { id: 'road:arterial4', name: 'Магистраль, 4 полосы', category: 'arterial', lanes: 4, laneWidth: 3.5, median: 3, sidewalk: 3, surface: 'asphalt', oneWay: false, lighting: true, curb: true, level: 'ground' },
+  { id: 'road:arterial6', name: 'Магистраль, 6 полос', category: 'arterial', lanes: 6, laneWidth: 3.5, median: 4, sidewalk: 3, surface: 'asphalt', oneWay: false, lighting: true, curb: true, level: 'ground' },
+  { id: 'road:bridge', name: 'Мост / эстакада, 2 полосы', category: 'arterial', lanes: 2, laneWidth: 3.75, median: 0, sidewalk: 0, surface: 'asphalt', oneWay: false, lighting: true, curb: true, level: 'bridge' },
+  { id: 'road:tunnel', name: 'Подземный участок, 2 полосы', category: 'arterial', lanes: 2, laneWidth: 3.5, median: 0, sidewalk: 0, surface: 'asphalt', oneWay: false, lighting: true, curb: false, level: 'tunnel' },
 ];
 
 /** Типовые группы путей. Междупутье: 4,1 м на перегонах, 5,3 м на станциях (ориентировочно). */

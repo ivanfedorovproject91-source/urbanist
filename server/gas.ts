@@ -4,7 +4,7 @@
  * Собирается в один файл google-sheets-server/Code.gs командой `npm run build:server`.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, MAX_BODY_CHARS, READ_ONLY_ACTIONS, TABLES, type Cell, type Row, type ServerDeps, type Store, type TableName } from './core';
+import { createServer, MAX_BODY_CHARS, MAX_UNPACKED_CHARS, READ_ONLY_ACTIONS, TABLES, type Cell, type Row, type ServerDeps, type Store, type TableName } from './core';
 
 declare const SpreadsheetApp: any;
 declare const DriveApp: any;
@@ -132,6 +132,15 @@ export function doPost(e: any) {
   let body: Record<string, unknown>;
   try { body = JSON.parse(text); } catch { return failure('bad_request', 'Некорректный запрос'); }
   if (!body || typeof body !== 'object') return failure('bad_request', 'Некорректный запрос');
+  // большие города приходят сжатыми (gzip в base64): распаковываем и разбираем как обычный запрос
+  if (typeof body.z === 'string') {
+    try {
+      const unpacked = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(body.z), 'application/x-gzip')).getDataAsString('UTF-8');
+      if (unpacked.length > MAX_UNPACKED_CHARS) return failure('too_large', 'Город слишком большой для рейтинга');
+      body = JSON.parse(unpacked);
+    } catch { return failure('bad_request', 'Не удалось распаковать запрос'); }
+    if (!body || typeof body !== 'object') return failure('bad_request', 'Некорректный запрос');
+  }
 
   // Изменения выполняются по очереди, чтобы два игрока не перезаписали строки друг друга.
   const lock = READ_ONLY_ACTIONS.has(String(body.action)) ? null : LockService.getScriptLock();

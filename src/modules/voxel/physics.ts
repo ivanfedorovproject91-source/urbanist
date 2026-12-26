@@ -35,6 +35,8 @@ export interface PhysicsWorld {
   solids(x: number, y: number, radius: number): CitySolid[];
   /** true — столбец накрыт объектом города: верхний слой земли держит игрока, даже если под ним вырыто. */
   lid(i: number, j: number): boolean;
+  /** Высота полотна эстакады под точкой (по ней можно ходить) или null. */
+  floor?(x: number, y: number): number | null;
 }
 
 export const newPlayer = (x: number, y: number, z: number): Player => ({ x, y, z, vz: 0, onGround: false, flying: false, climbing: false });
@@ -167,6 +169,11 @@ function substep(w: PhysicsWorld, p: Player, input: MoveInput, dt: number): void
     for (const s of solids) {
       if (p.z <= s.height && fromZ >= s.height - 0.06 && overSolid(s, p.x, p.y)) { p.z = s.height; p.vz = 0; p.onGround = true; }
     }
+  }
+  // полотно эстакады и моста: по нему можно ходить, подниматься по съезду и спускаться
+  if (p.vz <= 0 && w.floor && !p.flying) {
+    const fz = w.floor(p.x, p.y);
+    if (fz !== null && p.z <= fz + 0.02 && fromZ >= fz - 0.4) { p.z = fz; p.vz = 0; p.onGround = true; }
   }
   if (p.flying && p.onGround && input.down) p.flying = false;
   if (p.z < BEDROCK_Z + 1) { p.z = BEDROCK_Z + 1; p.vz = 0; p.onGround = true; }

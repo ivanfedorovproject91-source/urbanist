@@ -12,6 +12,10 @@ import { VoxelLayer } from '@/engine/voxel/VoxelLayer';
 import { voxelWorld } from '@/modules/voxel/session';
 import { createGroundTexture, GROUND_COLORS, GROUND_TILE_M } from '@/engine/rendering/ground';
 import { LinearMeshes3D } from '@/engine/rendering3d/LinearMeshes3D';
+import { TrafficSignals3D } from '@/engine/rendering3d/TrafficSignals3D';
+import { DeckIndex } from '@/modules/linear/elevation';
+import { AddressPlates3D } from '@/engine/rendering3d/AddressPlates3D';
+import { FX_PX, TowerFx3D } from '@/engine/rendering3d/TowerFx3D';
 import { centerline } from '@/modules/linear/linear';
 import { totalHeight } from '@/modules/buildings/building';
 import type { CityModel } from '@/modules/city/model';
@@ -77,6 +81,11 @@ export class Renderer3D {
   private linear: LinearMeshes3D | null = null;
   private detailed: DetailedBuildings | null = null;
   private features: FeatureLayer3D | null = null;
+  private signals: TrafficSignals3D | null = null;
+  private plates: AddressPlates3D | null = null;
+  private towerFx: TowerFx3D | null = null;
+  /** Высота эстакад в точке: объекты ставятся на полотно, курсор попадает в него. */
+  readonly decks = new DeckIndex(() => this.model.visibleKind('road').filter((r): r is import('@/types/objects').RoadObject => r.kind === 'road'));
   private voxels: VoxelLayer | null = null;
   private play = false;
   private highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.85 }));
@@ -160,8 +169,19 @@ export class Renderer3D {
     this.detailed = new DetailedBuildings(this.model, Math.min(8, r.capabilities.getMaxAnisotropy()), (id, on) => this.buildings?.setHidden(id, on));
     this.scene.add(this.detailed.group);
     this.features = new FeatureLayer3D(this.model, Math.min(8, r.capabilities.getMaxAnisotropy()));
+    this.features.decks = this.decks;
+    this.model.subscribe(() => this.decks.invalidate());
     this.features.onChange = () => { this.dirty = true; this.refreshOutlines(); };
     this.scene.add(this.features.group);
+    this.signals = new TrafficSignals3D(this.model);
+    this.signals.onChange = () => { this.dirty = true; };
+    this.scene.add(this.signals.group);
+    this.plates = new AddressPlates3D(this.model, Math.min(8, r.capabilities.getMaxAnisotropy()));
+    this.plates.onChange = () => { this.dirty = true; };
+    this.scene.add(this.plates.group);
+    this.towerFx = new TowerFx3D(this.model);
+    this.towerFx.onChange = () => { this.dirty = true; };
+    this.scene.add(this.towerFx.group);
     this.voxels = new VoxelLayer(voxelWorld, Math.min(8, r.capabilities.getMaxAnisotropy()));
     this.voxels.onChange = () => { this.dirty = true; };
     this.scene.add(this.voxels.group);
@@ -185,6 +205,9 @@ export class Renderer3D {
       // сбой в одном слое не должен останавливать весь цикл отрисовки
       try { if (this.detailed?.step()) this.dirty = true; } catch (e) { console.error('URBANIST: detailed', e); }
       try { if (this.features?.step()) this.dirty = true; } catch (e) { console.error('URBANIST: features', e); }
+      try { if (this.linear?.step(6)) this.dirty = true; } catch (e) { console.error('URBANIST: roads', e); }
+      try { this.plates?.update({ x: this.state.camera.center.x, y: this.state.camera.center.y }); } catch (e) { console.error('URBANIST: plates', e); }
+      try { if (this.signals && this.signals.count > 0 && this.signals.update(performance.now() / 1000)) this.dirty = true; } catch (e) { console.error('URBANIST: signals', e); }
       try { if (this.voxels?.step()) this.dirty = true; } catch (e) { console.error('URBANIST: voxels', e); }
       if (this.play) this.dirty = true;
       if (this.atmo.tick(performance.now())) this.dirty = true;
@@ -393,10 +416,12 @@ export class Renderer3D {
   private render(): void {
     const winter = this.atmo.winter; this.drifts.mesh.visible = winter;
     if (winter && this.drifts.dirty && performance.now() - this.drifts.last > 1200) this.drifts.rebuild(this.model.visibleKind('road').concat(this.model.visibleKind('building')), this.atmo.get().lite ? 2000 : 5000);
-    if (this.atmo.active && this.features && this.features.lightsVersion !== this.lightsSeen) {
-      if (this.atmo.setLights(this.features.allLights())) this.lightsSeen = this.features.lightsVersion; else this.dirty = true;
+    const lv = (this.features?.lightsVersion ?? 0) * 100003 + (this.linear?.lightsVersion ?? 0);
+    if (this.atmo.active && this.features && lv !== this.lightsSeen) {
+      if (this.atmo.setLights([...this.features.allLights(), ...(this.linear?.allLights() ?? [])])) this.lightsSeen = lv; else this.dirty = true;
     }
     this.atmo.setPx((this.height * (this.renderer?.getPixelRatio() ?? 1)) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) * 0.5);
+    FX_PX.value = (this.height * (this.renderer?.getPixelRatio() ?? 1)) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) * 0.5;
     this.atmo.apply(this.scene, this.camera, this.ground, this.hemi, this.sun, this.atmoDist, this.play, this.state.greenGround ? GROUND_COLORS.sky : SKY);
     this.renderer?.render(this.scene, this.camera);
   }
@@ -412,6 +437,13 @@ export class Renderer3D {
   groundPoint(p: Vec2): Vec2 | null {
     const r = this.ray(p);
     return rayGround(r.origin, r.dir);
+  }
+
+  /** Точка под курсором с учётом полотна эстакады: для постановки машин, знаков и других предметов на мост. */
+  surfacePoint(p: Vec2): Vec2 | null {
+    const r = this.ray(p);
+    const hit = this.decks.pickAlong(r.origin, r.dir, rayGround(r.origin, r.dir));
+    return hit ? { x: hit.x, y: hit.y } : null;
   }
 
   /** Расстояние от камеры до центра вида, м. */
@@ -455,6 +487,9 @@ export class Renderer3D {
     this.unsubscribeDetail?.();
     this.detailed?.destroy();
     this.features?.destroy();
+    this.signals?.destroy();
+    this.plates?.destroy();
+    this.towerFx?.destroy();
     this.drifts.dispose();
     this.voxels?.destroy();
     this.highlight.geometry.dispose();

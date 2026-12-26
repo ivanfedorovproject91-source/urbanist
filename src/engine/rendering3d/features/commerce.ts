@@ -682,8 +682,6 @@ export function gasStation(p: Pen, o: FeatureObject): void {
   p.sign(0, cy - cd / 2 - 0.29, H + 0.66, signWidth(o.sign, 0.58, cl - 1), 0.58, o.sign, inkOn(accent));
   p.at(cl / 2 + 0.29, cy, 90).sign(0, 0, H + 0.66, signWidth(o.sign, 0.5, cd - 0.6), 0.5, o.sign, inkOn(accent));
   p.at(-cl / 2 - 0.29, cy, 270).sign(0, 0, H + 0.66, signWidth(o.sign, 0.5, cd - 0.6), 0.5, o.sign, inkOn(accent));
-  if (cd >= 8) parked(p.at(islands === 1 ? 0 : -cl / 2 + 3, cy + 0.1, 90).at(0, 2.1, 90), o.seed + 2);
-  parked(p.at(cl / 2 - 3 + (islands === 1 ? -3 : 0), cy - 1.2, 0).at(-2.4, 0, 0), o.seed + 4);
 
   // здание оператора с магазином
   const bl = clamp(L * 0.42, 9, 20); const bd = clamp(W * 0.22, 4.5, 8);

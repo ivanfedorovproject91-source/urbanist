@@ -33,21 +33,24 @@ interface Pose {
   arms: [[P3, P3], [P3, P3]]; feet: [[number, number], [number, number]];
   /** Низ пальто или юбки (доля роста), bow — наклон головы. */
   hem?: number; bow?: number;
+  /** Только грудь и голова (бюст): ноги, руки и низ пальто не строятся. */
+  bust?: boolean;
 }
 
 /** Человеческая фигура ростом H, стоящая в точке (x, y, z). */
 function figure(p: Pen, x: number, y: number, z: number, H: number, c: number, pose: Pose): void {
   const at = (u: number, v: number, w: number): P3 => [x + u * H, y + v * H, z + w * H];
   const ring = (w: number, rx: number, ry: number, v = 0, u = 0): Ring => [x + u * H, y + v * H, z + w * H, rx * H, ry * H];
-  pose.feet.forEach(([fx, fy], i) => {
+  if (!pose.bust) pose.feet.forEach(([fx, fy], i) => {
     const s = i ? 1 : -1;
     limb(p, [at(fx, fy, 0.045), at((fx + s * 0.055) / 2, fy * 0.55, 0.27), at(s * 0.055, 0, 0.5)], [0.028 * H, 0.038 * H, 0.062 * H], shade(c, -0.06));
     loft(p, [ring(0, 0.038, 0.085, fy - 0.03, fx), ring(0.03, 0.036, 0.08, fy - 0.03, fx), ring(0.055, 0.028, 0.035, fy, fx)], shade(c, -0.18));
   });
-  if (pose.hem) loft(p, [ring(pose.hem, 0.15, 0.105, 0.015), ring(0.45, 0.118, 0.085), ring(0.6, 0.097, 0.07)], c, 0.06);
+  if (pose.hem && !pose.bust) loft(p, [ring(pose.hem, 0.15, 0.105, 0.015), ring(0.45, 0.118, 0.085), ring(0.6, 0.097, 0.07)], c, 0.06);
   // торс: таз, талия, грудь, плечи, шея
-  loft(p, [ring(0.47, 0.095, 0.065), ring(0.6, 0.09, 0.062), ring(0.71, 0.118, 0.078, -0.008), ring(0.79, 0.135, 0.07), ring(0.825, 0.095, 0.055), ring(0.845, 0.036, 0.036), ring(0.875, 0.03, 0.03, -(pose.bow ?? 0) / 2)], c, 0.015);
-  pose.arms.forEach(([el, hand], i) => {
+  const torso: Ring[] = [ring(0.47, 0.095, 0.065), ring(0.6, 0.09, 0.062), ring(0.71, 0.118, 0.078, -0.008), ring(0.79, 0.135, 0.07), ring(0.825, 0.095, 0.055), ring(0.845, 0.036, 0.036), ring(0.875, 0.03, 0.03, -(pose.bow ?? 0) / 2)];
+  loft(p, pose.bust ? torso.slice(1) : torso, c, 0.015);
+  if (!pose.bust) pose.arms.forEach(([el, hand], i) => {
     const s = i ? 1 : -1; const sh = at(s * 0.128, 0, 0.79); const e = at(el[0], el[1], el[2]); const h = at(hand[0], hand[1], hand[2]);
     limb(p, [sh, e, h], [0.042 * H, 0.03 * H, 0.019 * H], c);
     const d: P3 = [h[0] - e[0], h[1] - e[1], h[2] - e[2]]; const k = (0.07 * H) / Math.hypot(...d);
@@ -101,7 +104,7 @@ function lenin(p: Pen): void {
 function pushkin(p: Pen): void {
   steps(p, 8, 3, GRANITE);
   loft(p, [[0, 0, 0.9, 1.9, 1.9], [0, 0, 1.3, 1.6, 1.6], [0, 0, 1.6, 1.35, 1.35], [0, 0, 4.6, 1.25, 1.25], [0, 0, 4.9, 1.55, 1.55], [0, 0, 5.2, 1.3, 1.3]], RED);
-  caption(p, -1.36, 3.3, 1.9, 'ПУШКИНУ');
+  caption(p, -1.36, 3.3, 1.9, 'ПУШКИН');
   const z = 5.2; const H = 4.6;
   figure(p, 0, 0, z, H, BRONZE, { hem: 0.3, bow: 0.035, feet: [[-0.07, 0], [0.1, -0.06]], arms: [
     [[-0.17, 0.07, 0.62], [-0.07, 0.11, 0.49]], // шляпа за спиной
@@ -179,13 +182,35 @@ function motherland(p: Pen): void {
   }
 }
 
-const KINDS: Record<string, [(p: Pen) => void, number]> = {
+/** Универсальный памятник-бюст: гранитный постамент, бронзовый бюст и табличка с именем (имя задаёт игрок). */
+function bust(p: Pen, name: string): void {
+  steps(p, 4.6, 2, GRANITE);
+  p.box(0, 0, 0.6, 2.4, 2.4, 0.5, shade(RED, 0.05), 'concrete', 2);
+  p.box(0, 0, 1.1, 1.7, 1.7, 2.3, RED, 'concrete', 2);
+  p.box(0, 0, 3.4, 2.1, 2.1, 0.22, shade(RED, 0.12), 'concrete', 2);
+  p.box(0, 0, 3.62, 1.9, 1.9, 0.1, GRANITE, 'concrete', 2);
+  // бронзовая табличка и надпись
+  p.box(0, -0.86, 1.75, 1.46, 0.05, 0.86, DARK);
+  p.box(0, -0.884, 1.79, 1.34, 0.012, 0.78, shade(BRONZE, 0.1));
+  caption(p, -0.9, 2.28, 1.3, (name || 'ИМЯ').toUpperCase());
+  p.beam([-0.58, -0.9, 1.9], [0.58, -0.9, 1.9], 0.03, 0xe8c872);
+  const H = 4.2; const z = 3.72 - 0.6 * H;
+  figure(p, 0, 0, z, H, BRONZE, { bust: true, bow: 0.015, feet: [[0, 0], [0, 0]], arms: [[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0]]] });
+  // воротник и лацканы пиджака, галстук
+  for (const s of [-1, 1]) p.beam([s * 0.09 * H, -0.065 * H, z + 0.84 * H], [s * 0.04 * H, -0.075 * H, z + 0.7 * H], 0.07, DARK);
+  p.beam([0, -0.07 * H, z + 0.84 * H], [0, -0.08 * H, z + 0.68 * H], 0.05, shade(BRONZE, -0.25));
+  p.tube([0, 0, z + 0.58 * H], [0, 0, z + 0.62 * H], 0.14 * H, 0.1 * H, shade(BRONZE, -0.1), 18, true); // срез груди на постаменте
+  hair(p, 0, -0.035 * H, z, H, DARK, false);
+}
+
+const KINDS: Record<string, [(p: Pen, o: FeatureObject) => void, number]> = {
+  bust: [(p, o) => bust(p, o.sign), 3.2],
   lenin: [lenin, 5], pushkin: [pushkin, 5], gagarin: [gagarin, 9], worker: [workerAndKolkhoz, 16], motherland: [motherland, 30],
 };
 
 export function monument(p: Pen, o: FeatureObject): void {
   const [build, r] = KINDS[o.variant] ?? KINDS.lenin;
-  build(p);
+  build(p, o);
   if (o.variant === 'lenin' || o.variant === 'pushkin' || o.variant === 'gagarin' || !o.variant) {
     const w = o.variant === 'gagarin' ? 8 : 5.2;
     for (let i = 0; i < 32; i++) { // столбики с провисающими цепями

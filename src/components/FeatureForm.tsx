@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { adStatuses, submitAdImage, type AdStatus } from '@/modules/rating/admin';
 import { inputClass } from '@/components/Field';
+import { fitOf, fitPatch, PIC_KEYS, type Fit } from '@/modules/features/pics';
+import { FX_MODES, FX_TYPES, fxDefaultColor } from '@/modules/features/fx';
 import { CheckField, NumberField, ReadOnly, SelectField, TextField, fmtNum } from '@/components/fields';
 import { LifecycleSection } from '@/components/LifecycleSection';
 import { specOf, type NumKey } from '@/modules/features/catalog';
@@ -30,10 +32,50 @@ export function FeatureForm({ id }: { id: string }) {
     <div className="space-y-3">
       <TextField label={spec.signLabel ? 'Название в списке объектов' : 'Название'} value={o.name} onCommit={(v) => set({ name: v }, 'Название')} />
       {o.type === 'billboard' && <AdUpload o={o} set={set} />}
-      {spec.signLabel && (
+      {o.type === 'shawarmaTent' && (
+        <div className="space-y-3 rounded border border-ink-700 p-2">
+          <div className="text-[12px] text-ink-400">Вывеска и меню</div>
+          <TextField label="Подпись под названием" value={o.caption} onCommit={(v) => set({ caption: v }, 'Подпись палатки')} />
+          <label className="block text-[12px] text-ink-400">Меню: по строке на блюдо, цена после тире («Шаурма — 220»)
+            <textarea className="mt-1 w-full rounded bg-ink-800 px-2 py-1.5 text-[13px]" rows={7} maxLength={900} defaultValue={o.menu} key={o.id + o.menu.length} onBlur={(e) => set({ menu: e.target.value }, 'Меню палатки')} />
+          </label>
+          <div className="text-[12px] text-ink-400">Картинки на стенах палатки (каждая проверяется модератором)</div>
+          <AdUpload o={o} set={set} house slot={0} title="Левый торец" />
+          <AdUpload o={o} set={set} house slot={1} title="Правый торец" />
+          <AdUpload o={o} set={set} house slot={2} title="Задняя стенка" />
+          <AdUpload o={o} set={set} house slot={3} title="Нижние панели на фасаде" />
+        </div>
+      )}
+      {spec.address && (
+        <div className="rounded border border-ink-700 p-2">
+          <div className="mb-1 text-[12px] text-ink-400">Адресная табличка (синяя, как на российских домах)</div>
+          <TextField label="Название улицы" value={o.street} onCommit={(v) => set({ street: v }, 'Улица на табличке')} />
+          <TextField label="Номер дома" value={o.houseNo} onCommit={(v) => set({ houseNo: v }, 'Номер дома')} />
+          <SelectField label="Где табличка" value={o.plate || 'front'} options={[{ value: 'front', label: 'С фасада (передняя сторона)' }, { value: 'back', label: 'С задней стороны' }, { value: 'left', label: 'С левого торца' }, { value: 'right', label: 'С правого торца' }, { value: 'none', label: 'Без таблички' }]} onChange={(v) => set({ plate: v }, 'Адресная табличка')} />
+        </div>
+      )}
+      {spec.banner && (
+        <div className="rounded border border-ink-700 p-2">
+          <div className="mb-1 text-[12px] text-ink-400">Баннер на стене (как на домах в 2000-х)</div>
+          <div className="grid grid-cols-2 gap-1">
+            {([['front', 'Передняя сторона'], ['back', 'Задняя сторона'], ['left', 'Левый торец'], ['right', 'Правый торец']] as const).map(([side, label]) => {
+              const on = new Set(o.banner.split(',').filter(Boolean));
+              return <CheckField key={side} label={label} checked={on.has(side)} onChange={(v) => { if (v) on.add(side); else on.delete(side); set({ banner: [...on].join(',') }, 'Баннер на доме'); }} />;
+            })}
+          </div>
+          {o.banner && <AdUpload o={o} set={set} house />}
+        </div>
+      )}
+      {spec.signLabel && (!spec.signVariants || spec.signVariants.includes(o.variant)) && (
         <div>
           <TextField label={spec.signLabel} value={o.sign} onCommit={(v) => set({ sign: v }, 'Надпись')} />
           <p className="mt-1 text-[12px] text-ink-400">Надпись видна на самом объекте и сохраняется вместе с городом.</p>
+          {spec.ledSign ? (
+            <label className="mt-2 flex items-center gap-2 text-[12px] text-ink-400">Цвет светодиодов
+              <input type="color" value={o.signLightColor || '#ff3b2f'} onChange={(e) => set({ signLightColor: e.target.value }, 'Цвет светодиодов')} />
+              <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ signLightColor: '' }, 'Цвет светодиодов')}>Красный</button>
+            </label>
+          ) : (<>
           <label className="mt-2 block text-[12px] text-ink-400">Подсветка вывески ночью
             <select className="mt-1 block w-full rounded bg-ink-800 p-1.5 text-ink-100" value={o.signLight} onChange={(e) => set({ signLight: e.target.value }, 'Подсветка')}>
               <option value="">Без подсветки</option>
@@ -50,7 +92,33 @@ export function FeatureForm({ id }: { id: string }) {
               <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ signLightColor: '' }, 'Цвет подсветки')}>Авто</button>
             </div>
           )}
+          </>)}
         </div>
+      )}
+      {FX_TYPES.has(o.type) && (
+        <div className="space-y-2 rounded border border-ink-700 p-2">
+          <CheckField label="Праздничная подсветка (ночью)" checked={o.tiers >= 2 && o.tiers <= 6} onChange={(v) => set({ tiers: v ? 2 : 1 }, 'Подсветка')} />
+          {o.tiers >= 2 && o.tiers <= 6 && (
+            <>
+              <SelectField label="Режим" value={String(o.tiers)} options={FX_MODES.map((m) => ({ value: String(m.id), label: m.name }))} onChange={(v) => set({ tiers: Number(v), accent: '' }, 'Режим подсветки')} />
+              {(o.tiers === 2 || o.tiers === 3 || o.tiers === 5) && (
+                <label className="flex items-center gap-2 text-[12px] text-ink-400">Цвет огней
+                  <input type="color" value={o.accent || fxDefaultColor(o.tiers)} onChange={(e) => set({ accent: e.target.value }, 'Цвет подсветки')} />
+                  <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ accent: '' }, 'Цвет подсветки')}>Стандартный</button>
+                </label>
+              )}
+              <p className="text-[12px] text-ink-400">Скорость и яркость — в настройках выше. Подсветка не меняет саму конструкцию.</p>
+            </>
+          )}
+        </div>
+      )}
+      {o.type === 'trafficLight' && (
+        <SelectField
+          label="Режим работы"
+          value={String(o.tiers === 2 || o.tiers === 3 ? o.tiers : 1)}
+          options={[{ value: '1', label: 'Обычный цикл (зелёный, жёлтый, красный)' }, { value: '2', label: 'Мигающий жёлтый (ночной режим)' }, { value: '3', label: 'Выключен' }]}
+          onChange={(v) => set({ tiers: Number(v) }, 'Режим светофора')}
+        />
       )}
       {spec.variants?.some((v) => v.id.endsWith('-live')) && (
         <SelectField
@@ -150,11 +218,42 @@ function Slider(props: { label: string; value: number; min: number; max: number;
 }
 
 /** Картинка для щита: загружается как есть (ужимается до ~100 КБ), масштаб и положение настраиваются ползунками. */
-function AdUpload({ o, set }: { o: FeatureObject; set: (p: Partial<FeatureObject>, label: string) => void }) {
+/** Готовые форматы баннера на стене дома: горизонтальный, квадрат, вертикальные (как фото с телефона), во всю стену, по пропорциям картинки. */
+function BannerFormats({ o, set, aspect }: { o: FeatureObject; set: (p: Partial<FeatureObject>, label: string) => void; aspect: number }) {
+  const first = o.banner.split(',').filter(Boolean)[0] ?? 'front';
+  const wall = first === 'left' || first === 'right' ? o.width : o.length;
+  const maxW = Math.max(1, wall - 0.6); const maxH = Math.max(1, o.height - 1.2);
+  const fit = (w: number, h: number, density = 0.5): void => {
+    const k = Math.min(1, maxW / w, maxH / h);
+    set({ spacing: Math.round(w * k * 10) / 10, beach: Math.round(h * k * 10) / 10, density }, 'Формат баннера');
+  };
+  const base = Math.min(12, Math.max(3, o.height * 0.3));
+  const items: Array<[string, () => void]> = [
+    ['Горизонтальный 16:9', () => fit((base * 16) / 9, base)],
+    ['Квадрат 1:1', () => fit(base, base)],
+    ['Вертикальный 4:5', () => fit(base * 1.28, base * 1.6)],
+    ['История 9:16', () => fit(base * 1.24, base * 2.2)],
+    ['Во всю стену', () => { set({ spacing: Math.round(maxW * 10) / 10, beach: Math.round(maxH * 10) / 10, density: 0.5 }, 'Баннер во всю стену'); }],
+  ];
+  if (aspect > 0) items.splice(4, 0, ['Как у картинки', () => fit(Math.max(1, o.spacing), Math.max(1, o.spacing) / aspect)]);
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {items.map(([label, run]) => <button key={label} type="button" className="rounded bg-ink-800 px-2 py-1 text-[12px]" onClick={run}>{label}</button>)}
+    </div>
+  );
+}
+
+function AdUpload({ o, set, house, slot = 0, title }: { o: FeatureObject; set: (p: Partial<FeatureObject>, label: string) => void; house?: boolean; slot?: number; title?: string }) {
+  const key = PIC_KEYS[slot];
+  const image = o[key];
+  const fit = fitOf(o, slot);
   const [msg, setMsg] = useState('');
   const [status, setStatus] = useState<AdStatus | null>(null);
   const [note, setNote] = useState('');
-  useEffect(() => { if (o.adImage) void adStatuses([o.adImage]).then((m) => setStatus(Object.values(m)[0] ?? null)).catch(() => undefined); else setStatus(null); }, [o.adImage]);
+  // пропорции загруженной картинки: по ним баннер подгоняется под фото
+  const [aspect, setAspect] = useState(0);
+  useEffect(() => { if (!image) { setAspect(0); return; } const im = new Image(); im.onload = () => setAspect(im.width / Math.max(1, im.height)); im.src = image; }, [image]);
+  useEffect(() => { if (image) void adStatuses([image]).then((m) => setStatus(Object.values(m)[0] ?? null)).catch(() => undefined); else setStatus(null); }, [image]);
   const load = (file: File): void => {
     const img = new Image();
     img.onload = () => {
@@ -166,9 +265,9 @@ function AdUpload({ o, set }: { o: FeatureObject; set: (p: Partial<FeatureObject
         for (const q of [0.8, 0.68, 0.56, 0.44]) {
           const url = c.toDataURL('image/jpeg', q);
           if (url.length <= 95_000) {
-            set({ adImage: url, adZoom: 1, adX: 0, adY: 0 }, 'Картинка щита'); setMsg('');
+            set({ [key]: url, ...fitPatch(o, slot, [1, 0, 0]) } as Partial<FeatureObject>, 'Картинка'); setMsg('');
             // картинка уходит модератору; другие игроки увидят её только после одобрения
-            void submitAdImage(url, o.projectId, o.id).then((r) => setStatus({ hash: r.hash, status: r.status, reason: '' })).catch(() => setNote('Картинка сохранена в вашем городе. Она появится у других игроков после проверки модератором, когда вы опубликуете город в рейтинге.'));
+            void submitAdImage(url, o.projectId, o.id, key).then((r) => setStatus({ hash: r.hash, status: r.status, reason: '' })).catch(() => setNote('Картинка сохранена в вашем городе. Она появится у других игроков после проверки модератором, когда вы опубликуете город в рейтинге.'));
             return;
           }
         }
@@ -178,30 +277,31 @@ function AdUpload({ o, set }: { o: FeatureObject; set: (p: Partial<FeatureObject
     img.onerror = () => setMsg('Не удалось открыть картинку. Попробуйте JPG или PNG');
     img.src = URL.createObjectURL(file);
   };
-  const slider = (label: string, key: 'adZoom' | 'adX' | 'adY', min: number, max: number, step: number) => (
-    <label className="mt-1 block text-[12px] text-ink-400">{label}: {o[key].toFixed(2)}
-      <input type="range" className="w-full" min={min} max={max} step={step} value={o[key]} onChange={(e) => set({ [key]: Number(e.target.value) } as Partial<FeatureObject>, 'Картинка щита')} />
+  const slider = (label: string, idx: 0 | 1 | 2, min: number, max: number, step: number) => (
+    <label className="mt-1 block text-[12px] text-ink-400">{label}: {fit[idx].toFixed(2)}
+      <input type="range" className="w-full" min={min} max={max} step={step} value={fit[idx]} onChange={(e) => { const f: Fit = [...fit]; f[idx] = Number(e.target.value); set(fitPatch(o, slot, f), 'Картинка'); }} />
     </label>
   );
   return (
     <div>
-      <div className="text-[12px] text-ink-400">Ваша картинка на обратной стороне щита</div>
-      <p className="mt-1 text-[12px] text-ink-400">С лицевой стороны всегда показывается проект URBANIST. Вашу картинку увидят все, кто откроет город в рейтинге, поэтому загружайте только то, что можно показывать всем.</p>
+      <div className="text-[12px] text-ink-400">{title ?? (house ? 'Ваша картинка на баннере' : 'Ваша картинка на обратной стороне щита')}</div>
+      <p className="mt-1 text-[12px] text-ink-400">{house ? 'Одна картинка на всех выбранных сторонах; ширина, высота и положение баннера — в настройках выше. ' : 'С лицевой стороны всегда показывается проект URBANIST. '}Вашу картинку увидят все, кто откроет город в рейтинге после проверки модератором, поэтому загружайте только то, что можно показывать всем.</p>
+      {house && o.type !== 'shawarmaTent' && <BannerFormats o={o} set={set} aspect={aspect} />}
       <input type="file" accept="image/*" className="mt-2 block w-full text-[12px]" onChange={(e) => { const f = e.target.files?.[0]; if (f) load(f); e.target.value = ''; }} />
-      {o.adImage && (
+      {image && (
         <>
-          {slider('Размер', 'adZoom', 0.2, 4, 0.01)}
-          {slider('Сдвиг влево–вправо', 'adX', -1.2, 1.2, 0.01)}
-          {slider('Сдвиг вниз–вверх', 'adY', -1.2, 1.2, 0.01)}
+          {slider('Размер', 0, 0.2, 4, 0.01)}
+          {slider('Сдвиг влево–вправо', 1, -1.2, 1.2, 0.01)}
+          {slider('Сдвиг вниз–вверх', 2, -1.2, 1.2, 0.01)}
           <div className="mt-2 flex flex-wrap gap-2 text-[12px]">
-            <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ adZoom: 1, adX: 0, adY: 0 }, 'Картинка щита')}>Вписать целиком</button>
-            <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ adZoom: 2, adX: 0, adY: 0 }, 'Картинка щита')}>Заполнить</button>
-            <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ adImage: '' }, 'Картинка щита')}>Убрать</button>
+            <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set(fitPatch(o, slot, [1, 0, 0]), 'Картинка')}>Вписать целиком</button>
+            <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set(fitPatch(o, slot, [1.3, 0, 0]), 'Картинка')}>Заполнить</button>
+            <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ [key]: '' } as Partial<FeatureObject>, 'Картинка')}>Убрать</button>
           </div>
         </>
       )}
       {msg && <div className="mt-1 text-[12px] text-red-400">{msg}</div>}
-      {o.adImage && (
+      {image && (
         <div className={`mt-2 rounded border p-2 text-[12px] ${status?.status === 'approved' ? 'border-emerald-500/50 text-emerald-300' : status?.status === 'rejected' ? 'border-red-500/50 text-red-300' : 'border-yellow-500/50 text-yellow-300'}`}>
           {status?.status === 'approved' ? '✅ Картинка одобрена: её видят все игроки.' : status?.status === 'rejected' ? `⛔ Картинка отклонена модератором${status.reason ? `: ${status.reason}` : ''}. Загрузите другую.` : '⏳ Ваше изображение перешло в раздел модерации. После одобрения его увидят все игроки; до этого оно видно только вам.'}
         </div>

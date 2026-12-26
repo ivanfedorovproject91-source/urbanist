@@ -51,6 +51,13 @@ export function sanitizePatch(p: Partial<BuildingObject>): Partial<BuildingObjec
   }
   if (out.residents !== undefined && out.residents !== null) out.residents = Math.min(100_000, Math.max(0, Math.round(out.residents)));
   if (out.blankWalls !== undefined) out.blankWalls = cleanBlankWalls(out.blankWalls);
+  if (out.street !== undefined) out.street = out.street.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (out.houseNo !== undefined) out.houseNo = out.houseNo.replace(/\s+/g, ' ').trim().slice(0, 8);
+  if (out.fx !== undefined && (out.fx < 2 || out.fx > 6)) delete out.fx;
+  if (out.fxColor !== undefined && !HEX.test(out.fxColor)) delete out.fxColor;
+  if (out.fxSpeed !== undefined) out.fxSpeed = Math.min(4, Math.max(0.3, out.fxSpeed));
+  if (out.fxInt !== undefined) out.fxInt = Math.min(1, Math.max(0.1, out.fxInt));
+  if (out.plate !== undefined && !['front', 'back', 'left', 'right', 'none'].includes(out.plate)) delete out.plate;
   if (out.blankCells !== undefined) out.blankCells = cleanBlankCells(out.blankCells);
   if (out.name !== undefined) out.name = out.name.trim().slice(0, 120);
   if (out.facadeColor !== undefined && !HEX.test(out.facadeColor)) delete out.facadeColor;
@@ -146,6 +153,13 @@ export function parseBuilding(raw: unknown, projectId: string): BuildingObject |
     ...(isFacadeStyle(raw.facadeStyle) ? { facadeStyle: raw.facadeStyle } : {}),
     ...(cleanBlankWalls(raw.blankWalls).length ? { blankWalls: cleanBlankWalls(raw.blankWalls) } : {}),
     ...(cleanBlankCells(raw.blankCells).length ? { blankCells: cleanBlankCells(raw.blankCells) } : {}),
+    ...(typeof raw.street === 'string' && raw.street.trim() ? { street: raw.street.replace(/\s+/g, ' ').trim().slice(0, 40) } : {}),
+    ...(typeof raw.houseNo === 'string' && raw.houseNo.trim() ? { houseNo: raw.houseNo.replace(/\s+/g, ' ').trim().slice(0, 8) } : {}),
+    ...(fin(raw.fx) && raw.fx >= 2 && raw.fx <= 6 ? { fx: Math.round(raw.fx) } : {}),
+    ...(typeof raw.fxColor === 'string' && HEX.test(raw.fxColor) ? { fxColor: raw.fxColor } : {}),
+    ...(fin(raw.fxSpeed) ? { fxSpeed: Math.min(4, Math.max(0.3, raw.fxSpeed)) } : {}),
+    ...(fin(raw.fxInt) ? { fxInt: Math.min(1, Math.max(0.1, raw.fxInt)) } : {}),
+    ...(typeof raw.plate === 'string' && ['front', 'back', 'left', 'right', 'none'].includes(raw.plate) ? { plate: raw.plate } : {}),
     sections: fin(raw.sections) ? raw.sections : 1,
     entrances: fin(raw.entrances) ? raw.entrances : 1,
     createdAt: s(raw.createdAt, now),

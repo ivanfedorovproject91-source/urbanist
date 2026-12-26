@@ -51,6 +51,11 @@ export async function hasUnpublishedChanges(projectId: string): Promise<boolean>
   return publishHash(project, objects) !== meta.hash;
 }
 
+/** Поставить или снять лайк чужому городу. */
+export async function likeCity(cityId: string, on: boolean): Promise<{ likes: number; liked: boolean }> {
+  return callRating<{ likes: number; liked: boolean }>('like', { auth: getAuth(), cityId, on });
+}
+
 export async function unpublishCity(cityId: string, projectId: string | null): Promise<void> {
   await callRating('unpublish', { auth: getAuth(), cityId });
   if (projectId) await ratingMeta.clearPublished(projectId);
@@ -58,6 +63,8 @@ export async function unpublishCity(cityId: string, projectId: string | null): P
 
 export async function fetchCity(cityId: string): Promise<{ info: CityResponse['info']; version: number; snapshot: CitySnapshot }> {
   const res = await callRating<CityResponse>('city', { cityId });
+  // просмотр засчитывается тихо: сбой счётчика не мешает смотреть город
+  void callRating('view', { auth: getAuth(), cityId }).catch(() => undefined);
   return { info: res.info, version: res.version, snapshot: parseSnapshot(res.snapshot) };
 }
 

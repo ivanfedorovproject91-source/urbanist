@@ -2,7 +2,9 @@
  * Админ-панель, новости проекта и модерация картинок рекламных щитов.
  * Всё хранится в отдельных листах таблицы: города и рейтинг игроков эти данные не затрагивают.
  */
-import { textHash } from '@/modules/rating/snapshot';
+import { RULES_VERSION } from '@/modules/rating/quality';
+import { scoreCity } from '@/modules/rating/score';
+import { parseSnapshot, textHash } from '@/modules/rating/snapshot';
 import { ApiError } from './auth';
 import type { Row, Store } from './core';
 const str = (v: unknown): string => String(v ?? '');
@@ -40,6 +42,17 @@ function writeSetting(store: Store, key: string, value: string): void {
   else store.insert('Settings', { key, value });
 }
 
+/** Понедельник недели (ключ недели, как в рейтинге). */
+function weekMonday(ms: number): string {
+  const d = new Date(ms);
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+export const DEFAULT_PREMIUM_TEXT = 'Спасибо, что поддерживаете проект! У вас активен премиум: ваш город выделен золотом в рейтинге и виден всем игрокам.';
+export const premiumText = (store: Store): string => readSetting(store, 'premiumText', DEFAULT_PREMIUM_TEXT) || DEFAULT_PREMIUM_TEXT;
+
 export const premiumActive = (p: Row | undefined, nowMs: number): boolean => !!p && Date.parse(str(p.premiumUntil)) > nowMs;
 
 /** Публичные новости: заголовок блока и записи (картинки внутри ответа). */
@@ -57,7 +70,10 @@ export function publicNews(store: Store): { title: string; items: Array<{ id: st
 }
 
 /** Статус картинки щита. Новую картинку кладёт в очередь на модерацию. */
-export function submitAd(ctx: AdminCtx, owner: string, image: unknown, cityId = '', objectId = ''): { status: string; hash: string } {
+const AD_SLOTS = ['adImage', 'adImage2', 'adImage3', 'adImage4'] as const;
+const cleanSlot = (v: unknown): string => (AD_SLOTS as readonly string[]).includes(String(v)) ? String(v) : 'adImage';
+
+export function submitAd(ctx: AdminCtx, owner: string, image: unknown, cityId = '', objectId = '', slot: unknown = 'adImage'): { status: string; hash: string } {
   if (!isJpeg(image, AD_MAX_CHARS)) throw new ApiError('bad_request', 'Картинка не подходит: нужен JPEG до 100 КБ');
   const hash = adHash(image);
   const found = ctx.store.all('Moderation').find((r) => str(r.hash) === hash);
@@ -65,23 +81,28 @@ export function submitAd(ctx: AdminCtx, owner: string, image: unknown, cityId = 
   const pending = ctx.store.all('Moderation').filter((r) => str(r.ownerId) === owner && str(r.status) === 'pending').length;
   if (pending >= 5) throw new ApiError('limit', 'У вас уже есть картинки, ожидающие проверки. Дождитесь решения.');
   ctx.store.insert('Moderation', {
-    adId: ctx.uuid(), ownerId: owner, cityId, objectId, hash, fileId: ctx.store.writeFile(image), status: 'pending', reason: '', createdAt: new Date(ctx.now()).toISOString(), decidedAt: '',
+    adId: ctx.uuid(), ownerId: owner, cityId, objectId, slot: cleanSlot(slot), hash, fileId: ctx.store.writeFile(image), status: 'pending', reason: '', createdAt: new Date(ctx.now()).toISOString(), decidedAt: '',
   });
   return { status: 'pending', hash };
 }
 
 /** Что игрок увидит у других в опубликованном городе: одобренные картинки остаются, остальные убираются. */
-export function moderateSnapshotAds(ctx: AdminCtx, owner: string, cityId: string, objects: Array<{ id: string; type?: string; adImage?: string }>): number {
+export function moderateSnapshotAds(ctx: AdminCtx, owner: string, cityId: string, objects: Array<Record<string, unknown> & { id: string }>): number {
   let stripped = 0;
   for (const o of objects) {
-    if (o.type !== 'billboard' || !o.adImage) continue;
-    const status = submitAdSafe(ctx, owner, o.adImage, cityId, o.id);
-    if (status !== 'approved') { o.adImage = ''; stripped++; }
+    // у щита, домов с баннерами и палатки картинки проходят проверку; остальные картинки убираются так же, как раньше
+    for (const slot of AD_SLOTS) {
+      const image = o[slot];
+      if (typeof image !== 'string' || !image) continue;
+      if (slot === 'adImage' && !(o.type === 'billboard' || o.banner || o.type === 'shawarmaTent')) continue;
+      const status = submitAdSafe(ctx, owner, image, cityId, o.id, slot);
+      if (status !== 'approved') { o[slot] = ''; stripped++; }
+    }
   }
   return stripped;
 }
-function submitAdSafe(ctx: AdminCtx, owner: string, image: string, cityId: string, objectId: string): string {
-  try { return submitAd(ctx, owner, image, cityId, objectId).status; } catch { return 'pending'; }
+function submitAdSafe(ctx: AdminCtx, owner: string, image: string, cityId: string, objectId: string, slot: string): string {
+  try { return submitAd(ctx, owner, image, cityId, objectId, slot).status; } catch { return 'pending'; }
 }
 
 const log = (ctx: AdminCtx, action: string, target: string, detail = ''): void => {
@@ -137,6 +158,25 @@ export function runAdmin(ctx: AdminCtx, body: Record<string, unknown>): unknown 
       else throw new ApiError('bad_request', 'Неизвестное действие');
       return { ok: true };
     }
+    case 'rescore': {
+      // пересчёт городов по новым правилам рейтинга пачками: ничего не удаляется, меняются только баллы и качество
+      const todo = cities().filter((r) => num(r.ruleVer) !== RULES_VERSION);
+      let done = 0; let failed = 0;
+      const week = weekMonday(now);
+      for (const r of todo.slice(0, 3)) {
+        try {
+          const snap = parseSnapshot(JSON.parse(store.readFile(str(r.fileId))));
+          const d = scoreCity(snap.objects, new Date(now).getUTCFullYear());
+          store.update('Cities', str(r.cityId), {
+            score: d.score, rawScore: d.rawScore, quality: Math.round(d.quality.value * 100), ruleVer: RULES_VERSION,
+            weekBase: d.score, weekKey: week, population: d.metrics.population, maxHeight: d.metrics.maxHeight, green: d.metrics.greenPoints, buildings: d.metrics.buildings,
+          });
+          done++;
+        } catch { store.update('Cities', str(r.cityId), { ruleVer: RULES_VERSION }); failed++; }
+      }
+      log(ctx, 'rating.rescore', '', `пересчитано: ${done}, пропущено: ${failed}`);
+      return { done, failed, left: Math.max(0, todo.length - 3) };
+    }
     case 'hideSuspicious': {
       let n = 0;
       for (const r of cities()) if (!flag(r.hidden) && isSuspicious(r)) { store.update('Cities', str(r.cityId), { hidden: 'да' }); n++; }
@@ -191,9 +231,9 @@ export function runAdmin(ctx: AdminCtx, body: Record<string, unknown>): unknown 
         // сразу показываем картинку в уже опубликованных городах автора
         const image = str(ad.fileId) ? store.readFile(str(ad.fileId)) : '';
         for (const c of cities().filter((x) => str(x.ownerId) === str(ad.ownerId))) {
-          const snap = JSON.parse(store.readFile(str(c.fileId))) as { objects?: Array<{ id: string; type?: string; adImage?: string }> };
+          const snap = JSON.parse(store.readFile(str(c.fileId))) as { objects?: Array<Record<string, unknown> & { id: string }> };
           let changed = false;
-          for (const o of snap.objects ?? []) if (o.type === 'billboard' && o.id === str(ad.objectId) && image) { o.adImage = image; changed = true; }
+          for (const o of snap.objects ?? []) if (o.id === str(ad.objectId) && image) { o[cleanSlot(ad.slot)] = image; changed = true; }
           if (changed) { const old = str(c.fileId); store.update('Cities', str(c.cityId), { fileId: store.writeFile(JSON.stringify(snap)) }); store.deleteFile(old); }
         }
       }
@@ -225,11 +265,19 @@ export function runAdmin(ctx: AdminCtx, body: Record<string, unknown>): unknown 
       return { ok: true };
     }
     case 'settingsGet':
-      return { newsTitle: readSetting(store, 'newsTitle', 'Новости проекта') };
+      return { newsTitle: readSetting(store, 'newsTitle', 'Новости проекта'), premiumText: premiumText(store) };
     case 'settingsSet': {
-      const title = text(body.newsTitle, 40);
-      if (!title) throw new ApiError('bad_request', 'Название блока не может быть пустым');
-      writeSetting(store, 'newsTitle', title); log(ctx, 'settings.newsTitle', '', title);
+      let changed = false;
+      if (body.newsTitle !== undefined) {
+        const title = text(body.newsTitle, 40);
+        if (!title) throw new ApiError('bad_request', 'Название блока не может быть пустым');
+        writeSetting(store, 'newsTitle', title); log(ctx, 'settings.newsTitle', '', title); changed = true;
+      }
+      if (body.premiumText !== undefined) {
+        const note = text(body.premiumText, 400);
+        writeSetting(store, 'premiumText', note); log(ctx, 'settings.premiumText', '', note.slice(0, 80)); changed = true;
+      }
+      if (!changed) throw new ApiError('bad_request', 'Нечего менять');
       return { ok: true };
     }
     case 'log':

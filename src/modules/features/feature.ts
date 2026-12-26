@@ -77,6 +77,9 @@ export function sanitizeFeaturePatch(o: FeatureObject, p: Partial<FeatureObject>
     if ((k === 'length' || k === 'width') && s.shape === 'point' && !s.fields[k] && !(s.square && s.fields.length) && out.variant === undefined) { delete out[k]; continue; }
     out[k] = k === 'tiers' ? Math.round(clamp(v, min, max)) : roundTo(clamp(v, min, max), 3);
   }
+  if (out.street !== undefined) out.street = cleanSign(out.street).slice(0, 40);
+  if (out.houseNo !== undefined) out.houseNo = cleanSign(out.houseNo).slice(0, 8);
+  if (out.banner !== undefined) out.banner = s.banner ? cleanBlankWalls(out.banner.split(',')).join(',') : '';
   if (out.rotation !== undefined) out.rotation = Number.isFinite(out.rotation) ? roundTo(normalizeAngle(out.rotation), 3) : o.rotation;
   if (out.points !== undefined) {
     const pts = cleanPoints(out.points, s.shape);
@@ -86,6 +89,10 @@ export function sanitizeFeaturePatch(o: FeatureObject, p: Partial<FeatureObject>
   if (out.color !== undefined && out.color !== '' && !isColor(out.color)) delete out.color;
   if (out.sign !== undefined) out.sign = cleanSign(out.sign);
   if (out.adImage !== undefined) out.adImage = cleanAd(out.adImage);
+  for (const k of ['adImage2', 'adImage3', 'adImage4'] as const) if (out[k] !== undefined) out[k] = cleanAd(out[k]);
+  if (out.adFits !== undefined) out.adFits = cleanFits(out.adFits);
+  if (out.caption !== undefined) out.caption = cleanSign(out.caption).slice(0, 60);
+  if (out.menu !== undefined) out.menu = cleanMenu(out.menu);
   if (out.adZoom !== undefined) out.adZoom = clampNum(out.adZoom, 0.2, 5, 1);
   if (out.adX !== undefined) out.adX = clampNum(out.adX, -1.5, 1.5, 0);
   if (out.adY !== undefined) out.adY = clampNum(out.adY, -1.5, 1.5, 0);
@@ -105,6 +112,17 @@ const cleanSign = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s
 const cleanRoof = (type: FeatureObject['type'], v: unknown): string => (typeof v === 'string' && specOf(type).roofs?.some((r) => r.id === v) ? v : '');
 
 /** Зерно случайности из идентификатора: у каждого объекта свой рисунок, не меняющийся при правках. */
+/** Меню: до 14 строк по 60 знаков, переводы строк сохраняются. */
+export function cleanMenu(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  return v.replace(/\r/g, '').split('\n').map((l) => l.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 14).join('\n');
+}
+
+/** Положение картинок 2–4 (приближение, сдвиг по x и по y через «;»). */
+export function cleanFits(v: unknown): string {
+  return typeof v === 'string' && v.length <= 160 && /^[-0-9.,;]*$/.test(v) ? v : '';
+}
+
 export function seedOf(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -219,7 +237,15 @@ export function parseFeature(raw: unknown, projectId: string): FeatureObject | n
     accent: isColor(raw.accent) ? raw.accent : '',
     signLight: ['backlight', 'neon', 'letters'].includes(raw.signLight as string) ? (raw.signLight as string) : '',
     signLightColor: isColor(raw.signLightColor) ? raw.signLightColor : '',
+    street: typeof raw.street === 'string' ? cleanSign(raw.street).slice(0, 40) : base.street,
+    houseNo: typeof raw.houseNo === 'string' ? cleanSign(raw.houseNo).slice(0, 8) : base.houseNo,
+    plate: s.address && typeof raw.plate === 'string' && ['front', 'back', 'left', 'right', 'none'].includes(raw.plate) ? raw.plate : 'front',
+    banner: s.banner && typeof raw.banner === 'string' ? cleanBlankWalls(raw.banner.split(',')).join(',') : '',
     adImage: cleanAd(raw.adImage),
+    adImage2: cleanAd(raw.adImage2), adImage3: cleanAd(raw.adImage3), adImage4: cleanAd(raw.adImage4),
+    adFits: cleanFits(raw.adFits),
+    caption: typeof raw.caption === 'string' ? cleanSign(raw.caption).slice(0, 60) : base.caption,
+    menu: typeof raw.menu === 'string' ? cleanMenu(raw.menu) : base.menu,
     adZoom: clampNum(raw.adZoom, 0.2, 5, 1),
     adX: clampNum(raw.adX, -1.5, 1.5, 0),
     adY: clampNum(raw.adY, -1.5, 1.5, 0),

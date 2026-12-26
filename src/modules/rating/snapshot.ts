@@ -5,8 +5,8 @@ import type { CityObject } from '@/types/objects';
 import type { CityProject } from '@/types/project';
 
 export const SNAPSHOT_FORMAT = 'urbanist-city';
-export const MAX_SNAPSHOT_CHARS = 8_000_000;
-export const MAX_SNAPSHOT_OBJECTS = 20_000;
+export const MAX_SNAPSHOT_CHARS = 40_000_000;
+export const MAX_SNAPSHOT_OBJECTS = 80_000;
 export const MIN_PUBLISH_OBJECTS = 5;
 
 export interface CitySnapshot {

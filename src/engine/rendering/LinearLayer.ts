@@ -8,7 +8,7 @@ import type { RailwayObject, RoadObject, RoadSurface } from '@/types/objects';
 
 const SURFACE: Record<RoadSurface, number> = { asphalt: 0x3b3f44, concrete: 0x6a6d70, cobble: 0x57534e, gravel: 0x77736b, dirt: 0x5d5143 };
 const C = {
-  sidewalk: 0x5b6067, median: 0x4a5a46, white: 0xd8d8d0, yellow: 0xc9b458, ballast: 0x6c6a66,
+  sidewalk: 0x5b6067, median: 0x4a5a46, white: 0xd8d8d0, yellow: 0xd8d8d0, ballast: 0x6c6a66,
   rail: 0xb9bec3, sleeperConcrete: 0x7f8386, sleeperWood: 0x5e5043, bridgeEdge: 0x9aa0a6, tunnel: 0x2c3034, hair: 0x8d949b,
 };
 

@@ -6,6 +6,8 @@ const PRESETS: Array<[string, number]> = [['Рассвет', 5.7], ['День', 
 const weatherList = (winter: boolean): Array<[Weather, string]> => [['clear', 'Ясно'], ['cloudy', 'Облачно'], ['fog', 'Туман'], ['rain', winter ? 'Снег' : 'Дождь']];
 const WEATHER: Array<[Weather, string]> = [['clear', 'Ясно'], ['cloudy', 'Облачно'], ['fog', 'Туман'], ['rain', 'Дождь']];
 const SEASONS: Array<[Season, string]> = [['summer', 'Лето'], ['autumn', 'Осень'], ['winter', 'Зима'], ['spring', 'Весна']];
+/** День ли сейчас по часам сцены (рассвет с 5:30, закат до 19:30): по этому выбирается значок кнопки. */
+export const isDayHour = (h: number): boolean => h >= 5.5 && h < 19.5;
 const clock = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 
 /** Свет и погода в 3D: включение, время суток, ход времени, туман и дождь. */
@@ -90,7 +92,7 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
         className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-black/20 text-[18px] leading-none text-white/80 backdrop-blur-sm"
         title="Свет и погода" aria-label="Свет и погода" onClick={() => setOpen(!open)}
       >
-        {s.on ? '🌙' : '☀'}
+        <span className={s.on ? '' : 'opacity-60'}>{s.on && !isDayHour(s.hour) ? '🌙' : '☀'}</span>
       </button>
     </div>
   );

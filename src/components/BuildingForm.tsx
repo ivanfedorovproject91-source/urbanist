@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Field, inputClass } from '@/components/Field';
-import { fmtNum, NumberField, ReadOnly, TextField } from '@/components/fields';
+import { FX_MODES, fxDefaultColor } from '@/modules/features/fx';
+import { CheckField, fmtNum, NumberField, ReadOnly, SelectField, TextField } from '@/components/fields';
 import { LifecycleSection } from '@/components/LifecycleSection';
 import { WindowsSection } from '@/components/WindowsSection';
 import { buildingResidents, DEFAULT_POPULATION } from '@/modules/city/stats';
@@ -12,6 +13,8 @@ import { FACADE_STYLE_NAMES, FACADE_STYLES, facadeEntrances, isFacadeStyle, reso
 import { useCityStore } from '@/stores/cityStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 import type { BuildingObject, BuildingMaterial, ObjectCategory } from '@/types/objects';
+
+import { defaultHouseNo } from '@/modules/buildings/plates';
 
 function commit(id: string, patch: Partial<BuildingObject>, label: string): void {
   cityModel.update([[id, sanitizePatch(patch)]], label);
@@ -86,6 +89,29 @@ export function BuildingForm({ id }: { id: string }) {
       </Field>
       <TextField type="color" label={t.b.facade} value={b.facadeColor} onCommit={(v) => set({ facadeColor: v }, 'Цвет фасада')} />
       <WindowsSection b={b} onChange={set} />
+      {b.floors * b.floorHeight >= 40 && (
+        <div className="space-y-2 rounded border border-ink-700 p-2">
+          <CheckField label="Страбоскопы и подсветка на крыше (ночью)" checked={!!b.fx} onChange={(v) => set({ fx: v ? 2 : undefined }, 'Подсветка здания')} />
+          {b.fx ? (
+            <>
+              <SelectField label="Режим" value={String(b.fx)} options={FX_MODES.map((m) => ({ value: String(m.id), label: m.name }))} onChange={(v) => set({ fx: Number(v), fxColor: undefined }, 'Режим подсветки')} />
+              <label className="flex items-center gap-2 text-[12px] text-ink-400">Цвет огней
+                <input type="color" value={b.fxColor || fxDefaultColor(b.fx)} onChange={(e) => set({ fxColor: e.target.value }, 'Цвет подсветки')} />
+              </label>
+              <NumberField label="Скорость (0,3–4)" value={b.fxSpeed ?? 1} onCommit={(v) => v !== null && set({ fxSpeed: v }, 'Скорость подсветки')} />
+              <NumberField label="Яркость (0,1–1)" value={b.fxInt ?? 0.7} onCommit={(v) => v !== null && set({ fxInt: v }, 'Яркость подсветки')} />
+            </>
+          ) : <p className="text-[12px] text-ink-400">По умолчанию выключено.</p>}
+        </div>
+      )}
+      {b.category === 'residential' && (
+        <div className="rounded border border-ink-700 p-2">
+          <div className="mb-1 text-[12px] text-ink-400">Адресная табличка (синяя, как на российских домах)</div>
+          <TextField label="Название улицы" value={b.street ?? 'ул. Центральная'} onCommit={(v) => set({ street: v }, 'Улица на табличке')} />
+          <TextField label="Номер дома" value={b.houseNo ?? String(defaultHouseNo(b.id))} onCommit={(v) => set({ houseNo: v }, 'Номер дома')} />
+          <SelectField label="Где табличка" value={b.plate ?? 'front'} options={[{ value: 'front', label: 'С фасада (передняя сторона)' }, { value: 'back', label: 'С задней стороны' }, { value: 'left', label: 'С левого торца' }, { value: 'right', label: 'С правого торца' }, { value: 'none', label: 'Без таблички' }]} onChange={(v) => set({ plate: v }, 'Адресная табличка')} />
+        </div>
+      )}
       <LifecycleSection id={id} />
       <SaveAsTemplate b={b} />
     </div>

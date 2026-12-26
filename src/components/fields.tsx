@@ -75,10 +75,10 @@ export function SelectField<T extends string>(props: { label: string; value: T; 
   );
 }
 
-export function CheckField(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function CheckField(props: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2">
-      <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
+    <label className={`flex items-center gap-2 ${props.disabled ? 'opacity-50' : 'cursor-pointer'}`}>
+      <input type="checkbox" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
       {props.label}
     </label>
   );

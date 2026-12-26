@@ -78,6 +78,9 @@ export class PlayController {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.releaseAll);
     document.addEventListener('pointerlockchange', this.onLock);
+    document.addEventListener('pointerlockerror', this.onLockError);
+    // в приложении для Windows первый заход в режим уже считается жестом пользователя: пробуем захватить мышь сразу
+    if (/Electron/i.test(navigator.userAgent)) this.hoverLook = true;
     this.renderer.enterPlay();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
@@ -96,6 +99,8 @@ export class PlayController {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.releaseAll);
     document.removeEventListener('pointerlockchange', this.onLock);
+    document.removeEventListener('pointerlockerror', this.onLockError);
+    if (this.lockFailTimer) clearTimeout(this.lockFailTimer);
     this.clearGesture();
     if (document.pointerLockElement === s) document.exitPointerLock();
     this.renderer.exitPlay();
@@ -131,8 +136,14 @@ export class PlayController {
     this.clearGesture();
   };
 
+  /** Захват мыши не дался (например, в оболочке настольного приложения): камера крутится при простом движении мыши. */
+  private hoverLook = false;
+  private lockFailTimer: ReturnType<typeof setTimeout> | null = null;
+  private onLockError = (): void => { this.hoverLook = true; };
+
   private onLock = (): void => {
     this.locked = document.pointerLockElement === this.surface;
+    if (this.locked) this.hoverLook = false;
     this.clearGesture();
     this.hooks.lockChanged(this.locked);
   };
@@ -184,7 +195,10 @@ export class PlayController {
     if (this.paused) return;
     if (e.pointerType === 'mouse' && !this.locked) {
       // первый щелчок захватывает мышь; если браузер не даёт (внутри чужого окна) — работает жестами, как на телефоне
-      try { void Promise.resolve(this.surface.requestPointerLock()).catch(() => {}); } catch { /* жесты */ }
+      try { void Promise.resolve(this.surface.requestPointerLock()).catch(() => { this.hoverLook = true; }); } catch { this.hoverLook = true; }
+      // если захват не наступил за короткое время — камера всё равно слушается мыши без нажатия
+      if (this.lockFailTimer) clearTimeout(this.lockFailTimer);
+      this.lockFailTimer = setTimeout(() => { if (!this.locked) this.hoverLook = true; }, 250);
     } else if (e.pointerType === 'mouse' && this.locked) {
       if (e.button === 0) { this.breaking = true; this.lastBreak = 0; } else if (e.button === 2) this.doUse();
       return;
@@ -199,6 +213,7 @@ export class PlayController {
   private onMove = (e: PointerEvent): void => {
     if (this.paused) return;
     if (this.locked && e.pointerType === 'mouse') { this.lookBy(e.movementX, e.movementY, MOUSE_SENS); return; }
+    if (this.hoverLook && e.pointerType === 'mouse') { this.lookBy(e.movementX, e.movementY, MOUSE_SENS); return; }
     const g = this.gesture;
     if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.x; const dy = e.clientY - g.y;

@@ -17,8 +17,8 @@ export async function checkAdmin(): Promise<boolean> {
   try { return (await callRating<{ admin: boolean }>('amIAdmin', { auth: getAuth() })).admin; } catch { return false; }
 }
 
-export const submitAdImage = (image: string, cityId = '', objectId = ''): Promise<{ status: AdStatus['status']; hash: string }> =>
-  callRating('adSubmit', { auth: getAuth(), image, cityId, objectId });
+export const submitAdImage = (image: string, cityId = '', objectId = '', slot = 'adImage'): Promise<{ status: AdStatus['status']; hash: string }> =>
+  callRating('adSubmit', { auth: getAuth(), image, cityId, objectId, slot });
 
 export async function adStatuses(images: string[]): Promise<Record<string, AdStatus>> {
   const hashes = images.map(textHash);

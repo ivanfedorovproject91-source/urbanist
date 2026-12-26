@@ -4,7 +4,8 @@ import { createBuilding } from '@/modules/buildings/building';
 import { cityModel } from '@/modules/city/model';
 import { boundsOfObject, cloneObject, translatePatch } from '@/modules/city/objects';
 import { createDistrict, createEnterprise } from '@/modules/areas/areas';
-import { getFeaturePreset } from '@/modules/features/catalog';
+import { getFeaturePreset, specOf } from '@/modules/features/catalog';
+import { savedPlayerName } from '@/modules/rating/identity';
 import { alignToLine } from '@/modules/features/align';
 import { createFeature } from '@/modules/features/feature';
 import { getAreaPreset } from '@/modules/library/areaPresets';
@@ -58,7 +59,14 @@ export function placeTemplate(templateId: string, at: Vec2): CityObject | null {
   if (feature) {
     if (feature.shape !== 'point') return null;
     const spot = { x: snapValue(at.x, editor.snapStep), y: snapValue(at.y, editor.snapStep) };
-    const draft = createFeature({ projectId: pid, preset: feature, points: [spot], rotation });
+    let draft = createFeature({ projectId: pid, preset: feature, points: [spot], rotation });
+    // надписи, которые по умолчанию берутся у игрока: название города на знаке въезда, имя игрока на памятнике
+    const sp = specOf(feature.type);
+    if (sp.signDefault && (!sp.signVariants || sp.signVariants.includes(draft.variant)) && !draft.sign) {
+      const city = useProjectStore.getState().project?.passport.name ?? '';
+      const sign = (sp.signDefault === 'player' ? savedPlayerName() || city : city).replace(/\s+/g, ' ').trim().slice(0, 48);
+      draft = { ...draft, sign };
+    }
     // заправка, остановка, магазин и станция сами встают передней стороной к дороге или путям
     const aligned = alignToLine(draft, cityModel.visibleList());
     const o = aligned ? { ...draft, ...aligned } : draft;

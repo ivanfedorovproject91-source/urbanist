@@ -15,6 +15,16 @@ export interface FeatureParams {
   /** Цвет подсветки, '' — автоматически. */
   signLightColor: string;
   adImage: string;
+  adImage2: string;
+  adImage3: string;
+  adImage4: string;
+  adFits: string;
+  caption: string;
+  menu: string;
+  street: string;
+  houseNo: string;
+  plate: string;
+  banner: string;
   adZoom: number;
   adX: number;
   adY: number;
@@ -65,10 +75,20 @@ export interface FeatureSpec {
   /** Можно делать стены глухими (без окон и витрин). */
   walls?: boolean;
   /** При размещении объект сам встаёт передней стороной к дороге или к путям. */
-  align?: 'road' | 'rail';
+  align?: 'road' | 'rail' | 'onRoad' | 'junction' | 'roadFacing';
+  /** Начальная надпись при размещении: название города или имя игрока. */
+  signDefault?: 'city' | 'player';
+  /** Надпись есть только у этих видов (по умолчанию — у всех). */
+  signVariants?: string[];
+  /** Светодиодная бегущая строка: подсветка включена всегда, у надписи выбирается только цвет. */
+  ledSign?: boolean;
+  /** Объект получает синюю адресную табличку (улица и номер дома). */
+  address?: boolean;
+  /** На стенах можно повесить баннер с картинкой игрока (с проверкой модератором). */
+  banner?: boolean;
 }
 
-const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '', sign: '', accent: '', roof: '', blank: '', signLight: '', signLightColor: '', adImage: '', adZoom: 1, adX: 0, adY: 0 };
+const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '', sign: '', accent: '', roof: '', blank: '', signLight: '', signLightColor: '', adImage: '', adImage2: '', adImage3: '', adImage4: '', adFits: '', caption: '', menu: '', street: '', houseNo: '', plate: 'front', banner: '', adZoom: 1, adX: 0, adY: 0 };
 const f = (label: string, min: number, max: number): NumField => ({ label, min, max });
 const height = (min: number, max: number, label = 'Высота, м'): NumField => f(label, min, max);
 
@@ -247,6 +267,7 @@ export const FEATURE_SPECS = {
   roadSign: point('Дорожный знак', 'yards', 'yard', [0.8, 0.8, 2.6], {}, { variantLabel: 'Знак', variants: [
     { id: 'main', name: 'Главная дорога' }, { id: 'yield', name: 'Уступите дорогу' }, { id: 'stop', name: 'Стоп' }, { id: 'noentry', name: 'Въезд запрещён' },
     { id: 'limit40', name: 'Ограничение 40' }, { id: 'crossing', name: 'Пешеходный переход' }, { id: 'parking', name: 'Парковка' },
+    { id: 'bump', name: 'Искусственная неровность (1.17)' }, { id: 'bump520', name: 'Искусственная неровность (5.20)' }, { id: 'settlement', name: 'Ограничение 60 в населённом пункте' },
   ] }),
   newYearTree: point('Новогодняя ёлка', 'yards', 'yard', [6, 6, 12], { h: [4, 40] }),
   ostankino: point('Останкинская телебашня', 'structures', 'towers', [70, 70, 540], { h: [135, 540] }, { signLabel: 'Бегущая строка на экране', defaults: { length: 70, width: 70, height: 540, sign: 'URBANIST' }, note: 'Декоративный объект.' }),
@@ -258,8 +279,9 @@ export const FEATURE_SPECS = {
     { id: 'neva', name: 'Башни Neva Towers', set: { height: 345, length: 90 } }, { id: 'city', name: '«Москва-Сити»: весь комплекс', set: { length: 450, width: 210, height: 374 } },
   ], note: 'Декоративный объект: население не считается.' }),
   rt64: point('Радиотелескоп РТ-64', 'structures', 'towers', [64, 64, 79], {}, { note: 'Декоративный объект.' }),
-  monument: point('Памятник', 'structures', 'public', [9, 9, 11], {}, { variantLabel: 'Памятник', variants: [
+  monument: point('Памятник', 'structures', 'public', [9, 9, 11], {}, { signLabel: 'Имя на памятнике', signVariants: ['bust'], variantLabel: 'Памятник', variants: [
     { id: 'lenin', name: 'Памятник Ленину' }, { id: 'pushkin', name: 'Памятник Пушкину' },
+    { id: 'bust', name: 'Памятник', set: { length: 5, width: 5, height: 5.4, sign: 'ВВЕДИ СЛОВО' } },
     { id: 'gagarin', name: 'Памятник Гагарину', set: { length: 14, width: 14, height: 43 } },
     { id: 'worker', name: '«Рабочий и колхозница»', set: { length: 26, width: 18, height: 60 } },
     { id: 'motherland', name: '«Родина-мать зовёт!»', set: { length: 60, width: 60, height: 92 } },
@@ -420,6 +442,90 @@ export const FEATURE_SPECS = {
     note: 'Длинный машинный зал, реакторный блок, красно-белая труба (в два с лишним раза выше здания), галереи, резервуары и открытое распредустройство.',
   }),
 
+  // ---------- обновление 1.4: дорожное оборудование ----------
+  trafficLight: spec({
+    name: 'Светофор', shape: 'point', layer: 'structures', tab: 'transport', variantLabel: 'Вид',
+    variants: [
+      { id: 'cross4', name: 'Светофор: перекрёсток (4 стороны)', set: { length: 22, width: 22 } },
+      { id: 'single', name: 'Светофор: одиночный на столбе', set: { length: 1.2, width: 1.2 } },
+      { id: 'ped', name: 'Светофор: пешеходный переход', set: { length: 14, width: 1.2, height: 3.2 } },
+    ],
+    defaults: { length: 22, width: 22, height: 4.5, spacing: 25, beach: 0, tiers: 1 },
+    fields: { length: f('Размер по оси X между столбами, м', 1, 60), width: f('Размер по оси Y между столбами, м', 1, 60), height: height(3, 8, 'Высота столба, м'), spacing: f('Зелёный сигнал, с', 5, 120), beach: f('Сдвиг цикла, с (для «зелёной волны»)', 0, 100) },
+    align: 'junction',
+    note: 'Поставьте рядом с перекрёстком: светофор сам встанет в его центр и развернётся по главной дороге. Две фазы: пока на одной дороге зелёный, на другой красный; зелёный мигает, затем жёлтый; перед включением зелёного — красный с жёлтым. Для пешеходов горит встречная фаза.',
+  }),
+  speedBump: point('Лежачий полицейский', 'structures', 'transport', [7, 0.9, 0.1], { l: [2, 30, 'Длина поперёк дороги, м'], w: [0.5, 3, 'Ширина, м'] }, {
+    align: 'onRoad', note: 'Ставится на дорогу, сам разворачивается поперёк и растягивается на ширину проезжей части. Рядом поставьте знак «Искусственная неровность».',
+  }),
+  crosswalk: spec({
+    name: 'Пешеходный переход', shape: 'point', layer: 'structures', tab: 'transport', variantLabel: 'Вид',
+    variants: [
+      { id: 'zebra', name: 'Пешеходный переход: «зебра» (разметка 1.14.1)' },
+      { id: 'signed', name: 'Пешеходный переход: «зебра» со знаками 5.19.1 и 5.19.2' },
+      { id: 'raised', name: 'Пешеходный переход: приподнятый («лежачий полицейский»)' },
+    ],
+    defaults: { length: 7, width: 4, height: 2.6 },
+    fields: { length: f('Ширина дороги, м', 2, 40), width: f('Ширина перехода, м', 2.5, 8) },
+    align: 'onRoad', note: 'Ставится на дорогу, сам разворачивается поперёк и растягивается на ширину проезжей части.',
+  }),
+  townSign: spec({
+    name: 'Знак въезда в населённый пункт', shape: 'point', layer: 'structures', tab: 'transport', variantLabel: 'Вид',
+    variants: [
+      { id: 'white', name: 'Знак «Начало населённого пункта» (белый, 5.22)' },
+      { id: 'blue', name: 'Знак «Начало населённого пункта» (синий, 5.23.1)' },
+      { id: 'stela', name: 'Въездная стела с названием', set: { length: 9, width: 1.4, height: 5 } },
+    ],
+    defaults: { length: 2.6, width: 0.5, height: 3.4, sign: '' },
+    fields: { height: height(2.5, 8, 'Высота знака, м') },
+    signLabel: 'Название населённого пункта', signDefault: 'city', align: 'roadFacing',
+    note: 'Ставится у дороги и поворачивается к едущим по ней; с обратной стороны — знак окончания населённого пункта. Название берётся из названия вашего города.',
+  }),
+  roadBoard: spec({
+    name: 'Дорожная вывеска (указатель)', shape: 'point', layer: 'structures', tab: 'transport', variantLabel: 'Вид',
+    variants: [
+      { id: 'green', name: 'Указатель на магистрали (зелёный)' },
+      { id: 'blue', name: 'Указатель в населённом пункте (синий)' },
+    ],
+    defaults: { length: 5, width: 0.5, height: 6, sign: 'МОСКВА 120 КМ' },
+    fields: { length: f('Ширина щита, м', 2, 16), height: height(3, 9, 'Высота установки, м') },
+    signLabel: 'Текст на указателе', align: 'roadFacing',
+    note: 'Щит на двух стойках, повёрнут к едущим по дороге.',
+  }),
+  // ---------- обновление 1.4: дома по референсам ----------
+  refBlock9: spec({
+    name: 'Дом с надписью', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Состояние дома',
+    variants: [
+      { id: 'worn-live', name: 'Дом с надписью' },
+      { id: 'worn', name: 'Дом с надписью: заброшенный' },
+    ],
+    defaults: { length: 48, width: 13, height: 25.2, sign: 'ВСЁ БУДЕТ ХОРОШО!', street: 'ул. Центральная', houseNo: '1', spacing: 12, beach: 4, density: 0.5 },
+    fields: { length: f('Длина, м', 12, 300), width: f('Ширина, м', 9, 30), height: height(6, 120, 'Высота, м (около 2,8 м на этаж)'), spacing: f('Ширина баннера, м', 1, 300), beach: f('Высота баннера, м', 1, 120), density: f('Положение баннера по высоте, %', 0.1, 0.95) },
+    hasColor: true, colorLabel: 'Цвет стен', accentLabel: 'Цвет акцентных вставок', walls: true, signLabel: 'Светодиодная надпись на крыше', ledSign: true, address: true, banner: true,
+    note: 'Девятиэтажка: этажи, окна, балконы и подъезды растут вместе с размерами. Новый жилой вид — чистый фасад; заброшенный — мрачный, облупленный, с заколоченными окнами. Декоративный объект: население не считается.',
+  }),
+  refStalin3: spec({
+    name: 'Шлаковый дом', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Состояние дома',
+    variants: [
+      { id: 'ruin-live', name: 'Шлаковый дом' },
+      { id: 'ruin', name: 'Шлаковый дом: заброшенный' },
+    ],
+    defaults: { length: 36, width: 14, height: 11.4, sign: '', street: 'ул. Центральная', houseNo: '2', spacing: 10, beach: 3.5, density: 0.5 },
+    fields: { length: f('Длина, м', 14, 200), width: f('Ширина, м', 10, 24), height: height(4, 60, 'Высота стен, м (около 3,8 м на этаж)'), spacing: f('Ширина баннера, м', 1, 300), beach: f('Высота баннера, м', 1, 120), density: f('Положение баннера по высоте, %', 0.1, 0.95) },
+    hasColor: true, colorLabel: 'Цвет штукатурки', accentLabel: 'Цвет кровли', walls: true, signLabel: 'Светодиодная надпись на крыше', ledSign: true, address: true, banner: true,
+    note: 'Дом из шлакоблоков с вальмовой крышей, подъездами и балконами. Этажи, окна и подъезды растут вместе с размерами. Декоративный объект: население не считается.',
+  }),
+  refStripe10: spec({
+    name: 'Панельная девятиэтажка с полосами', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Состояние дома',
+    variants: [
+      { id: 'stripe-live', name: 'Панельная девятиэтажка с полосами' },
+      { id: 'stripe', name: 'Панельная девятиэтажка с полосами: заброшенная' },
+    ],
+    defaults: { length: 66, width: 12, height: 25.2, sign: '', street: 'ул. Центральная', houseNo: '3', spacing: 14, beach: 4.5, density: 0.5 },
+    fields: { length: f('Длина, м', 12, 300), width: f('Ширина, м', 9, 30), height: height(6, 120, 'Высота, м (около 2,8 м на этаж)'), spacing: f('Ширина баннера, м', 1, 300), beach: f('Высота баннера, м', 1, 120), density: f('Положение баннера по высоте, %', 0.1, 0.95) },
+    hasColor: true, colorLabel: 'Цвет панелей', accentLabel: 'Цвет полос', walls: true, signLabel: 'Светодиодная надпись на крыше', ledSign: true, address: true, banner: true,
+    note: 'Типовая российская панелька: полосы, остеклённые лоджии, подъезды с козырьками. Этажи, окна и подъезды растут вместе с размерами. Баннеры можно повесить с любой стороны. Декоративный объект: население не считается.',
+  }),
   car: point('Автомобиль', 'yards', 'transport', [4.2, 1.75, 1.5], {}, {
     hasColor: true, variantLabel: 'Кузов',
     variants: [
@@ -569,6 +675,44 @@ export const FEATURE_SPECS = {
     signLabel: 'Вывеска', hasColor: true, colorLabel: 'Цвет стен', accentLabel: 'Цвет вывески', align: 'road',
     note: 'Чем длиннее здание, тем больше боксов или павильонов.',
   }),
+  shawarmaTent: spec({
+    name: 'Палатка с шаурмой',
+    shape: 'point',
+    layer: 'commerce',
+    tab: 'trade',
+    variantLabel: 'Вид',
+    variants: [
+      { id: 'classic', name: 'Палатка с шаурмой: арочный навес, окно выдачи, меню' },
+      { id: 'small', name: 'Палатка с шаурмой: малая', set: { length: 4.8, width: 2.8, height: 2.5 } },
+    ],
+    defaults: { length: 7.2, width: 3.6, height: 2.6, sign: 'ШАУРМА', caption: 'БУРГЕРЫ · СВЕЖАЯ ВЫПЕЧКА · НАПИТКИ', menu: 'Шаурма свиная — 220\nШаурма куриная — 170\nЛюля-кебаб — 180\nГиро — 150\nХачапури — 70\nСамса — 70\nХот-дог — 80\nГамбургер — 80\nЧай — 30\nКофе — 35' },
+    fields: { length: f('Длина, м', 3.6, 14), width: f('Ширина, м', 2.4, 6), height: height(2.2, 3.6, 'Высота стен, м') },
+    signLabel: 'Название на вывеске',
+    hasColor: true,
+    colorLabel: 'Цвет стен',
+    accentLabel: 'Цвет навеса',
+    align: 'road',
+    note: 'Своё название, подпись и меню с ценами; картинки на торцах, задней стенке и нижних панелях (проходят проверку модератором). Ставится у дороги: окнами к проезжей части.',
+  }),
+  gasStationPro: spec({
+    name: 'АЗС улучшенная',
+    shape: 'point',
+    layer: 'commerce',
+    tab: 'trade',
+    variantLabel: 'Вид',
+    variants: [
+      { id: 'modern', name: 'АЗС улучшенная: навес, магазин, ценовая стела' },
+      { id: 'compact', name: 'АЗС улучшенная: малая', set: { length: 44, width: 34 } },
+    ],
+    defaults: { length: 64, width: 46, height: 5.6, sign: 'АЗС' },
+    fields: { length: f('Длина участка, м', 30, 150), width: f('Глубина участка, м', 24, 100), height: height(4.5, 8, 'Высота навеса, м') },
+    signLabel: 'Название',
+    hasColor: true,
+    colorLabel: 'Цвет здания',
+    accentLabel: 'Фирменный цвет',
+    align: 'road',
+    note: 'Навес с подсвеченной кромкой, острова с колонками, магазин со стеклянным фасадом, ценовая стела, резервуары и фонари. Ставится рядом с дорогой: сама разворачивается и встаёт въездами к проезжей части. Машин на участке нет.',
+  }),
   gasStation: spec({
     name: 'Заправка (АЗС)', shape: 'point', layer: 'commerce', tab: 'trade',
     defaults: { length: 44, width: 28, height: 5.6, sign: 'АЗС «СЕВЕРНАЯ»' },
@@ -616,6 +760,13 @@ export type FeatureType = keyof typeof FEATURE_SPECS;
 
 /** Объекты Припяти и Зоны: показываются и в своих разделах, и во вкладке «Чернобыль». */
 export const ZONE_TYPES: readonly FeatureType[] = ['pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneWheel', 'zoneNpp', 'duga'];
+
+// праздничная подсветка высотных ориентиров: режим (tiers), цвет (accent), скорость (spacing), яркость (density)
+for (const t of ['ostankino', 'moscowCity', 'stalinTower'] as const) {
+  const s = FEATURE_SPECS[t];
+  s.defaults = { ...s.defaults, spacing: 1, density: 0.7, tiers: 1 };
+  s.fields = { ...s.fields, spacing: f('Скорость подсветки', 0.3, 4), density: f('Яркость подсветки', 0.1, 1) };
+}
 
 export const isFeatureType = (v: unknown): v is FeatureType => typeof v === 'string' && Object.prototype.hasOwnProperty.call(FEATURE_SPECS, v);
 export const specOf = (type: FeatureType): FeatureSpec => FEATURE_SPECS[type];
@@ -733,6 +884,9 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
 
   ...each('mall', (v) => (v.id === 'hyper' ? v.name : `ТЦ: ${v.name.toLowerCase()}`)),
   preset('gasStation'),
+  ...each('gasStationPro'),
+  preset('shawarmaTent', 'classic', { key: '' , name: 'Палатка с шаурмой' }),
+  preset('shawarmaTent', 'small', { key: 'small', name: 'Палатка с шаурмой: малая' }),
   ...each('shop'),
   ...each('fastfood'),
   ...each('service'),
@@ -747,6 +901,15 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
 
   ...each('zoneWheel'),
   preset('railStation'),
+  preset('trafficLight', 'cross4'), preset('trafficLight', 'single'), preset('trafficLight', 'ped'),
+  preset('speedBump'),
+  ...each('crosswalk'),
+  ...each('townSign'),
+  ...each('roadBoard'),
+  preset('refBlock9', 'worn-live', { key: 'live', name: 'Дом с надписью' }), preset('refBlock9', 'worn', { key: 'ruin', name: 'Дом с надписью: заброшенный' }),
+  preset('refStalin3', 'ruin-live', { key: 'live', name: 'Шлаковый дом' }), preset('refStalin3', 'ruin', { key: 'ruin', name: 'Шлаковый дом: заброшенный' }),
+  preset('refStripe10', 'stripe-live', { key: 'live', name: 'Панельная девятиэтажка с полосами' }),
+  preset('refStripe10', 'stripe', { key: 'ruin', name: 'Панельная девятиэтажка с полосами: заброшенная' }),
   ...each('busStop', (v) => `Остановка: ${v.name.toLowerCase()}`),
 ];
 

@@ -61,15 +61,30 @@ export function roadSign(p: Pen, o: FeatureObject): void {
   else if (v === 'yield') { poly(3, 0.5, -Math.PI / 2, 0, RED); poly(3, 0.32, -Math.PI / 2, 1, WHITE); }
   else if (v === 'stop') { poly(8, 0.42, Math.PI / 8, 0, WHITE); poly(8, 0.39, Math.PI / 8, 1, RED); p.sign(0, -0.05, cz, 0.62, 0.22, 'STOP', '#ffffff'); }
   else if (v === 'noentry') { poly(20, 0.4, 0, 0, WHITE); poly(20, 0.37, 0, 1, RED); bar(0.5, 0.11, WHITE); }
+  else if (v === 'bump') { poly(3, 0.5, Math.PI / 2, 0, RED); poly(3, 0.36, Math.PI / 2, 1, WHITE); p.box(0, -0.05, cz - 0.16, 0.42, 0.006, 0.035, BLACK); p.box(0, -0.052, cz - 0.13, 0.2, 0.006, 0.07, BLACK); }
+  else if (v === 'settlement') { poly(20, 0.4, 0, 0, RED); poly(20, 0.31, 0, 1, WHITE); p.sign(0, -0.05, cz, 0.42, 0.32, '60', '#17181a'); }
   else if (v === 'limit40') { poly(20, 0.4, 0, 0, RED); poly(20, 0.31, 0, 1, WHITE); p.sign(0, -0.05, cz, 0.42, 0.32, '40', '#17181a'); }
   else {
     bar(0.76, 0.76, BLUE, 0);
     if (v === 'parking') p.sign(0, -0.05, cz, 0.5, 0.55, 'P', '#ffffff');
-    else {
+    else if (v === 'bump520') {
+      // 5.20 «Искусственная неровность»: синий квадрат, белый треугольник с горбом
       poly(3, 0.37, Math.PI / 2, 1, WHITE);
-      bar(0.09, 0.09, BLACK, 3, 0, 0.14);
-      p.beam([0, -0.05, cz + 0.1], [0, -0.05, cz - 0.04], 0.045, BLACK);
-      for (const s of [-1, 1]) p.beam([0, -0.05, cz - 0.04], [s * 0.1, -0.05, cz - 0.15], 0.045, BLACK);
+      p.box(0, -0.048, cz - 0.1, 0.5, 0.006, 0.05, BLACK);
+      p.box(0, -0.052, cz - 0.07, 0.22, 0.006, 0.07, BLACK);
+    } else {
+      // 5.19.1 «Пешеходный переход»: белый треугольник, идущий человек на «зебре»
+      poly(3, 0.37, Math.PI / 2, 1, WHITE);
+      // всё помещается внутри белого треугольника: основание на cz − 0.185, вершина на cz + 0.37
+      for (let i = 0; i < 5; i++) p.box(-0.1 + i * 0.05, -0.05, cz - 0.17, 0.028, 0.006, 0.035, BLACK); // полосы «зебры»
+      const limb = (a: [number, number], b2: [number, number], w: number): void => { p.beam([a[0] * 0.62, -0.055, cz + 0.02 + a[1] * 0.62], [b2[0] * 0.62, -0.055, cz + 0.02 + b2[1] * 0.62], w, BLACK); };
+      limb([0.01, 0.105], [0.0, -0.035], 0.036);            // корпус
+      limb([0.0, -0.035], [-0.055, -0.185], 0.03);          // нога назад
+      limb([0.0, -0.035], [0.07, -0.185], 0.03);            // нога вперёд
+      limb([0.01, 0.085], [0.085, 0.0], 0.027);             // рука вперёд
+      limb([0.01, 0.085], [-0.065, 0.015], 0.027);          // рука назад
+      const hz = cz + 0.02 + 0.155 * 0.62; const hx = 0.012 * 0.62;
+      for (let k = 0; k < 10; k++) { const a1 = (k / 10) * Math.PI * 2; const a2 = ((k + 1) / 10) * Math.PI * 2; p.tri([hx, -0.056, hz], [hx + Math.cos(a1) * 0.024, -0.056, hz + Math.sin(a1) * 0.024], [hx + Math.cos(a2) * 0.024, -0.056, hz + Math.sin(a2) * 0.024], BLACK); } // голова
     }
   }
 }

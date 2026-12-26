@@ -94,7 +94,8 @@ export function HomePage() {
     <div className="h-full overflow-y-auto bg-ink-900">
       <div className="mx-auto max-w-2xl px-4 py-10">
         <h1 className="text-xl font-semibold tracking-wide text-ink-100">{t.appName}</h1>
-        <p className="mb-8 text-ink-400">{t.appSubtitle}</p>
+        <p className="text-ink-400">{t.appSubtitle}</p>
+        <p className="mb-8 mt-1 text-[10px] tracking-widest text-ink-600" aria-label="Версия приложения">v{typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''}</p>
 
         <Inbox onChanged={() => void reload()} />
 

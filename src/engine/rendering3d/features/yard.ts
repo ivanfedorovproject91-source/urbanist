@@ -513,11 +513,27 @@ export function hockey(p: Pen, o: FeatureObject): void {
 const CAR_COLORS = [0xd9d9d4, 0x2e3236, 0x8f959a, 0x7a2f2a, 0x2f4b6e, 0x4d5e4a, 0xb7a98a, 0xe8e6df];
 
 /** Автомобиль без марки; перед смотрит вдоль +X. */
+/** Фары: ночью светят передние (белые) и задние (красные) огни; сами огни видны и днём. */
+function carLights(p: Pen, L: number, W: number, H: number): void {
+  const y = W * 0.34; const z = Math.max(0.55, H * 0.32);
+  for (const s of [-1, 1]) {
+    p.box(L / 2 + 0.01, s * y, z, 0.05, 0.3, 0.16, 0xfff3c4);
+    p.box(-L / 2 - 0.01, s * y, z + 0.02, 0.05, 0.26, 0.13, 0xff2a1a);
+  }
+  // ночью: у каждой фары свой яркий огонёк и мягкое пятно на дороге перед ней (две фары, а не один фонарь); сзади — два красных огня
+  for (const s of [-1, 1]) {
+    p.light(L / 2 + 0.05, s * y, z + 0.05, 0xfff4d0, 2.4, { pool: false });                 // огонёк фары
+    p.light(L / 2 + 2.6, s * y * 0.9, 0.2, 0x8d7f55, 1.05, { halo: false });              // пятно света на дороге
+    p.light(-L / 2 - 0.04, s * y, z + 0.04, 0xff2a1a, 1.8, { pool: false });               // задний огонь
+  }
+  p.light(-L / 2 - 0.5, 0, 0.15, 0x6a1a10, 0.7, { halo: false });                          // слабый красный отсвет на дороге
+}
+
 export function car(p: Pen, o: FeatureObject): void {
   const L = o.length; const W = o.width; const H = o.height;
   const own = o.variant === 'bus' ? 0xeeeee8 : o.variant === 'van' ? 0x5c6145 : CAR_COLORS[o.seed % CAR_COLORS.length];
   const color = o.color ? hexColor(o.color) : own;
-  if (o.variant !== 'truck') { sovietCar(p, o.variant, L, W, H, color); return; }
+  if (o.variant !== 'truck') { sovietCar(p, o.variant, L, W, H, color); carLights(p, L, W, H); return; }
   const glass = 0x2b3a45; const wr = 0.5;
   for (const x of [L / 2 - L * 0.17, -L / 2 + L * 0.22]) for (const y of [-W / 2 + 0.14, W / 2 - 0.14]) wheel(p, x, y, wr, 0.34);
   /** Объём с трапециевидным боковым профилем: (x0, x1) по низу и (t0, t1) по верху. */
@@ -535,6 +551,7 @@ export function car(p: Pen, o: FeatureObject): void {
     p.box(L / 2 - 0.01, y, H * 0.2, 0.06, 0.28, 0.14, 0xf2ecd2);
     p.box(-L / 2 + 0.01, y, H * 0.2, 0.06, 0.24, 0.12, 0xa8302a);
   }
+  carLights(p, L, W, H);
   p.shadow(0, 0, L / 2 + 0.2, W / 2 + 0.2);
 }
 

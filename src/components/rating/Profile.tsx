@@ -21,6 +21,15 @@ export function Profile({ localIds, onChanged }: { localIds: Set<string>; onChan
 
   return (
     <>
+      {me?.premium && (
+        <div className="mt-2 flex items-start gap-3 rounded-lg border border-yellow-500/50 bg-gradient-to-r from-yellow-500/20 via-amber-500/10 to-transparent p-3" role="status">
+          <span aria-hidden className="mt-0.5 text-2xl leading-none text-yellow-300">★</span>
+          <div className="min-w-0">
+            <div className="text-[13px] font-semibold tracking-wide text-yellow-300">ПРЕМИУМ{me.premiumUntil ? ` · до ${new Date(me.premiumUntil).toLocaleDateString('ru-RU')}` : ''}</div>
+            {me.premiumText && <p className="mt-0.5 text-[13px] text-ink-200">{me.premiumText}</p>}
+          </div>
+        </div>
+      )}
       {meError && <p className="mt-2 text-[12px] text-amber-300">Рейтинг: {meError}</p>}
       {hidden.map((c) => <p key={c.cityId} className="mt-2 text-[12px] text-amber-300">Город «{c.cityName}» скрыт из рейтинга модератором.</p>)}
       {remote.length > 0 && (

@@ -15,12 +15,13 @@ const PATHS: Record<string, string> = {
   fences: 'M2.5 3.5v10.5 M6 3.5v10.5 M9.5 3.5v10.5 M13 3.5v10.5 M2 7h12 M2 11h12',
   towers: 'M8 1.5v3 M5 14.5L8 4.5l3 10 M6.3 10.5h3.4 M6.9 7.5h2.2 M4 14.5h8',
   areas: 'M2 2h12v12H2z M2 8h12 M8 2v12',
+  new: 'M8 1l1.4 4.2L13.6 4l-2.1 3.8L15 9.5l-4.3.8L9.4 15 8 10.9 4.6 14l.5-4.3L1 8l4-1.4L4.4 2.6 7.6 5z',
   mine: 'M8 2l1.9 3.9 4.1.6-3 2.9.7 4.1L8 11.5 4.3 13.5 5 9.4 2 6.5l4.1-.6z',
 };
 
 const COLORS: Record<string, string> = {
   residential: '#e0a060', public: '#b18be0', industrial: '#d0846a', transport: '#6fb6e8', trade: '#e08fb2', sport: '#9bd05e', surfaces: '#b3a894',
-  roads: '#9aa3ad', rail: '#c29a7a', nature: '#6fcf7a', yard: '#5fcfc0', fences: '#d6bd6a', towers: '#e87878', areas: '#8f9bf0', mine: '#f0c850',
+  roads: '#9aa3ad', rail: '#c29a7a', nature: '#6fcf7a', yard: '#5fcfc0', fences: '#d6bd6a', towers: '#e87878', areas: '#8f9bf0', new: '#ff7ad9', mine: '#f0c850',
 };
 
 export function TabIcon({ k }: { k: string }) {

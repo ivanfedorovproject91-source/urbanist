@@ -9,6 +9,8 @@ import type { CityModel } from '@/modules/city/model';
 import { hitTestObject, rectOf } from '@/modules/city/objects';
 import { shapeOf } from '@/modules/features/feature';
 import type { FeatureType } from '@/modules/features/catalog';
+import { DeckIndex } from '@/modules/linear/elevation';
+import type { RoadObject } from '@/types/objects';
 import type { CityObject } from '@/types/objects';
 import { rayBox, type BoxHit } from './raycast';
 import type { V3 } from './shapes';
@@ -18,6 +20,7 @@ import { columnKey } from './world';
 const SOLID_FEATURES = new Set<FeatureType>([
   'garage', 'garageRow', 'garageCoop', 'rakushka', 'kiosk', 'shop', 'mall', 'fastfood', 'service', 'railStation',
   'icePalace', 'izba', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
+  'bench', 'swing', 'slide', 'rocket', 'carousel', 'climber', 'workout', 'gazebo', 'mushroom', 'laundry', 'carpetRack', 'domino', 'billboard', 'well', 'barrierGate', 'lamp', 'cellTower', 'guyedMast', 'latticeTower', 'shukhov', 'tvTower', 'towerCrane', 'gantryCrane', 'excavator', 'newYearTree', 'kgPavilion', 'refBlock9', 'refStalin3', 'refStripe10', 'zoneWheel', 'duga', 'hockey', 
   'pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneNpp', 'checkpoint', 'blockWall', 'stalinTower', 'dacha', 'military', 'guardTower', 'containers', 'ostankino', 'whiteHouse', 'moscowCity', 'rt64', 'house16', 'monument', 'schoolH',
 ]);
 
@@ -45,13 +48,22 @@ function coversGround(o: CityObject, x: number, y: number): boolean {
   return hitTestObject(o, { x, y }, tolerance);
 }
 
+/** Линейные объекты со стенами: забор не пройти насквозь (разрыв между заборами остаётся проходом). */
+const WALL_LINES = new Set<FeatureType>(['fence']);
+const WALL_THICKNESS = 0.5;
+
 export class CityColliders {
   private covered = new Map<number, string | null>();
+  readonly decks: DeckIndex;
   private unsubscribe: () => void;
 
   constructor(private model: CityModel) {
-    this.unsubscribe = model.subscribe(() => this.covered.clear());
+    this.decks = new DeckIndex(() => this.model.visibleKind('road').filter((r): r is RoadObject => r.kind === 'road'));
+    this.unsubscribe = model.subscribe(() => { this.covered.clear(); this.decks.invalidate(); });
   }
+
+  /** Высота полотна эстакады под точкой. */
+  floorAt(x: number, y: number): number | null { return this.decks.at(x, y); }
 
   destroy(): void { this.unsubscribe(); }
 
@@ -60,6 +72,16 @@ export class CityColliders {
     const out: CitySolid[] = [];
     for (const o of this.model.query({ minX: x - radius, maxX: x + radius, minY: y - radius, maxY: y + radius })) {
       if (!this.model.isVisible(o)) continue;
+      if (o.kind === 'feature' && WALL_LINES.has(o.type)) {
+        // забор — набор тонких стенок по звеньям ломаной
+        for (let i = 0; i + 1 < o.points.length; i++) {
+          const a = o.points[i]; const b = o.points[i + 1];
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          if (len < 0.05) continue;
+          out.push({ center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, length: len, width: WALL_THICKNESS, rotation: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI, height: o.height, name: o.name });
+        }
+        continue;
+      }
       const s = solidOf(o);
       if (s) out.push(s);
     }
@@ -106,5 +128,6 @@ export function physicsFor(world: VoxelWorld, city: CityColliders): PhysicsWorld
     get: (i, j, k) => world.get(i, j, k),
     solids: (x, y, r) => city.solidsNear(x, y, r),
     lid: (i, j) => city.coveredBy(i, j) !== null,
+    floor: (x, y) => city.floorAt(x, y),
   };
 }

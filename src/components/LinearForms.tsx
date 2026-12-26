@@ -3,7 +3,7 @@ import { CheckField, fmtNum, NumberField, ReadOnly, SelectField, TextField } fro
 import { useT } from '@/i18n/ru';
 import { cityModel } from '@/modules/city/model';
 import {
-  ELECTRIFICATIONS, GAUGES, LINEAR_LEVELS, linearLength, linearMinRadius, RAIL_PURPOSES, RAIL_TYPES, railBundleWidth, ROAD_CATEGORIES, ROAD_SURFACES,
+  defaultLamps, ELECTRIFICATIONS, GAUGES, LINEAR_LEVELS, linearLength, linearMinRadius, RAIL_PURPOSES, RAIL_TYPES, railBundleWidth, ROAD_CATEGORIES, ROAD_LAMPS, ROAD_SURFACES,
   roadWidth, sanitizeRailPatch, sanitizeRoadPatch, SLEEPER_TYPES,
 } from '@/modules/linear/linear';
 import { useCityStore } from '@/stores/cityStore';
@@ -13,6 +13,21 @@ const opts = <T extends string>(list: readonly T[], labels: Record<T, string>): 
 
 /** Ориентир: на магистральных путях обычно не меньше 300 м (не нормативное требование, только подсказка). */
 const RAIL_RADIUS_HINT = 300;
+
+/** Ползунок радиуса скругления: наглядно, с подписью в метрах; у примыканий можно вернуть «общее». */
+function RadiusSlider(props: { label: string; value: number; custom?: boolean; onChange: (v: number) => void; onReset?: () => void }) {
+  return (
+    <label className="block text-[12px] text-ink-300">
+      <span className="flex items-center justify-between">
+        <span>{props.label}{props.onReset && !props.custom ? ' (как общее)' : ''}</span>
+        <span className="flex items-center gap-2 tabular-nums text-ink-100">{props.value === 0 ? 'угловато' : `${props.value.toFixed(1)} м`}
+          {props.onReset && props.custom && <button type="button" className="rounded bg-ink-800 px-1.5 py-0.5 text-[11px] text-ink-300" onClick={props.onReset}>общее</button>}
+        </span>
+      </span>
+      <input type="range" min={0} max={12} step={0.5} value={props.value} className="mt-1 w-full" onChange={(e) => props.onChange(Number(e.target.value))} />
+    </label>
+  );
+}
 
 export function RoadForm({ id }: { id: string }) {
   const t = useT();
@@ -41,9 +56,43 @@ export function RoadForm({ id }: { id: string }) {
       <SelectField label={t.road.level} value={o.level} options={opts(LINEAR_LEVELS, t.road.levels)} onChange={(v) => set({ level: v }, 'Уровень')} />
       <div className="space-y-1.5">
         <CheckField label={t.road.oneWay} checked={o.oneWay} onChange={(v) => set({ oneWay: v }, 'Направление движения')} />
-        <CheckField label={t.road.lighting} checked={o.lighting} onChange={(v) => set({ lighting: v }, 'Освещение')} />
+        <CheckField label={t.road.curb} checked={o.curb && o.level !== 'bridge'} disabled={o.level === 'bridge'} onChange={(v) => set({ curb: v }, 'Бордюр')} />
+        <CheckField label={t.road.lighting} checked={o.lamps !== 'none'} onChange={(v) => set({ lighting: v, lamps: v ? defaultLamps(o.lanes, o.median) : 'none' }, 'Освещение')} />
         <CheckField label={t.road.curved} checked={o.curved} onChange={(v) => set({ curved: v }, 'Кривая')} />
       </div>
+      {o.curb && o.level === 'ground' && (
+        <SelectField label="Окраска бордюра" value={o.curbStyle} options={[{ value: 'plain', label: 'Обычный серый' }, { value: 'striped', label: 'Бело-серый, чередование' }]} onChange={(v) => set({ curbStyle: v }, 'Окраска бордюра')} />
+      )}
+      <CheckField label="Сплошная краевая линия вдоль обочины (1.2.1)" checked={o.edgeLine} onChange={(v) => set({ edgeLine: v }, 'Краевая линия')} />
+      {o.level === 'ground' && (
+        <div className="grid grid-cols-2 gap-3">
+          <NumberField label="Обочина, м" value={o.shoulder} onCommit={(v) => v !== null && set({ shoulder: v }, 'Обочина')} />
+          <SelectField label="Вид отбойника" value={o.guardType} options={[{ value: 'metal', label: 'Металлический (оцинкованный)' }, { value: 'concrete', label: 'Бетонный («джерси»)' }]} onChange={(v) => set({ guardType: v }, 'Вид отбойника')} />
+          <CheckField label="Бетонный барьер на разделительной полосе" checked={o.medianGuard} onChange={(v) => set({ medianGuard: v }, 'Барьер на разделительной полосе')} />
+          <SelectField label="Отбойник у обочины" value={o.guardrail} options={[{ value: 'none', label: 'Нет' }, { value: 'one', label: 'С одной стороны' }, { value: 'both', label: 'С обеих сторон' }]} onChange={(v) => set({ guardrail: v }, 'Отбойник')} />
+        </div>
+      )}
+      {o.level === 'ground' && (
+        <div className="space-y-2 rounded border border-ink-700 p-2">
+          <div className="text-[12px] text-ink-400">Скругление углов на перекрёстках</div>
+          <RadiusSlider label="Общее" value={o.cornerRadius} onChange={(v) => set({ cornerRadius: v }, 'Скругление углов')} />
+          <RadiusSlider label="Примыкание в начале дороги" value={o.cornerStart ?? o.cornerRadius} custom={o.cornerStart !== null} onChange={(v) => set({ cornerStart: v }, 'Скругление в начале')} onReset={() => set({ cornerStart: null }, 'Скругление в начале')} />
+          <RadiusSlider label="Примыкание в конце дороги" value={o.cornerEnd ?? o.cornerRadius} custom={o.cornerEnd !== null} onChange={(v) => set({ cornerEnd: v }, 'Скругление в конце')} onReset={() => set({ cornerEnd: null }, 'Скругление в конце')} />
+          <p className="text-[12px] text-ink-400">0 — угловатый стык, 12 — широкое скругление. Радиус примыкания определяет тот конец дороги, который упирается в другую; для сквозных пересечений берётся общее значение.</p>
+        </div>
+      )}
+      {o.level === 'bridge' && (
+        <div className="space-y-2 rounded border border-ink-700 p-2">
+          <NumberField label="Высота полотна, м (для развязок на разных уровнях)" value={o.deckHeight} onCommit={(v) => v !== null && set({ deckHeight: v }, 'Высота эстакады')} />
+          <CheckField label="Съезд в начале (опускается до земли)" checked={o.rampStart} onChange={(v) => set({ rampStart: v }, 'Съезд в начале')} />
+          <CheckField label="Съезд в конце (опускается до земли)" checked={o.rampEnd} onChange={(v) => set({ rampEnd: v }, 'Съезд в конце')} />
+          <p className="text-[12px] text-ink-400">Для развязки: у ветки, которая присоединяется к другой эстакаде, отключите съезд на этом конце и задайте ту же высоту. Съезд к обычной дороге оставьте включённым.</p>
+        </div>
+      )}
+      {o.lamps !== 'none' && (
+        <SelectField label={t.road.lampsLabel} value={o.lamps} options={ROAD_LAMPS.filter((x) => x !== 'none').map((x) => ({ value: x, label: t.road.lampModes[x as 'one' | 'both' | 'median'] }))} onChange={(v) => set({ lamps: v }, 'Расстановка фонарей')} />
+      )}
+      <p className="text-[12px] text-ink-400">{t.road.roadHint3d}</p>
       <LifecycleSection id={id} />
       <p className="text-[12px] text-ink-400">{t.linearHint}</p>
     </div>

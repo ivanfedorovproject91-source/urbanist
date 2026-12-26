@@ -16,12 +16,16 @@ function ringScreen(s: SignSpec): { mesh: THREE.Mesh; material: THREE.ShaderMate
   for (let y = 0; y < 256; y += 8) g.fillRect(0, y, 1024, 2);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping;
+  // бегущая строка тоже попадает в туман и дымку атмосферы, как и всё остальное
   const material = new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, uNight: NIGHT, uTime: CLOCK },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, uNight: NIGHT, uTime: CLOCK },
+    vertexShader: 'varying vec2 vU;\n#include <fog_pars_vertex>\nvoid main(){ vU = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `uniform sampler2D map; uniform float uNight; uniform float uTime; varying vec2 vU;
+      #include <fog_pars_fragment>
       void main(){ vec4 t = texture2D(map, vec2(vU.x * 2.0 - uTime * 0.12, vU.y)); gl_FragColor = vec4(t.rgb * (0.55 + 0.75 * uNight), 1.0);
         #include <colorspace_fragment>
+        #include <fog_fragment>
       }`,
   });
   const geometry = new THREE.CylinderGeometry(r, r, h, 40, 1, true).rotateX(Math.PI / 2).translate(s.pos[0], s.pos[1], s.pos[2]);
@@ -48,12 +52,21 @@ function glowMaterial(s: SignSpec, anisotropy: number): THREE.ShaderMaterial {
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = anisotropy;
+  // ночное свечение гаснет в тумане так же, как и всё, что в тумане
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: s.light === 'backlight' ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
-    uniforms: { map: { value: map }, uNight: NIGHT },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    transparent: true, depthWrite: false, fog: true, blending: s.light === 'backlight' ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, uNight: NIGHT },
+    vertexShader: 'varying vec2 vU;\n#include <fog_pars_vertex>\nvoid main(){ vU = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `uniform sampler2D map; uniform float uNight; varying vec2 vU;
-      void main(){ vec4 t = texture2D(map, vU); gl_FragColor = ${s.light === 'backlight' ? 'vec4(t.rgb * t.a * uNight, 1.0)' : 'vec4(t.rgb, t.a * uNight)'};
+      #ifdef USE_FOG
+        uniform float fogDensity; varying float vFogDepth;
+      #endif
+      void main(){ vec4 t = texture2D(map, vU);
+        float fogK = 1.0;
+        #ifdef USE_FOG
+          fogK = exp( - fogDensity * vFogDepth );
+        #endif
+        gl_FragColor = ${s.light === 'backlight' ? 'vec4(t.rgb * t.a * uNight * fogK, 1.0)' : 'vec4(t.rgb, t.a * uNight * fogK)'};
         #include <colorspace_fragment>
       }`,
   });
@@ -116,7 +129,8 @@ export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
     if (sign.image) { // рекламный щит: картинка по размеру щита
       const fit = sign.fit ?? [1, 0, 0];
       const url = sign.image === 'donate' ? `${import.meta.env.BASE_URL}ad-donate.jpg` : sign.image;
-      const mkey = `${url.length}:${url.slice(-30)}|${fit.join(',')}`;
+      const aspect = Math.max(0.2, Math.min(5, sign.w / sign.h));
+      const mkey = `${url.length}:${url.slice(-30)}|${fit.join(',')}|${aspect.toFixed(2)}|${sign.cover ? 'c' : 'f'}`;
       let mat = images.get(mkey);
       if (!mat) {
         mat = new THREE.MeshBasicMaterial({ color: sign.image === 'white' ? 0xf4f4f4 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -124,16 +138,19 @@ export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
           new THREE.TextureLoader().load(url, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy; mat!.map = tex; mat!.needsUpdate = true; ANIM.on = true; });
         } else if (sign.image !== 'white') {
           // картинка игрока: рисуем на холсте 16:9 с выбранным масштабом и сдвигом
-          const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576;
+          // холст повторяет пропорции плоскости, поэтому картинка не растягивается: вертикальный баннер — вертикальный холст
+          const cw = aspect >= 1 ? 1024 : Math.max(256, Math.round(1024 * aspect)); const ch = aspect >= 1 ? Math.max(256, Math.round(1024 / aspect)) : 1024;
+          const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
           const g = cv.getContext('2d'); const tex = new THREE.CanvasTexture(cv);
           tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy;
-          if (g) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 576); }
+          if (g) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch); }
           const im = new Image();
           im.onload = () => {
             if (!g) return;
-            const sc = Math.min(1024 / im.width, 576 / im.height) * fit[0]; const w = im.width * sc; const h = im.height * sc;
-            g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 576);
-            g.drawImage(im, (1024 - w) / 2 + fit[1] * 512, (576 - h) / 2 - fit[2] * 288, w, h);
+            const base = sign.cover ? Math.max(cw / im.width, ch / im.height) : Math.min(cw / im.width, ch / im.height);
+            const sc = base * fit[0]; const w = im.width * sc; const h = im.height * sc;
+            g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
+            g.drawImage(im, (cw - w) / 2 + fit[1] * (cw / 2), (ch - h) / 2 - fit[2] * (ch / 2), w, h);
             tex.needsUpdate = true; mat!.map = tex; mat!.needsUpdate = true; ANIM.on = true;
           };
           im.src = url;

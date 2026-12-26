@@ -9,11 +9,11 @@ import { MeshBuilder, type MaterialKey, type P3 } from '../facade/MeshBuilder';
 export interface TreeInstance { species: string; x: number; y: number; z: number; height: number; crown: number; rot: number; tone: number }
 
 /** Надпись на плоскости: центр, поворот (радианы; 0 — смотрит в −Y), размеры в метрах и цвета. */
-export interface SignSpec { text: string; pos: P3; angle: number; w: number; h: number; color: string; bg: string | null; ring?: { r: number; h: number }; image?: string; fit?: [number, number, number]; light?: string; lightColor?: string }
+export interface SignSpec { text: string; pos: P3; angle: number; w: number; h: number; color: string; bg: string | null; ring?: { r: number; h: number }; image?: string; fit?: [number, number, number]; cover?: boolean; light?: string; lightColor?: string }
 
 /** Результат построения объекта: треугольники, тонкие провода (пары точек), места деревьев и надписи. */
 /** Источник света для ночи: позиция, цвет, радиус пятна на земле. */
-export interface LightSpec { air?: boolean; x: number; y: number; z: number; color: number; r: number }
+export interface LightSpec { /** Нет светового пятна на земле (только блик). */ air?: boolean; /** Нет блика, только пятно на земле. */ halo?: boolean; /** Нет пятна на земле. */ pool?: boolean; /** Высота пятна над землёй (по умолчанию 0.09): на мосту поднимается вместе с предметом. */ pz?: number; x: number; y: number; z: number; color: number; r: number }
 export interface FeatureScene { mesh: MeshBuilder; wires: number[]; trees: TreeInstance[]; signs: SignSpec[]; lights: LightSpec[] }
 
 export const newScene = (): FeatureScene => ({ mesh: new MeshBuilder(), wires: [], trees: [], signs: [], lights: [] });
@@ -126,15 +126,15 @@ export class Pen {
   }
 
   /** Картинка на плоскости (рекламный щит): turn = Math.PI разворачивает её на тыльную сторону. */
-  image(cx: number, cy: number, cz: number, w: number, h: number, image: string, turn = 0, fit?: [number, number, number]): void {
-    this.scene.signs.push({ text: '', pos: this.p([cx, cy, cz]), angle: this.angle + turn, w, h, color: '#fff', bg: '#fff', image, fit });
+  image(cx: number, cy: number, cz: number, w: number, h: number, image: string, turn = 0, fit?: [number, number, number], cover = false): void {
+    this.scene.signs.push({ text: '', pos: this.p([cx, cy, cz]), angle: this.angle + turn, w, h, color: '#fff', bg: '#fff', image, fit, cover });
   }
 
   /** Мягкая тень-пятно под предметом. */
   /** Ночной источник света (фонарь): даёт ореол и световое пятно на земле. */
-  light(x: number, y: number, z: number, color: number, r: number): void {
+  light(x: number, y: number, z: number, color: number, r: number, extra: { halo?: boolean; pool?: boolean; air?: boolean } = {}): void {
     const [wx, wy, wz] = this.p([x, y, z]);
-    this.scene.lights.push({ x: wx, y: wy, z: wz, color, r });
+    this.scene.lights.push({ x: wx, y: wy, z: wz, color, r, ...extra });
   }
 
   shadow(cx: number, cy: number, rx: number, ry: number, z = 0.065): void {

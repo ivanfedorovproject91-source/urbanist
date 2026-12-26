@@ -23,7 +23,7 @@ const BUDGET_MS = 12;
 export const HOLE_STENCIL = 1;
 
 interface Shape { parts: Array<{ key: MaterialKey; geometry: THREE.BufferGeometry }>; wires: THREE.BufferGeometry | null; trees: TreeInstance[]; signs: SignMeshes | null; lights: LightSpec[]; users: number }
-interface Item { lt?: { s: LightSpec[]; x: number; y: number; a: number }; key: string; group: THREE.Group | null; trees: TreeInstance[]; extra: THREE.BufferGeometry[]; x: number; y: number; radius: number; size: number }
+interface Item { lt?: { s: LightSpec[]; x: number; y: number; a: number; dz?: number }; key: string; group: THREE.Group | null; trees: TreeInstance[]; extra: THREE.BufferGeometry[]; x: number; y: number; radius: number; size: number }
 
 export interface Focus3D { x: number; y: number; distance: number }
 
@@ -71,7 +71,7 @@ export class FeatureLayer3D {
   lightsVersion = 0;
   allLights(): LightSpec[] { const out: LightSpec[] = []; for (const it of this.items.values()) {
       const t = it.lt; if (!t) continue; const c = Math.cos(t.a); const sn = Math.sin(t.a);
-      for (const l of t.s) out.push({ ...l, x: t.x + l.x * c - l.y * sn, y: t.y + l.x * sn + l.y * c });
+      for (const l of t.s) out.push({ ...l, x: t.x + l.x * c - l.y * sn, y: t.y + l.x * sn + l.y * c, z: l.z + (t.dz ?? 0), pz: (l.pz ?? 0.09) + (t.dz ?? 0) });
     }
     return out; }
   private queue = new Set<string>();
@@ -95,6 +95,8 @@ export class FeatureLayer3D {
   private treeFocus: Focus3D | null = null;
   private treesDirty = true;
   private unsubscribe: () => void;
+  /** Высота эстакад: точечные предметы (машины, знаки, фонари) встают на полотно моста. */
+  decks: import('@/modules/linear/elevation').DeckIndex | null = null;
   onChange: () => void = () => {};
 
   constructor(private model: CityModel, private anisotropy: number) {
@@ -110,6 +112,8 @@ export class FeatureLayer3D {
     this.unsubscribe = model.subscribe((e) => {
       if (e.type !== 'changed') this.rebuildAll();
       else {
+        // изменилась дорога — предметы на мосту поднимаются или опускаются вместе с полотном
+        if (this.decks && e.ids.some((id) => this.model.get(id)?.kind === 'road')) this.relift();
         for (const id of e.ids) {
           const o = this.model.get(id);
           if (!o || o.kind !== 'feature' || !this.model.isVisible(o)) { this.remove(id); this.queue.delete(id); }
@@ -255,7 +259,7 @@ export class FeatureLayer3D {
   }
 
   private key(o: FeatureObject): string {
-    const params = `${o.type}|${o.variant}|${o.length}|${o.width}|${o.height}|${o.color}|${o.accent}|${o.roof}|${o.blank}|${o.sign}|${o.adImage.length}:${o.adImage.slice(-24)}:${o.adZoom},${o.adX},${o.adY}|${o.signLight}|${o.signLightColor}|${o.density}|${o.tiers}|${o.seed % 12}`;
+    const params = `${o.type}|${o.variant}|${o.length}|${o.width}|${o.height}|${o.color}|${o.accent}|${o.roof}|${o.blank}|${o.sign}|${o.adImage.length}:${o.adImage.slice(-24)}:${o.adZoom},${o.adX},${o.adY}|${[o.adImage2, o.adImage3, o.adImage4].map((s) => `${s.length}:${s.slice(-16)}`).join(',')}|${o.adFits}|${o.caption}|${o.menu}|${o.street}|${o.houseNo}|${o.plate}|${o.banner}|${o.spacing}|${o.beach}|${o.signLight}|${o.signLightColor}|${o.density}|${o.tiers}|${o.seed % 12}`;
     // точечные предметы с одинаковыми параметрами делят геометрию
     return shapeOf(o) === 'point' && o.type !== 'tree' ? params : `${o.id}|${params}|${o.spacing}|${o.density}|${o.beach}|${o.tiers}|${o.curved}|${o.seed}|${o.points.map((p) => `${p.x},${p.y}`).join(';')}`;
   }
@@ -289,7 +293,7 @@ export class FeatureLayer3D {
       for (const p of shape.parts) {
         const baseMat = this.materials.get(p.key);
         const tab = specOf(o.type).tab as string;
-        const dark = !(['residential', 'public', 'trade'].includes(tab)) || (o.type.startsWith('zone') && !o.variant.endsWith('-live'));
+        const dark = !(['residential', 'public', 'trade'].includes(tab)) || (/^(zone|ref)/.test(o.type) && !o.variant.endsWith('-live'));
         const mesh = new THREE.Mesh(p.geometry, dark ? this.noGlow(baseMat) : baseMat);
         if (p.key === 'shadow') mesh.renderOrder = 1;
         group.add(mesh);
@@ -311,10 +315,10 @@ export class FeatureLayer3D {
     }
     const shape = this.shapes.get(key)!;
     const point = shapeOf(o) === 'point';
-    item.group!.position.set(origin.x, origin.y, 0);
+    item.group!.position.set(origin.x, origin.y, point ? (this.decks?.at(origin.x, origin.y) ?? 0) : 0);
     item.group!.rotation.set(0, 0, point ? (o.rotation * Math.PI) / 180 : 0);
     if (shape.lights.length > 0 || item.lt) {
-      item.lt = shape.lights.length > 0 ? { s: shape.lights, x: origin.x, y: origin.y, a: item.group!.rotation.z } : undefined;
+      item.lt = shape.lights.length > 0 ? { s: shape.lights, x: origin.x, y: origin.y, a: item.group!.rotation.z, dz: item.group!.position.z } : undefined;
       this.lightsVersion++;
     }
     if (isForest) this.jobs.set(o.id, forestTreesJob(this.model, o));
@@ -363,6 +367,17 @@ export class FeatureLayer3D {
       shape.wires?.dispose();
       shape.signs?.dispose();
       this.shapes.delete(it.key);
+    }
+  }
+
+  /** Пересчитывает высоту точечных предметов после правки дорог. */
+  private relift(): void {
+    if (!this.decks) return;
+    for (const [id, it] of this.items) {
+      const o = this.model.get(id);
+      if (!o || o.kind !== 'feature' || shapeOf(o) !== 'point' || !it.group) continue;
+      const z = this.decks.at(o.points[0].x, o.points[0].y) ?? 0;
+      if (it.group.position.z !== z) { it.group.position.z = z; if (it.lt) it.lt.dz = z; this.lightsVersion++; }
     }
   }
 

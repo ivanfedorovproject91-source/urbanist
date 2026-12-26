@@ -15,6 +15,7 @@ import { buildingResidents, DEFAULT_POPULATION } from '@/modules/city/stats';
 import { specOf } from '@/modules/features/catalog';
 import { featureArea, featureLength, shapeOf } from '@/modules/features/feature';
 import { linearLength } from '@/modules/linear/linear';
+import { assessQuality, type Quality } from './quality';
 import type { BuildingObject, CityObject } from '@/types/objects';
 import type { Vec2 } from '@/types/project';
 
@@ -52,7 +53,11 @@ export interface Achievement { id: AchievementId; name: string; hint: string; do
 
 export interface CityScore {
   score: number;
-  parts: { volume: number; buildings: number; roads: number; rail: number; green: number; structures: number; zones: number; bonus: number };
+  parts: { volume: number; buildings: number; roads: number; rail: number; green: number; structures: number; zones: number; bonus: number; /** Поправка на насыщение и качество города (обычно отрицательная). */ balance: number };
+  /** Качество города: инфраструктура, услуги, разнообразие, зелень и насыщение однотипной застройкой. */
+  quality: Quality;
+  /** Баллы до поправки на качество. */
+  rawScore: number;
   metrics: { volume: number; population: number; buildings: number; roadKm: number; railKm: number; maxHeight: number; greenPoints: number; objects: number };
   achievements: Achievement[];
   /** Что сейчас «упёрлось в потолок» и не приносит баллов, пока не появится больше зданий. */
@@ -227,12 +232,19 @@ export function scoreCity(all: CityObject[], year: number = new Date().getFullYe
   const subtotal = base + roadPoints + railPoints + greenPoints + structurePoints + zonePoints;
   const bonus = subtotal * achievements.filter((a) => a.done).length * RULES.bonusPerAchievement;
 
+  const rawScore = Math.round(subtotal + bonus);
+  const quality = assessQuality({ buildings: standingBuildings, objects, population, publicCount, roadKm, greenPoints, buildingBase: base });
+  const score = Math.round(rawScore * quality.saturation * quality.value);
+  const parts = {
+    volume: Math.round(volumePoints), buildings: Math.round(buildingPoints), roads: Math.round(roadPoints), rail: Math.round(railPoints),
+    green: Math.round(greenPoints), structures: Math.round(structurePoints), zones: Math.round(zonePoints), bonus: Math.round(bonus), balance: 0,
+  };
+  parts.balance = score - (parts.volume + parts.buildings + parts.roads + parts.rail + parts.green + parts.structures + parts.zones + parts.bonus);
   return {
-    score: Math.round(subtotal + bonus),
-    parts: {
-      volume: Math.round(volumePoints), buildings: Math.round(buildingPoints), roads: Math.round(roadPoints), rail: Math.round(railPoints),
-      green: Math.round(greenPoints), structures: Math.round(structurePoints), zones: Math.round(zonePoints), bonus: Math.round(bonus),
-    },
+    score,
+    rawScore,
+    quality,
+    parts,
     metrics: {
       volume: Math.round(volume), population, buildings: standingBuildings.length, roadKm: round1(roadKm), railKm: round1(railKm),
       maxHeight: round1(maxHeight), greenPoints: Math.round(greenPoints), objects: objects.length,

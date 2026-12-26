@@ -8,7 +8,7 @@ export type AuthPayload =
 
 export type Platform = 'telegram' | 'vk' | 'web';
 
-export const SORTS = ['score', 'week', 'population', 'height', 'green'] as const;
+export const SORTS = ['score', 'week', 'population', 'height', 'green', 'likes'] as const;
 export type SortKey = (typeof SORTS)[number];
 
 export interface LeaderRow {
@@ -17,7 +17,15 @@ export interface LeaderRow {
   cityName: string;
   playerName: string;
   platform: Platform;
+  /** Итоговый рейтинг: баллы города с учётом качества × множитель лайков. */
   score: number;
+  /** Баллы города без лайков и сколько лайков у города. */
+  baseScore: number;
+  likes: number;
+  /** Сколько раз игроки открывали город в рейтинге. */
+  views: number;
+  /** Качество города в процентах (0 — город ещё не пересчитан по новым правилам). */
+  quality: number;
   /** Прирост баллов за текущую неделю. */
   weekGain: number;
   population: number;
@@ -74,6 +82,11 @@ export interface MyCity {
 }
 
 export interface MeResponse {
+  /** Премиум: до какой даты и текст, который задаёт администратор. */
+  premiumUntil?: string;
+  premiumText?: string;
+  /** Города, которым я поставил лайк. */
+  liked?: string[];
   name: string;
   premium?: boolean;
   cities: MyCity[];

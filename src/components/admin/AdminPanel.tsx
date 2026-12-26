@@ -105,6 +105,7 @@ function Cities() {
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по городу или игроку" className="min-w-0 flex-1 rounded bg-ink-800 px-2 py-1.5 text-[13px]" />
         {(['all', 'suspicious', 'hidden'] as const).map((k) => <button key={k} className={`${btn} ${only === k ? 'border-yellow-500 text-yellow-300' : ''}`} onClick={() => setOnly(k)}>{k === 'all' ? 'Все' : k === 'suspicious' ? 'Подозрительные' : 'Скрытые'}</button>)}
+        <button className={btn} disabled={busy} onClick={() => { void (async () => { let left = 1; let total = 0; while (left > 0) { const r = await adminCall<{ done: number; failed: number; left: number }>('rescore'); total += r.done; left = r.left; if (r.done + r.failed === 0) break; } window.alert(`Пересчитано городов: ${total}`); reload(); })(); }}>Пересчитать рейтинг по новым правилам</button>
         <button className={btn} disabled={busy} onClick={() => { if (window.confirm('Скрыть всех подозрительных (небоскрёбы при малом числе построек)?')) void adminCall('hideSuspicious').then(reload); }}>Скрыть подозрительных</button>
       </div>
       <ul className="mt-3 divide-y divide-ink-700">
@@ -188,6 +189,8 @@ function Ads() {
 function News() {
   const { data, error, reload } = useData<{ title: string; items: NewsItem[] }>('newsList');
   const [title, setTitle] = useState('');
+  const [premium, setPremium] = useState('');
+  useEffect(() => { void adminCall<{ premiumText: string }>('settingsGet').then((s) => setPremium(s.premiumText)).catch(() => undefined); }, []);
   const [edit, setEdit] = useState<{ id: string; title: string; body: string; image: string | undefined; pinned: boolean } | null>(null);
   const [msg, setMsg] = useState('');
   useEffect(() => { if (data) setTitle(data.title); }, [data]);
@@ -204,6 +207,11 @@ function News() {
       <div className="flex items-center gap-2">
         <input value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} className="min-w-0 flex-1 rounded bg-ink-800 px-2 py-1.5 text-[13px]" aria-label="Название блока" />
         <button className={btn} onClick={() => void adminCall('settingsSet', { newsTitle: title }).then(reload)}>Сохранить название блока</button>
+      </div>
+      <div className="space-y-1 rounded border border-yellow-600/40 p-2">
+        <div className="text-[12px] text-yellow-300">Текст для премиум-игроков (показывается в профиле)</div>
+        <textarea value={premium} rows={3} maxLength={400} onChange={(e) => setPremium(e.target.value)} className="w-full rounded bg-ink-800 px-2 py-1.5 text-[13px]" aria-label="Текст премиума" />
+        <button className={btn} onClick={() => void adminCall('settingsSet', { premiumText: premium }).then(reload)}>Сохранить текст премиума</button>
       </div>
       <button className={btn} onClick={() => setEdit({ id: '', title: '', body: '', image: undefined, pinned: false })}>+ Новая новость</button>
       {edit && (

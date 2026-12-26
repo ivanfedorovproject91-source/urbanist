@@ -394,6 +394,8 @@ export function createFacadeMaterials(anisotropy: number): FacadeMaterials {
     cobble: () => ground('cobble', 2.5),
     // разметка всегда поверх фактурных покрытий
     paint: () => lambert(null, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    // разметка на дороге (зебра, стоп-линии, знаки на «лежачем»): смещение сильнее, чем у покрытий дорог, поэтому не мигает при вращении камеры
+    decal: () => lambert(null, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 }),
     rust: () => lambert(texture(SURFACE_TEXTURES.rust(), true), { side: THREE.DoubleSide }),
     concrete: () => lambert(texture(SURFACE_TEXTURES.concrete(), true), { side: THREE.DoubleSide }),
     chainlink: () => lambert(texture(SURFACE_TEXTURES.chainlink(), true), { alphaTest: 0.3, side: THREE.DoubleSide }),

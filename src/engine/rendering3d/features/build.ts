@@ -28,6 +28,11 @@ import * as street from './street';
 import { duga } from './duga';
 import { dachaPlot, izba } from './village';
 import * as zone from './zone';
+import * as gear from './roadgear';
+import * as fuel from './fuel';
+import * as kiosk from './kiosk';
+import * as refHouses from './refHouses';
+import { specOf } from '@/modules/features/catalog';
 
 type PointBuilder = (pen: Pen, o: FeatureObject) => void;
 type LineBuilder = (pen: Pen, o: FeatureObject, axis: Vec2[]) => void;
@@ -56,6 +61,14 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   moscowCity,
   rt64,
   monument,
+  trafficLight: gear.trafficLight,
+  speedBump: gear.speedBump,
+  crosswalk: gear.crosswalk,
+  townSign: gear.townSign,
+  roadBoard: gear.roadBoard,
+  refBlock9: refHouses.refBlock9,
+  refStalin3: refHouses.refStalin3,
+  refStripe10: refHouses.refStripe10,
   schoolH,
   kgPavilion,
   well: obj2.well, manhole: obj2.manhole, gate: obj2.gate, house16: obj2.house16,
@@ -77,6 +90,8 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   fastfood: commerce.fastfood,
   service: commerce.service,
   gasStation: commerce.gasStation,
+  gasStationPro: fuel.gasStationPro,
+  shawarmaTent: kiosk.shawarmaTent,
   icePalace: sport.icePalace,
   yardField: sport.yardField,
   stadium: sport.stadium,
@@ -155,11 +170,11 @@ export function buildFeature(o: FeatureObject): FeatureScene {
       try { POINT[o.type]?.(pen, o); } catch (e) { console.error('Не удалось построить объект', o.type, o.variant, e); }
     }
     // у достопримечательностей и новых объектов нет «фонарей» у земли и световых пятен вокруг
-    if (['moscowCity', 'stalinTower', 'ostankino', 'whiteHouse', 'rt64', 'monument', 'schoolH', 'kgPavilion', 'newYearTree', 'billboard'].includes(o.type) || o.variant === 'shawarma') {
+    if (['moscowCity', 'stalinTower', 'ostankino', 'whiteHouse', 'rt64', 'monument', 'schoolH', 'kgPavilion', 'newYearTree', 'billboard', 'trafficLight', 'townSign', 'roadBoard'].includes(o.type) || o.variant === 'shawarma') {
       scene.lights = scene.lights.filter((l) => l.z > 6 || l.r < 1);
       for (const l of scene.lights) l.air = true;
     }
-    if (o.signLight && o.type !== 'moscowCity') for (const s of scene.signs) { s.light = o.signLight; s.lightColor = o.signLightColor; }
+    if (o.signLight && o.type !== 'moscowCity' && !specOf(o.type).ledSign) for (const s of scene.signs) { s.light = o.signLight; s.lightColor = o.signLightColor; }
     return scene;
   }
   const axis = featureAxis(o).map((p) => ({ x: p.x - origin.x, y: p.y - origin.y }));

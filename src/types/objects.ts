@@ -44,6 +44,15 @@ export interface BuildingObject extends Lifecycle {
   blankWalls?: WallSide[];
   /** Отдельно убранные окна: «стена:ось:этаж». */
   blankCells?: string[];
+  /** Адресная табличка: улица, номер, сторона (front, back, left, right, none — без таблички). Нет — значения по умолчанию. */
+  street?: string;
+  houseNo?: string;
+  plate?: string;
+  /** Подсветка на крыше высотного дома: режим (2–6, нет — выключена), цвет, скорость и яркость. */
+  fx?: number;
+  fxColor?: string;
+  fxSpeed?: number;
+  fxInt?: number;
   sections: number;
   entrances: number;
   /** Число жителей вручную; null — расчёт по площади и плотности заселения. */
@@ -82,6 +91,29 @@ export interface RoadObject extends Lifecycle {
   surface: RoadSurface;
   oneWay: boolean;
   lighting: boolean;
+  /** Бордюр вдоль проезжей части (у старых дорог выключен). */
+  curb: boolean;
+  /** Фонарные столбы вдоль дороги: нет, с одной стороны, с обеих, по осевой (на разделительной полосе). */
+  lamps: RoadLamps;
+  /** Окраска бордюра: обычный или бело-серый чередующийся. */
+  curbStyle: 'plain' | 'striped';
+  /** Сплошная краевая линия 1.2.1 вдоль обочины. */
+  edgeLine: boolean;
+  /** Обочина, м (0 — нет). */
+  shoulder: number;
+  /** Металлический отбойник по краям дороги (за обочиной). */
+  guardrail: 'none' | 'one' | 'both';
+  /** Мост и эстакада: высота полотна над землёй, м, и наличие съездов на концах. */
+  /** Скругление углов на перекрёстках, м (общее) и отдельно для примыкания в начале и в конце дороги (null — общее). */
+  cornerRadius: number;
+  cornerStart: number | null;
+  cornerEnd: number | null;
+  /** Вид отбойника у края дороги и бетонный отбойник на разделительной полосе. */
+  guardType: 'metal' | 'concrete';
+  medianGuard: boolean;
+  deckHeight: number;
+  rampStart: boolean;
+  rampEnd: boolean;
   level: LinearLevel;
   yearBuilt: number | null;
   createdAt: string;
@@ -89,6 +121,8 @@ export interface RoadObject extends Lifecycle {
   rev: number;
   deletedAt: string | null;
 }
+
+export type RoadLamps = 'none' | 'one' | 'both' | 'median';
 
 export type RailPurpose = 'main' | 'station' | 'siding' | 'industrial' | 'yard' | 'depot';
 export type Electrification = 'none' | 'dc3000' | 'ac25000';
@@ -201,6 +235,13 @@ export interface FeatureObject extends Lifecycle {
   signLightColor: string;
   /** Картинка игрока на тыльной стороне рекламного щита (JPEG, data-URL). */
   adImage: string;
+  /** Ещё три картинки игрока (палатка с шаурмой: торцы, задняя стенка, нижние панели), их положение и подпись, меню. */
+  adImage2: string;
+  adImage3: string;
+  adImage4: string;
+  adFits: string;
+  caption: string;
+  menu: string;
   adZoom: number;
   adX: number;
   adY: number;
@@ -208,6 +249,13 @@ export interface FeatureObject extends Lifecycle {
   roof: string;
   /** Глухие стены: перечень сторон через запятую. */
   blank: string;
+  /** Адресная табличка: название улицы и номер дома. */
+  street: string;
+  houseNo: string;
+  /** Сторона дома с адресной табличкой: front, back, left, right или none (без таблички). */
+  plate: string;
+  /** Стороны дома, на которых висит баннер с картинкой игрока (через запятую). */
+  banner: string;
   seed: number;
   createdAt: string;
   updatedAt: string;

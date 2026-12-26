@@ -112,6 +112,7 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
   const inventory = usePlayStore((s) => s.inventoryOpen);
   const [toast, setToast] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const [hudHidden, setHudHidden] = useState(false);
   const [info, setInfo] = useState('');
   const touch = useMemo(isTouch, []);
   const store = usePlayStore;
@@ -179,14 +180,23 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
       {toast && <div className="pointer-events-none absolute left-1/2 top-[26%] max-w-[90%] -translate-x-1/2 rounded bg-black/70 px-3 py-1.5 text-center text-white">{toast}</div>}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-1" style={{ paddingBottom: 'var(--app-inset-bottom)' }}>
-        <div className="rounded bg-black/40 px-2 py-0.5 text-[12px] text-white">{heldName}</div>
-        <div className="pointer-events-auto flex gap-0.5 rounded-lg border border-white/20 bg-black/50 p-1">
-          {hotbar.slice(0, HOTBAR_SIZE).map((id, i) => (
-            <button key={i} aria-label={blockById(id)?.name} onClick={() => store.getState().setSlot(i)} className={`relative flex h-11 w-11 items-center justify-center rounded border-2 ${i === slot ? 'border-white bg-white/20' : 'border-transparent'}`} style={{ minHeight: 0 }}>
-              <Icon id={id} size={34} />
-              <span className="absolute left-0.5 top-0 text-[9px] text-white/70">{i + 1}</span>
-            </button>
-          ))}
+        {!hudHidden && <div className="rounded bg-black/40 px-2 py-0.5 text-[12px] text-white">{heldName}</div>}
+        <div className="flex items-end gap-1">
+          {!hudHidden && (
+            <div className="pointer-events-auto flex gap-0.5 rounded-lg border border-white/20 bg-black/50 p-1">
+              {hotbar.slice(0, HOTBAR_SIZE).map((id, i) => (
+                <button key={i} aria-label={blockById(id)?.name} onClick={() => store.getState().setSlot(i)} className={`relative flex h-11 w-11 items-center justify-center rounded border-2 ${i === slot ? 'border-white bg-white/20' : 'border-transparent'}`} style={{ minHeight: 0 }}>
+                  <Icon id={id} size={34} />
+                  <span className="absolute left-0.5 top-0 text-[9px] text-white/70">{i + 1}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            className={`pointer-events-auto flex h-6 w-6 items-center justify-center rounded text-[11px] text-white ${glass}`} style={{ minHeight: 0, minWidth: 0 }}
+            aria-label={hudHidden ? 'Показать панель блоков' : 'Скрыть панель блоков'} title={hudHidden ? 'Показать панель блоков' : 'Скрыть панель блоков'}
+            onClick={() => setHudHidden((v) => !v)}
+          >{hudHidden ? '▴' : '▾'}</button>
         </div>
       </div>
 
