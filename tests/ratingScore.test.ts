@@ -41,7 +41,7 @@ describe('баллы города', () => {
 
   it('длинная дорога без зданий упирается в потолок, одинаковые дороги считаются один раз', () => {
     const long = scoreCity([road('r1', 100)]);
-    expect(long.parts.roads).toBe(40);
+    expect(long.parts.roads).toBe(80);
     expect(long.capped).toContain('roads');
     expect(scoreCity([road('r1', 1), road('r2', 1)]).parts.roads).toBe(scoreCity([road('r1', 1)]).parts.roads);
   });
@@ -50,7 +50,7 @@ describe('баллы города', () => {
     const preset = getFeaturePreset('ft:tree:birch') ?? getFeaturePreset('ft:tree:linden')!;
     const trees = Array.from({ length: 1000 }, (_, i) => createFeature({ projectId: 'p1', preset, points: [{ x: i * 10, y: 500 }], id: `t${i}` }));
     const s = scoreCity(trees);
-    expect(s.parts.green).toBe(100);
+    expect(s.parts.green).toBe(300);
     expect(s.capped).toContain('green');
   });
 

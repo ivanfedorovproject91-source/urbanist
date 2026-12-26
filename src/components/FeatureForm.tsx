@@ -36,6 +36,8 @@ export function FeatureForm({ id }: { id: string }) {
         <div className="space-y-3 rounded border border-ink-700 p-2">
           <div className="text-[12px] text-ink-400">Вывеска и меню</div>
           <TextField label="Подпись под названием" value={o.caption} onCommit={(v) => set({ caption: v }, 'Подпись палатки')} />
+          <TextField label="Надпись над левым окном" value={o.welcome} onCommit={(v) => set({ welcome: v }, 'Надпись палатки')} />
+          <TextField label="Надпись над окном выдачи" value={o.bye} onCommit={(v) => set({ bye: v }, 'Надпись палатки')} />
           <label className="block text-[12px] text-ink-400">Меню: по строке на блюдо, цена после тире («Шаурма — 220»)
             <textarea className="mt-1 w-full rounded bg-ink-800 px-2 py-1.5 text-[13px]" rows={7} maxLength={900} defaultValue={o.menu} key={o.id + o.menu.length} onBlur={(e) => set({ menu: e.target.value }, 'Меню палатки')} />
           </label>

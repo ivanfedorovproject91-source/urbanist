@@ -7,7 +7,7 @@ import { centerline, linearLength } from '@/modules/linear/linear';
 import type { BuildingObject, CityObject } from '@/types/objects';
 
 /** Версия правил подсчёта: города, посчитанные по прежним правилам, пересчитываются администратором. */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 export const QUALITY = {
   /** Здания до этой отметки приносят баллы полностью, дальше — вдвое и вчетверо меньше. */
@@ -16,7 +16,7 @@ export const QUALITY = {
   accessDistance: 40,
   /** Нужно общественных зданий на жителей и метров дорог на здание. */
   peoplePerService: 1800, roadPerBuilding: 14,
-  floor: 0.25,
+  floor: 0.15,
   /** Малые города оцениваются мягче: качество вступает в силу с 40 зданий. */
   lenientUntil: 40,
   likesMax: 0.6, likesScale: 10,

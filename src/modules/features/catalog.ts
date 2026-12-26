@@ -20,6 +20,8 @@ export interface FeatureParams {
   adImage4: string;
   adFits: string;
   caption: string;
+  welcome: string;
+  bye: string;
   menu: string;
   street: string;
   houseNo: string;
@@ -88,7 +90,7 @@ export interface FeatureSpec {
   banner?: boolean;
 }
 
-const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '', sign: '', accent: '', roof: '', blank: '', signLight: '', signLightColor: '', adImage: '', adImage2: '', adImage3: '', adImage4: '', adFits: '', caption: '', menu: '', street: '', houseNo: '', plate: 'front', banner: '', adZoom: 1, adX: 0, adY: 0 };
+const P: FeatureParams = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: '', sign: '', accent: '', roof: '', blank: '', signLight: '', signLightColor: '', adImage: '', adImage2: '', adImage3: '', adImage4: '', adFits: '', caption: '', welcome: '', bye: '', menu: '', street: '', houseNo: '', plate: 'front', banner: '', adZoom: 1, adX: 0, adY: 0 };
 const f = (label: string, min: number, max: number): NumField => ({ label, min, max });
 const height = (min: number, max: number, label = 'Высота, м'): NumField => f(label, min, max);
 
@@ -685,7 +687,7 @@ export const FEATURE_SPECS = {
       { id: 'classic', name: 'Палатка с шаурмой: арочный навес, окно выдачи, меню' },
       { id: 'small', name: 'Палатка с шаурмой: малая', set: { length: 4.8, width: 2.8, height: 2.5 } },
     ],
-    defaults: { length: 7.2, width: 3.6, height: 2.6, sign: 'ШАУРМА', caption: 'БУРГЕРЫ · СВЕЖАЯ ВЫПЕЧКА · НАПИТКИ', menu: 'Шаурма свиная — 220\nШаурма куриная — 170\nЛюля-кебаб — 180\nГиро — 150\nХачапури — 70\nСамса — 70\nХот-дог — 80\nГамбургер — 80\nЧай — 30\nКофе — 35' },
+    defaults: { length: 7.2, width: 3.6, height: 2.6, sign: 'ШАУРМА', welcome: 'Добро пожаловать!', bye: 'Приятного аппетита!', caption: 'БУРГЕРЫ · СВЕЖАЯ ВЫПЕЧКА · НАПИТКИ', menu: 'Шаурма свиная — 220\nШаурма куриная — 170\nЛюля-кебаб — 180\nГиро — 150\nХачапури — 70\nСамса — 70\nХот-дог — 80\nГамбургер — 80\nЧай — 30\nКофе — 35' },
     fields: { length: f('Длина, м', 3.6, 14), width: f('Ширина, м', 2.4, 6), height: height(2.2, 3.6, 'Высота стен, м') },
     signLabel: 'Название на вывеске',
     hasColor: true,

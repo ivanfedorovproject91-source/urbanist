@@ -123,11 +123,12 @@ export function gasStationPro(p: Pen, o: FeatureObject): void {
   b.box(0, 0, 0, bl, bd, bh, wall, 'panel', 3);
   const bf = face(b, 'front', bl, bd).q;
   panel(bf, -bl / 2 + 0.3, bl / 2 - 0.3, 0.3, bh - 0.95, 0.03, DARKC);
-  panel(bf, -bl / 2 + 0.4, bl / 2 - 0.4, 0.4, bh - 1.0, 0.05, 0x2e3438);
+  panel(bf, -bl / 2 + 0.4, bl / 2 - 0.4, 0.4, bh - 1.0, 0.05, 0x55707f);
   panel(bf, -0.9, 0.9, 0.0, 2.35, 0.09, 0x30383e);
-  panel(bf, -0.8, 0.8, 0.05, 2.25, 0.12, 0x2e3438);
+  panel(bf, -0.8, 0.8, 0.05, 2.25, 0.12, 0x55707f);
   slab(bf, -bl / 2 - 0.3, bl / 2 + 0.3, bh - 0.9, bh + 0.1, 0.7, accent);                 // фриз и козырёк над входом
   slab(bf, -bl / 2 - 0.3, bl / 2 + 0.3, bh + 0.1, bh + 0.2, 0.75, 0x8f9497);
+  for (let x = -bl / 2 + 0.4; x <= bl / 2 - 0.4; x += 1.6) panel(bf, x - 0.04, x + 0.04, 0.4, bh - 1.0, 0.13, 0xd9dcda);
   bf.sign(0, -0.72, bh - 0.4, Math.min(bl - 1, 7), 0.56, name === 'АЗС' ? 'МАГАЗИН · КАФЕ' : `${name} · МАГАЗИН`, inkOn(accent));
   for (const s of [-1, 1]) bf.box(s * (bl / 2 - 1.2), -0.2, 0, 0.9, 0.5, 1.6, 0x2b3238);   // зона торговых автоматов
   bf.box(bl / 2 - 1.4, -0.12, 0.0, 0.7, 0.4, 1.9, 0x39424a); bf.sign(bl / 2 - 1.4, -0.33, 1.6, 0.6, 0.3, 'ATM', '#ffffff', '#1d4f9e');

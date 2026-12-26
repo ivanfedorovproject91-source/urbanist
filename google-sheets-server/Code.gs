@@ -402,7 +402,7 @@ var UrbanistServer = (() => {
   var cleanBlankCells = (v) => Array.isArray(v) ? [...new Set(v.filter((c) => typeof c === "string" && CELL.test(c)))].slice(0, MAX_BLANK_CELLS) : [];
 
   // src/modules/features/catalog.ts
-  var P = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: "", sign: "", accent: "", roof: "", blank: "", signLight: "", signLightColor: "", adImage: "", adImage2: "", adImage3: "", adImage4: "", adFits: "", caption: "", menu: "", street: "", houseNo: "", plate: "front", banner: "", adZoom: 1, adX: 0, adY: 0 };
+  var P = { length: 4, width: 4, height: 3, spacing: 10, density: 0.5, beach: 0, tiers: 1, curved: false, color: "", sign: "", accent: "", roof: "", blank: "", signLight: "", signLightColor: "", adImage: "", adImage2: "", adImage3: "", adImage4: "", adFits: "", caption: "", welcome: "", bye: "", menu: "", street: "", houseNo: "", plate: "front", banner: "", adZoom: 1, adX: 0, adY: 0 };
   var f = (label, min, max) => ({ label, min, max });
   var height = (min, max, label = "Высота, м") => f(label, min, max);
   var spec2 = (s2) => {
@@ -1322,7 +1322,7 @@ var UrbanistServer = (() => {
         { id: "classic", name: "Палатка с шаурмой: арочный навес, окно выдачи, меню" },
         { id: "small", name: "Палатка с шаурмой: малая", set: { length: 4.8, width: 2.8, height: 2.5 } }
       ],
-      defaults: { length: 7.2, width: 3.6, height: 2.6, sign: "ШАУРМА", caption: "БУРГЕРЫ · СВЕЖАЯ ВЫПЕЧКА · НАПИТКИ", menu: "Шаурма свиная — 220\nШаурма куриная — 170\nЛюля-кебаб — 180\nГиро — 150\nХачапури — 70\nСамса — 70\nХот-дог — 80\nГамбургер — 80\nЧай — 30\nКофе — 35" },
+      defaults: { length: 7.2, width: 3.6, height: 2.6, sign: "ШАУРМА", welcome: "Добро пожаловать!", bye: "Приятного аппетита!", caption: "БУРГЕРЫ · СВЕЖАЯ ВЫПЕЧКА · НАПИТКИ", menu: "Шаурма свиная — 220\nШаурма куриная — 170\nЛюля-кебаб — 180\nГиро — 150\nХачапури — 70\nСамса — 70\nХот-дог — 80\nГамбургер — 80\nЧай — 30\nКофе — 35" },
       fields: { length: f("Длина, м", 3.6, 14), width: f("Ширина, м", 2.4, 6), height: height(2.2, 3.6, "Высота стен, м") },
       signLabel: "Название на вывеске",
       hasColor: true,
@@ -1658,6 +1658,8 @@ var UrbanistServer = (() => {
       adImage3: cleanAd(raw.adImage3),
       adImage4: cleanAd(raw.adImage4),
       adFits: cleanFits(raw.adFits),
+      welcome: typeof raw.welcome === "string" ? cleanSign(raw.welcome).slice(0, 40) : base.welcome,
+      bye: typeof raw.bye === "string" ? cleanSign(raw.bye).slice(0, 40) : base.bye,
       caption: typeof raw.caption === "string" ? cleanSign(raw.caption).slice(0, 60) : base.caption,
       menu: typeof raw.menu === "string" ? cleanMenu(raw.menu) : base.menu,
       adZoom: clampNum(raw.adZoom, 0.2, 5, 1),
@@ -2121,7 +2123,7 @@ var UrbanistServer = (() => {
   }
 
   // src/modules/rating/quality.ts
-  var RULES_VERSION = 2;
+  var RULES_VERSION = 3;
   var QUALITY = {
     /** Здания до этой отметки приносят баллы полностью, дальше — вдвое и вчетверо меньше. */
     saturationFull: 200,
@@ -2131,7 +2133,7 @@ var UrbanistServer = (() => {
     /** Нужно общественных зданий на жителей и метров дорог на здание. */
     peoplePerService: 1800,
     roadPerBuilding: 14,
-    floor: 0.25,
+    floor: 0.15,
     /** Малые города оцениваются мягче: качество вступает в силу с 40 зданий. */
     lenientUntil: 40,
     likesMax: 0.6,
@@ -2219,22 +2221,22 @@ var UrbanistServer = (() => {
   var RULES = {
     /** 1 балл за столько кубометров застройки. */
     m3PerPoint: 100,
-    pointsPerBuilding: 5,
+    pointsPerBuilding: 8,
     /** Пределы одного здания, учитываемые в объёме: площадь пятна, м², и высота этажа, м. */
     maxFootprint: 2e4,
     maxFloorHeight: 6,
     maxHeight: 600,
-    roadPointsPerKm: 20,
-    railPointsPerKm: 40,
+    roadPointsPerKm: 40,
+    railPointsPerKm: 60,
     /** Без зданий засчитывается столько километров дорог и путей, дальше — по километру на каждые 10 зданий. */
     freeRoadKm: 2,
     freeRailKm: 1,
     buildingsPerKm: 10,
     /** Озеленение и сооружения: не больше доли от очков застройки плюс стартовый запас. */
-    greenShare: 0.25,
-    greenFree: 100,
-    structuresShare: 0.25,
-    structuresFree: 100,
+    greenShare: 1,
+    greenFree: 300,
+    structuresShare: 0.6,
+    structuresFree: 300,
     districtPoints: 100,
     districtMinBuildings: 5,
     enterprisePoints: 150,
@@ -2295,25 +2297,39 @@ var UrbanistServer = (() => {
   var standing = (o, year2) => o.deletedAt === null && (o.yearDemolished === null || o.yearDemolished > year2);
   var round1 = (v) => Math.round(v * 10) / 10;
   function scoreCity(all, year2 = (/* @__PURE__ */ new Date()).getFullYear()) {
+    var _a, _b, _c;
     const objects = all.filter((o) => standing(o, year2));
     const buildings = objects.filter((o) => o.kind === "building").sort((a, b) => b.floors * b.floorHeight - a.floors * a.floorHeight || (a.id < b.id ? -1 : 1));
     const taken = new Footprints();
     let volume = 0;
     let counted = 0;
+    let weighted = 0;
+    let scored = 0;
     let population = 0;
     let maxHeight = 0;
     let residential = 0;
     let publicCount = 0;
     let industrial = 0;
     const standingBuildings = [];
+    const copies = /* @__PURE__ */ new Map();
+    let towers = 0;
+    const freeTowers = Math.max(3, buildings.length * 0.05);
     for (const b of buildings) {
       const share = taken.freeShare(b);
       if (share < 0.25) continue;
       taken.add(b);
       const area = Math.min(RULES.maxFootprint, b.length * b.width);
       const height2 = Math.min(RULES.maxHeight, b.floors * Math.min(RULES.maxFloorHeight, b.floorHeight));
-      volume += area * height2 * share;
+      const key = `${(_a = b.templateId) != null ? _a : b.category}|${b.floors}|${Math.round(b.length)}|${Math.round(b.width)}`;
+      const k = ((_b = copies.get(key)) != null ? _b : 0) + 1;
+      copies.set(key, k);
+      let worth = k <= 20 ? 1 : Math.max(0.15, Math.sqrt(20 / k));
+      if (b.floors > 16 && ++towers > freeTowers) worth *= 0.2;
+      const v = area * height2;
+      volume += v * share;
+      scored += (v <= 15e3 ? v : 15e3 + (v - 15e3) * 0.15) * share * worth;
       counted += share;
+      weighted += share * worth;
       maxHeight = Math.max(maxHeight, Math.min(RULES.maxHeight, b.floors * b.floorHeight));
       population += Math.round(buildingResidents({ ...b, length: area, width: 1, residents: null }, DEFAULT_POPULATION) * share);
       if (b.category === "residential") residential++;
@@ -2321,8 +2337,8 @@ var UrbanistServer = (() => {
       else if (b.category === "industrial") industrial++;
       standingBuildings.push(b);
     }
-    const volumePoints = volume / RULES.m3PerPoint;
-    const buildingPoints = counted * RULES.pointsPerBuilding;
+    const volumePoints = scored / RULES.m3PerPoint;
+    const buildingPoints = weighted * RULES.pointsPerBuilding;
     const base = volumePoints + buildingPoints;
     const seen = /* @__PURE__ */ new Set();
     const once = (key) => seen.has(key) ? false : (seen.add(key), true);
@@ -2335,6 +2351,7 @@ var UrbanistServer = (() => {
     let railKm = 0;
     let green = 0;
     let structures = 0;
+    const perType = /* @__PURE__ */ new Map();
     const districts = [];
     const enterprises = [];
     for (const o of objects) {
@@ -2348,10 +2365,13 @@ var UrbanistServer = (() => {
         const shape = shapeOf(o);
         if (!once(`f:${o.type}:${axisKey(o.points)}`)) continue;
         const layer = specOf(o.type).layer;
+        const nth = ((_c = perType.get(o.type)) != null ? _c : 0) + 1;
+        perType.set(o.type, nth);
         let pts;
         if (shape === "point") pts = layer === "commerce" ? 25 : layer === "structures" ? 10 : layer === "yards" ? 2 : 1;
         else if (shape === "line") pts = Math.min(5e3, featureLength(o)) / 100 * (layer === "nature" ? 3 : 1);
         else pts = Math.min(1e5, featureArea(o)) / 1e3 * (layer === "nature" ? 3 : 2);
+        if (nth > 30) pts *= Math.sqrt(30 / nth);
         if (layer === "nature" || layer === "yards") green += pts;
         else structures += pts;
       }
@@ -2402,7 +2422,12 @@ var UrbanistServer = (() => {
     ];
     const subtotal = base + roadPoints + railPoints + greenPoints + structurePoints + zonePoints;
     const bonus = subtotal * achievements.filter((a) => a.done).length * RULES.bonusPerAchievement;
-    const rawScore = Math.round(subtotal + bonus);
+    const kinds = new Set(standingBuildings.map((b) => {
+      var _a2;
+      return (_a2 = b.templateId) != null ? _a2 : b.category;
+    })).size;
+    const variety = Math.min(20, Math.max(0, kinds - 1)) * 30 + Math.min(60, perType.size) * 15;
+    const rawScore = Math.round(subtotal + bonus + variety);
     const quality = assessQuality({ buildings: standingBuildings, objects, population, publicCount, roadKm, greenPoints, buildingBase: base });
     const score = Math.round(rawScore * quality.saturation * quality.value);
     const parts = {
@@ -2413,7 +2438,7 @@ var UrbanistServer = (() => {
       green: Math.round(greenPoints),
       structures: Math.round(structurePoints),
       zones: Math.round(zonePoints),
-      bonus: Math.round(bonus),
+      bonus: Math.round(bonus + variety),
       balance: 0
     };
     parts.balance = score - (parts.volume + parts.buildings + parts.roads + parts.rail + parts.green + parts.structures + parts.zones + parts.bonus);

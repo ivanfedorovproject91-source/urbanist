@@ -44,7 +44,7 @@ function menuBoard(q: Pen, o: FeatureObject, cx: number, w: number, z0: number, 
     const m = ln.match(/^(.*?)\s*[—–-]\s*([\d][\d\s.,–-]*)$/);
     const name = (m ? m[1] : ln).trim(); const price = m ? m[2].trim() : '';
     const zc = z0 + h - 0.06 - rowH * (i + 0.5);
-    q.sign(cx - w * 0.14, -0.132, zc, w * (price ? 0.64 : 0.9), rowH * 0.8, name, '#f3f1ea', '#16191c');
+    q.sign(price ? cx - w * 0.14 : cx, -0.132, zc, w * (price ? 0.64 : 0.9), rowH * 0.8, name, '#f3f1ea', '#16191c');
     if (price) q.sign(cx + w * 0.38, -0.132, zc, w * 0.2, rowH * 0.8, price, '#ffd23f', '#16191c');
   });
 }
@@ -68,7 +68,10 @@ export function shawarmaTent(p0: Pen, o: FeatureObject): void {
   const frame = 0xf4f4f1;
   for (const [c, w] of [[dispC, dispW], [serveC, serveW]] as Array<[number, number]>) {
     panel(front, c - w / 2 - 0.05, c + w / 2 + 0.05, winZ0 - 0.05, winZ1 + 0.05, 0.03, frame);
-    panel(front, c - w / 2, c + w / 2, winZ0, winZ1, 0.05, 0x0f1215);
+    panel(front, c - w / 2, c + w / 2, winZ0, winZ1, 0.05, 0x55707f);
+    panel(front, c - w / 2, c + w / 2, winZ0, winZ0 + (winZ1 - winZ0) * 0.45, 0.052, 0x435a68);
+    for (const u of [0.12, 0.2, 0.68]) { const x = c - w / 2 + w * u; const bw = u === 0.2 ? w * 0.025 : w * 0.06; front.quad([x, -0.054, winZ0], [x + bw, -0.054, winZ0], [x + bw + 0.45, -0.054, winZ1], [x + 0.45, -0.054, winZ1], 0x7f9aa8); }
+    for (const x of [c - w / 2, c, c + w / 2]) panel(front, x - 0.025, x + 0.025, winZ0, winZ1, 0.06, 0xd9dcda);
   }
   // витрина: вертел с шаурмой и тёплая подсветка
   const sx = dispC - dispW * 0.18;
@@ -84,13 +87,12 @@ export function shawarmaTent(p0: Pen, o: FeatureObject): void {
   // меню над окном выдачи
   menuBoard(front, o, serveC, serveW - 0.1, winZ1 - 1.15, 1.1);
   panel(front, dispC - dispW / 2, dispC + dispW / 2, winZ1 + 0.06, H - 0.04, 0.04, 0x0f1114);
-  front.sign(dispC, -0.05, H - 0.27, dispW - 0.2, 0.3, 'Добро пожаловать!', '#f0c75e', '#0f1114');
+  front.sign(dispC, -0.05, H - 0.27, dispW - 0.2, 0.3, o.welcome, '#f0c75e', '#0f1114');
   panel(front, serveC - serveW / 2, serveC + serveW / 2, winZ1 + 0.06, H - 0.04, 0.04, 0x0f1114);
-  front.sign(serveC, -0.05, H - 0.27, serveW - 0.2, 0.3, 'Приятного аппетита!', '#f0c75e', '#0f1114');
+  front.sign(serveC, -0.05, H - 0.27, serveW - 0.2, 0.3, o.bye, '#f0c75e', '#0f1114');
   // простенок с дверцей и огоньком «Открыто»
   const midC = (dispC + dispW / 2 + serveC - serveW / 2) / 2;
   panel(front, midC - 0.18, midC + 0.18, 0.05, H - 0.6, 0.05, shade(wall, -0.12));
-  front.sign(midC, -0.07, H - 0.95, 0.34, 0.18, 'ОТКРЫТО', '#7cf08c', '#0f1114');
 
   // ---- торцы и задняя стенка: картинки игрока или пламя
   const ends = [p.at(-L / 2, 0, -90), p.at(L / 2, 0, 90)];

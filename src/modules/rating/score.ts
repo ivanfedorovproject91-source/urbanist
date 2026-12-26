@@ -24,22 +24,22 @@ export const SCORE_VERSION = 1;
 export const RULES = {
   /** 1 балл за столько кубометров застройки. */
   m3PerPoint: 100,
-  pointsPerBuilding: 5,
+  pointsPerBuilding: 8,
   /** Пределы одного здания, учитываемые в объёме: площадь пятна, м², и высота этажа, м. */
   maxFootprint: 20_000,
   maxFloorHeight: 6,
   maxHeight: 600,
-  roadPointsPerKm: 20,
-  railPointsPerKm: 40,
+  roadPointsPerKm: 40,
+  railPointsPerKm: 60,
   /** Без зданий засчитывается столько километров дорог и путей, дальше — по километру на каждые 10 зданий. */
   freeRoadKm: 2,
   freeRailKm: 1,
   buildingsPerKm: 10,
   /** Озеленение и сооружения: не больше доли от очков застройки плюс стартовый запас. */
-  greenShare: 0.25,
-  greenFree: 100,
-  structuresShare: 0.25,
-  structuresFree: 100,
+  greenShare: 1,
+  greenFree: 300,
+  structuresShare: 0.6,
+  structuresFree: 300,
   districtPoints: 100,
   districtMinBuildings: 5,
   enterprisePoints: 150,
@@ -129,21 +129,35 @@ export function scoreCity(all: CityObject[], year: number = new Date().getFullYe
 
   const taken = new Footprints();
   let volume = 0;
-  let counted = 0; // «полные здания» с учётом перекрытий
+  let counted = 0;
+  let weighted = 0;
+  let scored = 0; // «полные здания» с учётом перекрытий
   let population = 0;
   let maxHeight = 0;
   let residential = 0;
   let publicCount = 0;
   let industrial = 0;
   const standingBuildings: BuildingObject[] = [];
+  // против спама: копии одного дома и лишние высотки приносят всё меньше, объём одного здания ограничен
+  const copies = new Map<string, number>();
+  let towers = 0;
+  const freeTowers = Math.max(3, buildings.length * 0.05);
   for (const b of buildings) {
     const share = taken.freeShare(b);
     if (share < 0.25) continue; // здание почти целиком внутри другого
     taken.add(b);
     const area = Math.min(RULES.maxFootprint, b.length * b.width);
     const height = Math.min(RULES.maxHeight, b.floors * Math.min(RULES.maxFloorHeight, b.floorHeight));
-    volume += area * height * share;
+    const key = `${b.templateId ?? b.category}|${b.floors}|${Math.round(b.length)}|${Math.round(b.width)}`;
+    const k = (copies.get(key) ?? 0) + 1;
+    copies.set(key, k);
+    let worth = k <= 20 ? 1 : Math.max(0.15, Math.sqrt(20 / k));
+    if (b.floors > 16 && ++towers > freeTowers) worth *= 0.2;
+    const v = area * height;
+    volume += v * share;
+    scored += (v <= 15000 ? v : 15000 + (v - 15000) * 0.15) * share * worth;
     counted += share;
+    weighted += share * worth;
     maxHeight = Math.max(maxHeight, Math.min(RULES.maxHeight, b.floors * b.floorHeight));
     // население — по стандартным настройкам: параметры паспорта и ручное число жителей на рейтинг не влияют
     population += Math.round(buildingResidents({ ...b, length: area, width: 1, residents: null }, DEFAULT_POPULATION) * share);
@@ -153,8 +167,8 @@ export function scoreCity(all: CityObject[], year: number = new Date().getFullYe
     standingBuildings.push(b);
   }
 
-  const volumePoints = volume / RULES.m3PerPoint;
-  const buildingPoints = counted * RULES.pointsPerBuilding;
+  const volumePoints = scored / RULES.m3PerPoint;
+  const buildingPoints = weighted * RULES.pointsPerBuilding;
   const base = volumePoints + buildingPoints;
 
   // дороги и пути: одинаковые оси засчитываются один раз
@@ -169,6 +183,7 @@ export function scoreCity(all: CityObject[], year: number = new Date().getFullYe
   let railKm = 0;
   let green = 0;
   let structures = 0;
+  const perType = new Map<string, number>();
   const districts: Vec2[][] = [];
   const enterprises: Vec2[][] = [];
   for (const o of objects) {
@@ -182,10 +197,13 @@ export function scoreCity(all: CityObject[], year: number = new Date().getFullYe
       const shape = shapeOf(o);
       if (!once(`f:${o.type}:${axisKey(o.points)}`)) continue;
       const layer = specOf(o.type).layer;
+      const nth = (perType.get(o.type) ?? 0) + 1;
+      perType.set(o.type, nth);
       let pts: number;
       if (shape === 'point') pts = layer === 'commerce' ? 25 : layer === 'structures' ? 10 : layer === 'yards' ? 2 : 1;
       else if (shape === 'line') pts = (Math.min(5000, featureLength(o)) / 100) * (layer === 'nature' ? 3 : 1);
       else pts = (Math.min(100_000, featureArea(o)) / 1000) * (layer === 'nature' ? 3 : 2);
+      if (nth > 30) pts *= Math.sqrt(30 / nth);
       if (layer === 'nature' || layer === 'yards') green += pts; else structures += pts;
     }
   }
@@ -232,12 +250,15 @@ export function scoreCity(all: CityObject[], year: number = new Date().getFullYe
   const subtotal = base + roadPoints + railPoints + greenPoints + structurePoints + zonePoints;
   const bonus = subtotal * achievements.filter((a) => a.done).length * RULES.bonusPerAchievement;
 
-  const rawScore = Math.round(subtotal + bonus);
+  // за разнообразие: разные типы домов и объектов
+  const kinds = new Set(standingBuildings.map((b) => b.templateId ?? b.category)).size;
+  const variety = Math.min(20, Math.max(0, kinds - 1)) * 30 + Math.min(60, perType.size) * 15;
+  const rawScore = Math.round(subtotal + bonus + variety);
   const quality = assessQuality({ buildings: standingBuildings, objects, population, publicCount, roadKm, greenPoints, buildingBase: base });
   const score = Math.round(rawScore * quality.saturation * quality.value);
   const parts = {
     volume: Math.round(volumePoints), buildings: Math.round(buildingPoints), roads: Math.round(roadPoints), rail: Math.round(railPoints),
-    green: Math.round(greenPoints), structures: Math.round(structurePoints), zones: Math.round(zonePoints), bonus: Math.round(bonus), balance: 0,
+    green: Math.round(greenPoints), structures: Math.round(structurePoints), zones: Math.round(zonePoints), bonus: Math.round(bonus + variety), balance: 0,
   };
   parts.balance = score - (parts.volume + parts.buildings + parts.roads + parts.rail + parts.green + parts.structures + parts.zones + parts.bonus);
   return {

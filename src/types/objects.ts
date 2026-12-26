@@ -241,6 +241,9 @@ export interface FeatureObject extends Lifecycle {
   adImage4: string;
   adFits: string;
   caption: string;
+  /** надписи над окнами палатки */
+  welcome: string;
+  bye: string;
   menu: string;
   adZoom: number;
   adX: number;

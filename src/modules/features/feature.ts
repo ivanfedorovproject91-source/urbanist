@@ -91,6 +91,8 @@ export function sanitizeFeaturePatch(o: FeatureObject, p: Partial<FeatureObject>
   if (out.adImage !== undefined) out.adImage = cleanAd(out.adImage);
   for (const k of ['adImage2', 'adImage3', 'adImage4'] as const) if (out[k] !== undefined) out[k] = cleanAd(out[k]);
   if (out.adFits !== undefined) out.adFits = cleanFits(out.adFits);
+  if (out.welcome !== undefined) out.welcome = cleanSign(out.welcome).slice(0, 40);
+  if (out.bye !== undefined) out.bye = cleanSign(out.bye).slice(0, 40);
   if (out.caption !== undefined) out.caption = cleanSign(out.caption).slice(0, 60);
   if (out.menu !== undefined) out.menu = cleanMenu(out.menu);
   if (out.adZoom !== undefined) out.adZoom = clampNum(out.adZoom, 0.2, 5, 1);
@@ -244,6 +246,8 @@ export function parseFeature(raw: unknown, projectId: string): FeatureObject | n
     adImage: cleanAd(raw.adImage),
     adImage2: cleanAd(raw.adImage2), adImage3: cleanAd(raw.adImage3), adImage4: cleanAd(raw.adImage4),
     adFits: cleanFits(raw.adFits),
+    welcome: typeof raw.welcome === 'string' ? cleanSign(raw.welcome).slice(0, 40) : base.welcome,
+    bye: typeof raw.bye === 'string' ? cleanSign(raw.bye).slice(0, 40) : base.bye,
     caption: typeof raw.caption === 'string' ? cleanSign(raw.caption).slice(0, 60) : base.caption,
     menu: typeof raw.menu === 'string' ? cleanMenu(raw.menu) : base.menu,
     adZoom: clampNum(raw.adZoom, 0.2, 5, 1),
