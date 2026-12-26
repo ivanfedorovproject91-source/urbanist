@@ -85,10 +85,6 @@ export function crosswalk(p: Pen, o: FeatureObject): void {
     const x = -L / 2 + pitch * (i + 0.5);
     p.quad([x - sw / 2, -W / 2, z], [x + sw / 2, -W / 2, z], [x + sw / 2, W / 2, z], [x - sw / 2, W / 2, z], WHITE, 'decal');
   }
-  // стоп-линии 1.12 перед переходом на полосах каждого направления (правая половина проезда)
-  const off = W / 2 + (raised ? 2.2 : 1.7);
-  p.quad([0.1, -off - 0.2, 0.1], [L / 2, -off - 0.2, 0.1], [L / 2, -off + 0.2, 0.1], [0.1, -off + 0.2, 0.1], WHITE, 'decal');
-  p.quad([-L / 2, off - 0.2, 0.1], [-0.1, off - 0.2, 0.1], [-0.1, off + 0.2, 0.1], [-L / 2, off + 0.2, 0.1], WHITE, 'decal');
   if (o.variant === 'signed') {
     const base = { ...o, variant: 'crossing', height: 2.6 } as FeatureObject;
     roadSign(p.at(-L / 2 - 1.4, -W / 2 - 0.9, 0), base);

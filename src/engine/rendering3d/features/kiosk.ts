@@ -37,15 +37,15 @@ function picPanel(q: Pen, o: FeatureObject, slot: number, cx: number, w: number,
 function menuBoard(q: Pen, o: FeatureObject, cx: number, w: number, z0: number, h: number): void {
   const lines = o.menu.split('\n').filter(Boolean).slice(0, 14);
   if (lines.length === 0) return;
-  panel(q, cx - w / 2, cx + w / 2, z0, z0 + h, 0.05, 0x0d0f11);
-  panel(q, cx - w / 2 + 0.03, cx + w / 2 - 0.03, z0 + 0.03, z0 + h - 0.03, 0.055, 0x16191c);
+  panel(q, cx - w / 2, cx + w / 2, z0, z0 + h, 0.12, 0x0d0f11);
+  panel(q, cx - w / 2 + 0.03, cx + w / 2 - 0.03, z0 + 0.03, z0 + h - 0.03, 0.125, 0x16191c);
   const rowH = Math.min(0.17, (h - 0.1) / lines.length);
   lines.forEach((ln, i) => {
     const m = ln.match(/^(.*?)\s*[—–-]\s*([\d][\d\s.,–-]*)$/);
     const name = (m ? m[1] : ln).trim(); const price = m ? m[2].trim() : '';
     const zc = z0 + h - 0.06 - rowH * (i + 0.5);
-    q.sign(cx - w * 0.14, -0.062, zc, w * (price ? 0.64 : 0.9), rowH * 0.8, name, '#f3f1ea', '#16191c');
-    if (price) q.sign(cx + w * 0.38, -0.062, zc, w * 0.2, rowH * 0.8, price, '#ffd23f', '#16191c');
+    q.sign(cx - w * 0.14, -0.132, zc, w * (price ? 0.64 : 0.9), rowH * 0.8, name, '#f3f1ea', '#16191c');
+    if (price) q.sign(cx + w * 0.38, -0.132, zc, w * 0.2, rowH * 0.8, price, '#ffd23f', '#16191c');
   });
 }
 
@@ -69,7 +69,6 @@ export function shawarmaTent(p0: Pen, o: FeatureObject): void {
   for (const [c, w] of [[dispC, dispW], [serveC, serveW]] as Array<[number, number]>) {
     panel(front, c - w / 2 - 0.05, c + w / 2 + 0.05, winZ0 - 0.05, winZ1 + 0.05, 0.03, frame);
     panel(front, c - w / 2, c + w / 2, winZ0, winZ1, 0.05, 0x0f1215);
-    glazing(front, c - w / 2, c + w / 2, winZ0, winZ1, 0.08, 1.4, 'shopfront');
   }
   // витрина: вертел с шаурмой и тёплая подсветка
   const sx = dispC - dispW * 0.18;

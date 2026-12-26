@@ -254,7 +254,7 @@ export class FeatureLayer3D {
     for (const it of this.items.values()) {
       if (!it.group) continue;
       const d = Math.max(0, Math.hypot(it.x - this.focus.x, it.y - this.focus.y) - it.radius) + this.focus.distance;
-      it.group.visible = d < Math.max(1800, it.size * 300);
+      it.group.visible = d < Math.max(2600, it.size * 450);
     }
   }
 

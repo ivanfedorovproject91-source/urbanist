@@ -630,11 +630,6 @@ function flatRect(p: Pen, x0: number, y0: number, x1: number, y1: number, z: num
   p.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], color, 'paint');
 }
 
-function arrow(p: Pen, x: number, y: number, dir: number, z: number): void {
-  flatRect(p, x - dir * 1.3, y - 0.1, x + dir * 0.4, y + 0.1, z, 0xe8e8e0);
-  p.tri([x + dir * 0.4, y - 0.45, z], [x + dir * 1.4, y, z], [x + dir * 0.4, y + 0.45, z], 0xe8e8e0, 'paint');
-}
-
 export function gasStation(p: Pen, o: FeatureObject): void {
   const L = o.length; const W = o.width; const H = o.height;
   const accent = colorOr(o.accent, 0x14724d);
@@ -649,7 +644,6 @@ export function gasStation(p: Pen, o: FeatureObject): void {
     const a = s * (L / 2 - ramp - 0.6); const b = s * (L / 2 - 0.4);
     const x0 = Math.min(a, b); const x1 = Math.max(a, b);
     p.quad([x0 - 1.6, front - 0.25, 0.07], [x1 + 1.6, front - 0.25, 0.07], [x1, inner, 0.07], [x0, inner, 0.07], 0x54575b, 'asphalt', { u0: 0, v0: 0, u1: ramp / 9, v1: verge / 9 });
-    arrow(p, (x0 + x1) / 2, inner - verge / 2 + 0.6, -1, 0.12);
   }
   // газон с бордюром между въездами
   const gx = L / 2 - ramp - 0.6;

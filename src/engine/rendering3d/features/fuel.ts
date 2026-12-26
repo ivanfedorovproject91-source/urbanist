@@ -5,7 +5,7 @@
  */
 import type { FeatureObject } from '@/types/objects';
 import { hexColor, shade } from '../facade/MeshBuilder';
-import { atlasPanel, face, glazing, inkOn, panel, railing, roof, signWidth, slab } from './arch';
+import { atlasPanel, face, inkOn, panel, railing, roof, signWidth, slab } from './arch';
 import type { Pen } from './kit';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -123,9 +123,9 @@ export function gasStationPro(p: Pen, o: FeatureObject): void {
   b.box(0, 0, 0, bl, bd, bh, wall, 'panel', 3);
   const bf = face(b, 'front', bl, bd).q;
   panel(bf, -bl / 2 + 0.3, bl / 2 - 0.3, 0.3, bh - 0.95, 0.03, DARKC);
-  glazing(bf, -bl / 2 + 0.4, bl / 2 - 0.4, 0.4, bh - 1.0, 0.05, 1.6, 'shopfront');
+  panel(bf, -bl / 2 + 0.4, bl / 2 - 0.4, 0.4, bh - 1.0, 0.05, 0x2e3438);
   panel(bf, -0.9, 0.9, 0.0, 2.35, 0.09, 0x30383e);
-  glazing(bf, -0.8, 0.8, 0.05, 2.25, 0.12, 1.5, 'shopfront');
+  panel(bf, -0.8, 0.8, 0.05, 2.25, 0.12, 0x2e3438);
   slab(bf, -bl / 2 - 0.3, bl / 2 + 0.3, bh - 0.9, bh + 0.1, 0.7, accent);                 // фриз и козырёк над входом
   slab(bf, -bl / 2 - 0.3, bl / 2 + 0.3, bh + 0.1, bh + 0.2, 0.75, 0x8f9497);
   bf.sign(0, -0.72, bh - 0.4, Math.min(bl - 1, 7), 0.56, name === 'АЗС' ? 'МАГАЗИН · КАФЕ' : `${name} · МАГАЗИН`, inkOn(accent));
@@ -166,12 +166,6 @@ export function gasStationPro(p: Pen, o: FeatureObject): void {
     p.tube([x, y, 0], [x, y, 8.5], 0.11, 0.07, 0x7a8286, 8, true, 'metal');
     p.beam([x, y, 8.4], [x + 1.2, y, 8.55], 0.08, 0x7a8286); p.box(x + 1.3, y, 8.4, 0.7, 0.26, 0.14, 0xf0efe9);
     p.light(x + 1.3, y, 8.3, 0xffe6b0, 7);
-  }
-  // разметка: стрелки въезда и выезда, стоп-линия перед дорогой
-  for (const s of [-1, 1]) {
-    const ax = s * (L / 2 - ramp / 2 - 0.3);
-    p.quad([ax - 0.1, inner - verge / 2 - 1.2, 0.1], [ax + 0.1, inner - verge / 2 - 1.2, 0.1], [ax + 0.1, inner - verge / 2 + 0.6, 0.1], [ax - 0.1, inner - verge / 2 + 0.6, 0.1], 0xe8e8e0, 'decal');
-    p.tri([ax - 0.45, inner - verge / 2 - 1.2, 0.1], [ax + 0.45, inner - verge / 2 - 1.2, 0.1], [ax, inner - verge / 2 - 2.2, 0.1], 0xe8e8e0, 'decal');
   }
   railing(p, [-L / 2, W / 2, 0], [L / 2, W / 2, 0], 0.9, 0x7a8286, 2.5);
   p.shadow(0, 0, L / 2 + 1, W / 2 + 1, 0.055);

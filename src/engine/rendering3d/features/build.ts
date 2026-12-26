@@ -175,6 +175,8 @@ export function buildFeature(o: FeatureObject): FeatureScene {
       for (const l of scene.lights) l.air = true;
     }
     if (o.signLight && o.type !== 'moscowCity' && !specOf(o.type).ledSign) for (const s of scene.signs) { s.light = o.signLight; s.lightColor = o.signLightColor; }
+    // шаурма и АЗС: без фонарей и самосветящихся надписей
+    if (['shawarmaTent', 'gasStation', 'gasStationPro'].includes(o.type)) { scene.lights = []; for (const s of scene.signs) s.dim = true; }
     return scene;
   }
   const axis = featureAxis(o).map((p) => ({ x: p.x - origin.x, y: p.y - origin.y }));

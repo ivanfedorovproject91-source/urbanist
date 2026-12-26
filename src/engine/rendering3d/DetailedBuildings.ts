@@ -7,9 +7,9 @@ import { createFacadeMaterials, type FacadeMaterials } from './facade/textures';
 import type { MaterialKey } from './facade/MeshBuilder';
 
 /** Предел подробных зданий и вершин: остальные здания остаются простыми объёмами. */
-const DESKTOP_LIMITS = { buildings: 400, vertices: 4_500_000 };
+const DESKTOP_LIMITS = { buildings: 600, vertices: 6_000_000 };
 /** На телефонах и планшетах (в том числе в Telegram) пределы ниже. */
-const TOUCH_LIMITS = { buildings: 150, vertices: 1_600_000 };
+const TOUCH_LIMITS = { buildings: 200, vertices: 2_000_000 };
 const limits = (): typeof DESKTOP_LIMITS =>
   typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? TOUCH_LIMITS : DESKTOP_LIMITS;
 /** Дальше этого расстояния камеры окна неразличимы — подробности не строятся. */
@@ -55,7 +55,7 @@ export class DetailedBuildings {
     if (!f) return;
     const wanted: Array<[number, string]> = [];
     if (f.distance <= DETAIL_DISTANCE) {
-      const radius = Math.max(350, f.distance * 2.4);
+      const radius = Math.max(600, f.distance * 3.5);
       for (const o of this.model.visibleKind('building') as BuildingObject[]) {
         const d = Math.hypot(o.center.x - f.x, o.center.y - f.y) - Math.max(o.length, o.width) / 2;
         if (d <= radius) wanted.push([d, o.id]);

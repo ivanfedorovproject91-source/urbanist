@@ -115,14 +115,23 @@ export interface SignMeshes { meshes: THREE.Mesh[]; dispose: () => void }
 
 export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
   const meshes: THREE.Mesh[] = [];
-  const cache = new Map<string, THREE.MeshBasicMaterial>();
+  const cache = new Map<string, THREE.MeshBasicMaterial | THREE.MeshLambertMaterial>();
   const geometries: THREE.BufferGeometry[] = [];
   const glows: THREE.ShaderMaterial[] = [];
-  const images = new Map<string, THREE.MeshBasicMaterial>();
+  const images = new Map<string, THREE.MeshBasicMaterial | THREE.MeshLambertMaterial>();
+  let dim = false;
+  // dim: освещаемый материал, ночью надпись темнеет вместе со стеной
+  const add = (m: THREE.Mesh): void => {
+    const b = m.material;
+    m.userData.src = b;
+    if (dim && b instanceof THREE.MeshBasicMaterial) m.material = new THREE.MeshLambertMaterial({ map: b.map, color: b.color, transparent: b.transparent, alphaTest: b.alphaTest, depthWrite: b.depthWrite, side: b.side, polygonOffset: b.polygonOffset, polygonOffsetFactor: b.polygonOffsetFactor, polygonOffsetUnits: b.polygonOffsetUnits });
+    meshes.push(m);
+  };
   for (const sign of signs) {
+    dim = !!sign.dim;
     if (sign.ring) {
       const screen = ringScreen(sign);
-      glows.push(screen.material); geometries.push(screen.geometry); meshes.push(screen.mesh);
+      glows.push(screen.material); geometries.push(screen.geometry); add(screen.mesh);
       continue;
     }
     
@@ -131,7 +140,7 @@ export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
       const url = sign.image === 'donate' ? `${import.meta.env.BASE_URL}ad-donate.jpg` : sign.image;
       const aspect = Math.max(0.2, Math.min(5, sign.w / sign.h));
       const mkey = `${url.length}:${url.slice(-30)}|${fit.join(',')}|${aspect.toFixed(2)}|${sign.cover ? 'c' : 'f'}`;
-      let mat = images.get(mkey);
+      let mat = images.get(mkey) as THREE.MeshBasicMaterial | undefined;
       if (!mat) {
         mat = new THREE.MeshBasicMaterial({ color: sign.image === 'white' ? 0xf4f4f4 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
         if (sign.image === 'donate') {
@@ -151,14 +160,14 @@ export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
             const sc = base * fit[0]; const w = im.width * sc; const h = im.height * sc;
             g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
             g.drawImage(im, (cw - w) / 2 + fit[1] * (cw / 2), (ch - h) / 2 - fit[2] * (ch / 2), w, h);
-            tex.needsUpdate = true; mat!.map = tex; mat!.needsUpdate = true; ANIM.on = true;
+            tex.needsUpdate = true; mat!.map = tex; mat!.needsUpdate = true; for (const m of meshes) { const l = m.material; if (l instanceof THREE.MeshLambertMaterial && m.userData.src === mat) { l.map = tex; l.needsUpdate = true; } } ANIM.on = true;
           };
           im.src = url;
         }
         images.set(mkey, mat);
       }
       const g = new THREE.PlaneGeometry(sign.w, sign.h).rotateX(Math.PI / 2).rotateZ(sign.angle).translate(sign.pos[0], sign.pos[1], sign.pos[2]);
-      geometries.push(g); meshes.push(new THREE.Mesh(g, mat));
+      geometries.push(g); add(new THREE.Mesh(g, mat));
       continue;
     }
     const s = sign;
@@ -179,13 +188,13 @@ export function buildSigns(signs: SignSpec[], anisotropy: number): SignMeshes {
     geometry.rotateZ(s.angle);
     geometry.translate(s.pos[0], s.pos[1], s.pos[2]);
     geometries.push(geometry);
-    meshes.push(new THREE.Mesh(geometry, material));
+    add(new THREE.Mesh(geometry, material));
     if (s.light) {
       const glow = glowMaterial(s, anisotropy);
       const front = geometry.clone().translate(Math.sin(s.angle) * 0.02, -Math.cos(s.angle) * 0.02, 0);
       glows.push(glow);
       geometries.push(front);
-      meshes.push(new THREE.Mesh(front, glow));
+      add(new THREE.Mesh(front, glow));
     }
   }
   return {

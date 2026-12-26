@@ -69,11 +69,11 @@ class GlowLayer {
     const m = new THREE.Matrix4(); const c = new THREE.Color();
     list.forEach((l, i) => {
       const big = l.r > 18;
-      c.set(l.color); const k = big ? 0.5 : 1;
+      c.set(l.color); const dim = (l as { k?: number }).k ?? 1; const k = (big ? 0.5 : 1) * dim;
       const ex = l as { air?: boolean; halo?: boolean; pool?: boolean; pz?: number };
       pos.set([l.x, l.y, l.z], i * 3); col.set([c.r * k, c.g * k, c.b * k], i * 3); size[i] = ex.halo === false ? 0 : l.r < 1 ? 1.1 : big ? 1.8 : Math.min(5.5, Math.max(1.3, l.r * 0.3));
       const k2 = ex.air || ex.pool === false ? 0 : big ? 2.0 : 2.6;
-      m.makeScale(l.r * k2, l.r * k2, 1).setPosition(l.x, l.y, ex.pz ?? 0.09); pm.setMatrixAt(i, m); pm.setColorAt(i, c.clone().multiplyScalar(big ? 0.1 : (c.r + c.g + c.b) / 3 > 0.88 ? 0.4 : 1));
+      m.makeScale(l.r * k2, l.r * k2, 1).setPosition(l.x, l.y, ex.pz ?? 0.09); pm.setMatrixAt(i, m); pm.setColorAt(i, c.clone().multiplyScalar(big ? 0.1 : (c.r + c.g + c.b) / 3 > 0.88 ? 0.4 : dim));
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('size', new THREE.BufferAttribute(size, 1));

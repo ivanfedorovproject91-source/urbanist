@@ -159,11 +159,11 @@ export function buildField(pen: Pen, o: FeatureObject, axis: Vec2[]): void {
 }
 
 const SURFACES: Record<string, [MaterialKey, number, number]> = {
-  parking: ['asphalt', 0x55585c, 8], asphalt: ['asphalt', 0x55585c, 8], tile: ['tile', 0xa9a397, 3], dirt: ['gravel', 0x8a765a, 6], rubber: ['gravel', 0x9a5548, 3],
+  parking: ['asphalt', 0x3b3f44, 8], asphalt: ['asphalt', 0x55585c, 8], tile: ['tile', 0xa9a397, 3], dirt: ['gravel', 0x8a765a, 6], rubber: ['gravel', 0x9a5548, 3],
   grass: ['grass', 0x5f8738, 5], flowers: ['grass', 0x587c34, 5], sand: ['sand', 0xd6c08e, 6], mud: ['soil', 0x5d4a35, 5], cobble: ['cobble', 0x938c82, 2.4],
 };
 /** Покрытия с бортовым камнем по краю. */
-const KERBED = new Set(['parking', 'asphalt', 'tile', 'rubber', 'cobble']);
+const KERBED = new Set(['asphalt', 'tile', 'rubber', 'cobble']);
 
 /** Случайные точки внутри контура (не дальше margin от него), не больше limit. */
 function pointsInside(ring: Vec2[], per: number, limit: number, r: () => number): Vec2[] {
@@ -274,7 +274,8 @@ function parkingLines(pen: Pen, ring: Vec2[]): void {
       for (let x = Math.min(...xs) + 0.5; x <= Math.max(...xs) && count < 600; x += 2.5) {
         const inside = [row + 0.1, row + 4.9].every((yy) => pointInPolygon({ x: x - 0.4, y: yy }, local) && pointInPolygon({ x: x + 0.4, y: yy }, local));
         if (!inside) continue;
-        t.box(x, row + 2.5, Z.surface, 0.12, 5, 0.008, 0xd9dbd6);
+        t.box(x, row + 2.5, Z.surface, 0.14, 5, 0.03, 0xe9e9e2);
+        if (pointInPolygon({ x: x + 2.4, y: row + 2.5 }, local)) t.box(x + 1.25, row === y ? row + 0.07 : row + 4.93, Z.surface, 2.5, 0.14, 0.03, 0xe9e9e2);
         count++;
       }
     }

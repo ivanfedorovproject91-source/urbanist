@@ -468,7 +468,7 @@ export class LinearMeshes3D {
         const base = bridge ? z[s.i] + 0.47 : o.curb && o.sidewalk > 0.5 ? SIDEWALK_RAISED_Z : SIDEWALK_Z;
         const l = lamp(s, base, H);
         poles.push(...l.pole); heads.push(...l.head);
-        for (const p of l.lights) lights.push({ x: p.x, y: p.y, z: p.z, color: 0xffd9a0, r: 7 });
+        for (const p of l.lights) lights.push({ x: p.x, y: p.y, z: p.z, color: 0xffd9a0, r: 6, k: 0.4 });
       }
       add(this.solid(poles, COLORS.lampPole, 2));
       add(this.solid(heads, 0xf4efd8, 2));
