@@ -40,6 +40,10 @@ export class DetailedBuildings {
     this.materials = createFacadeMaterials(anisotropy);
   }
 
+  private photo = false;
+  /** Фоторежим: подробные фасады и на дальних домах. */
+  setPhoto(on: boolean): void { this.photo = on; this.focus = null; }
+
   get pending(): boolean { return this.queue.length > 0; }
 
   /** Пересчитывает набор подробных зданий, если камера заметно сместилась. */
@@ -55,14 +59,14 @@ export class DetailedBuildings {
     if (!f) return;
     const wanted: Array<[number, string]> = [];
     if (f.distance <= DETAIL_DISTANCE) {
-      const radius = Math.max(600, f.distance * 3.5);
+      const radius = this.photo ? Infinity : Math.max(600, f.distance * 3.5);
       for (const o of this.model.visibleKind('building') as BuildingObject[]) {
         const d = Math.hypot(o.center.x - f.x, o.center.y - f.y) - Math.max(o.length, o.width) / 2;
         if (d <= radius) wanted.push([d, o.id]);
       }
       wanted.sort((a, b) => a[0] - b[0]);
     }
-    this.wanted = wanted.slice(0, this.limit.buildings).map((w) => w[1]);
+    this.wanted = wanted.slice(0, this.limit.buildings * (this.photo ? 4 : 1)).map((w) => w[1]);
     const keep = new Set(this.wanted);
     for (const id of [...this.entries.keys()]) if (!keep.has(id)) this.remove(id);
     this.queue = this.wanted.filter((id) => !this.entries.has(id));
@@ -94,7 +98,7 @@ export class DetailedBuildings {
     let changed = false;
     let vertices = this.totalVertices();
     while (this.queue.length > 0 && performance.now() - start < BUDGET_MS) {
-      if (vertices >= this.limit.vertices) { this.queue = []; break; }
+      if (vertices >= this.limit.vertices * (this.photo ? 2.5 : 1)) { this.queue = []; break; }
       const id = this.queue.shift()!;
       const o = this.model.getBuilding(id);
       if (!o || !this.model.isVisible(o) || this.entries.has(id)) continue;

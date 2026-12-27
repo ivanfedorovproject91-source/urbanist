@@ -1,3 +1,5 @@
+import { PlayToggle } from '@/components/play/PlayToggle';
+import { usePlayStore } from '@/stores/playStore';
 /**
  * Прогулка по городу другого игрока. Город загружается только в память: проект не открывается и ничего
  * не сохраняется, а карта работает в режиме «только просмотр».
@@ -44,6 +46,8 @@ function fitCamera(objects: CityObject[]) {
 
 export function CityVisitPage() {
   const { cityId = '' } = useParams<{ cityId: string }>();
+  const playing = usePlayStore((st) => st.active);
+  useEffect(() => () => usePlayStore.getState().exit(), []);
   const [query] = useSearchParams();
   const proposalId = query.get('preview');
   const navigate = useNavigate();
@@ -123,6 +127,7 @@ export function CityVisitPage() {
         <MapView />
         <ObjectCard />
         <WalkControls />
+        {!playing && <PlayToggle />}
         {proposalId && data.conflicts > 0 && (
           <p className="absolute inset-x-3 top-3 rounded border border-amber-700 bg-amber-950/90 p-2 text-[12px] text-amber-300">
             Не будет применено правок: {data.conflicts} — эти объекты вы меняли сами.

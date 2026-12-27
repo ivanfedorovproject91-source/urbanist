@@ -68,7 +68,8 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
             <div className="mt-1 flex flex-wrap gap-1">
               {PRESETS.map(([n, h]) => <button key={n} className={btn(false)} onClick={() => a.set({ hour: h, auto: false })}>{n}</button>)}
             </div>
-            <label className="mt-2 flex items-center justify-between"><span>Лёгкий режим (быстрее)</span>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={s.carLights} onChange={(e) => a.set({ carLights: e.target.checked })} />Фары машин</label>
+              <label className="mt-2 flex items-center justify-between"><span>Лёгкий режим (быстрее)</span>
               <input type="checkbox" checked={s.lite} onChange={(e) => a.set({ lite: e.target.checked })} /></label>
             <label className="mt-1 flex items-center justify-between"><span>Погода меняется сама</span>
               <input type="checkbox" checked={s.autoWeather} onChange={(e) => a.set({ autoWeather: e.target.checked })} /></label>

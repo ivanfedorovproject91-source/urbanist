@@ -105,6 +105,38 @@ export class Renderer3D {
   private height = 1;
   private dirty = true;
   readonly atmo = new Atmosphere();
+
+  setPhotoFov(fov: number): void { this.camera.fov = fov || FOV_DEG; this.camera.updateProjectionMatrix(); this.dirty = true; }
+
+  private photo = false;
+  setPhoto(on: boolean): void {
+    this.photo = on; this.atmo.photo = on;
+    this.detailed?.setPhoto(on);
+    if (this.features) this.features.photo = on;
+    if (on) { this.camera.far = 9000; this.camera.near = 0.5; this.camera.updateProjectionMatrix(); }
+    this.dirty = true;
+  }
+  refresh(): void { this.dirty = true; }
+  cameraPose(): { x: number; y: number; z: number; yaw: number; pitch: number } {
+    const d = this.camera.getWorldDirection(new THREE.Vector3());
+    const p = this.camera.position;
+    return { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(d.x, d.y), pitch: Math.asin(d.z) };
+  }
+
+  /** Кадр в двойном разрешении для фоторежима. */
+  capture(): HTMLCanvasElement | null {
+    const r = this.renderer;
+    if (!r) return null;
+    const ratio = r.getPixelRatio();
+    r.setPixelRatio(Math.min(3, ratio * 2));
+    r.render(this.scene, this.camera);
+    const out = document.createElement('canvas');
+    out.width = r.domElement.width; out.height = r.domElement.height;
+    out.getContext('2d')!.drawImage(r.domElement, 0, 0);
+    r.setPixelRatio(ratio);
+    this.dirty = true;
+    return out;
+  }
   private drifts = new Drifts();
   private hemi!: THREE.HemisphereLight;
   private sun!: THREE.DirectionalLight;
@@ -301,8 +333,8 @@ export class Renderer3D {
     if (this.play) return;
     this.play = true;
     this.camera.fov = 72;
-    this.camera.near = 0.05;
-    this.camera.far = 900;
+    this.camera.near = 0.2;
+    this.camera.far = 3500;
     this.camera.up.set(0, 0, 1);
     this.camera.updateProjectionMatrix();
     this.minor.object.visible = false;
@@ -335,10 +367,10 @@ export class Renderer3D {
     this.camera.position.set(p.x, p.y, p.z);
     this.camera.lookAt(p.x + Math.sin(p.yaw) * cp, p.y + Math.cos(p.yaw) * cp, p.z + Math.sin(p.pitch));
     this.camera.updateMatrixWorld(true);
-    const focus = { x: p.x, y: p.y, distance: 200 };
+    const focus = { x: p.x, y: p.y, distance: 600 };
     this.detailed?.setFocus(focus);
     this.features?.setFocus(focus);
-    this.layoutGround(p.x, p.y, 900);
+    this.layoutGround(p.x, p.y, this.photo ? 9000 : 3500);
     this.dirty = true;
   }
 
@@ -422,7 +454,7 @@ export class Renderer3D {
     }
     this.atmo.setPx((this.height * (this.renderer?.getPixelRatio() ?? 1)) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) * 0.5);
     FX_PX.value = (this.height * (this.renderer?.getPixelRatio() ?? 1)) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) * 0.5;
-    this.atmo.apply(this.scene, this.camera, this.ground, this.hemi, this.sun, this.atmoDist, this.play, this.state.greenGround ? GROUND_COLORS.sky : SKY);
+    this.atmo.apply(this.scene, this.camera, this.ground, this.hemi, this.sun, this.play ? 1500 : this.atmoDist, this.play, this.state.greenGround ? GROUND_COLORS.sky : SKY);
     this.renderer?.render(this.scene, this.camera);
   }
 

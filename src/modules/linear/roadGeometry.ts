@@ -216,7 +216,7 @@ export function lampSpots(o: RoadObject, st: Station[], cutters: Cutter[], block
     const place = (d: number, side: 1 | -1 | 0): void => {
       const pos = { x: p.x + p.nx * d, y: p.y + p.ny * d };
       if (!bridge && (insideAny(pos, cutters, -1.2) || insideAny(pos, blockers, 0))) return;
-      out.push({ i, x: pos.x, y: pos.y, dx: -side * nx, dy: -side * ny, side });
+      out.push({ i, x: pos.x, y: pos.y, dx: side === 0 ? ny : -side * nx, dy: side === 0 ? -nx : -side * ny, side });
     };
     if (mode === 'median') place(0, 0);
     else if (mode === 'both') { place(out0, 1); place(-out0, -1); }

@@ -282,7 +282,7 @@ export class LinearMeshes3D {
       if (bridge) return;
       if (o.sidewalk > 0) { const m = this.mesh(bandTriangles(pts, w + 2 * o.sidewalk, o.closed), SIDEWALK_Z, COLORS.sidewalk, 1, ORDER.sidewalk); if (m) { m.userData.base = true; root.add(m); } }
       const a = this.mesh(bandTriangles(pts, w, o.closed), 0.04, SURFACE[o.surface], 2, ORDER.surface); if (a) root.add(a);
-      if (o.median > 0 && o.lanes >= 2) { const m2 = this.mesh(bandTriangles(pts, o.median, o.closed), 0.08, COLORS.median, 3, ORDER.median); if (m2) root.add(m2); }
+      if (o.median > 0 && o.lanes >= 2) { const m2 = this.mesh(bandTriangles(pts, o.median, o.closed), 0.08, COLORS.median, 3, ORDER.median); if (m2) { m2.userData.base = true; root.add(m2); } }
       return;
     }
     const mineJ = this.jByRoad.get(o.id) ?? [];
@@ -324,8 +324,8 @@ export class LinearMeshes3D {
       if (o.sidewalk > 0) for (const s of [1, -1]) add(this.solid(ribbon(st, z, s > 0 ? half + sw : -half - sw - o.sidewalk, s > 0 ? half + sw + o.sidewalk : -half - sw, raised ? SIDEWALK_RAISED_Z : SIDEWALK_Z, 0, Infinity, cutSide), COLORS.sidewalk, 1, ORDER.sidewalk, true));
       if (mode === 'all') {
         add(this.mesh(bandTriangles(pts, w, o.closed), 0.04, SURFACE[o.surface], 2, ORDER.surface));
-        if (o.median > 0 && o.lanes >= 2) add(this.mesh(bandTriangles(pts, o.median, o.closed), 0.08, COLORS.median, 3, ORDER.median));
       } else for (const c of root.children) if (c.userData.base) c.visible = false; // подробный тротуар с обрезкой на перекрёстках заменяет простую основу
+      if (o.median > 0 && o.lanes >= 2) add(this.solid(ribbon(st, z, -o.median / 2, o.median / 2, 0.08, 0, Infinity, { cutters: partnersMark, shrink: -1 }), COLORS.median, 3, ORDER.median, true));
       if (o.curb) {
         const pr = (d: number): Array<[number, number]> => [[d - 0.11, 0], [d + 0.11, 0], [d + 0.11, CURB_H], [d - 0.11, CURB_H]];
         // на перекрёстке бордюр обрывается там, где начинается дуга скругления

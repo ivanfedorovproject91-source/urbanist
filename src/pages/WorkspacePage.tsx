@@ -7,7 +7,6 @@ import { MapView } from '@/components/MapView';
 import { RightPanel } from '@/components/RightPanel';
 import { ScaleBar } from '@/components/ScaleBar';
 import { StatusBar } from '@/components/StatusBar';
-import { TimelineBar } from '@/components/TimelineBar';
 import { TopBar } from '@/components/TopBar';
 import { View3DControls } from '@/components/View3DControls';
 import { PlayToggle } from '@/components/play/PlayToggle';
@@ -122,7 +121,6 @@ export function WorkspacePage() {
           <MapView />
           {!playing && (mode === '2d' ? <ScaleBar /> : <View3DControls />)}
           {!playing && <DrawingBar />}
-          {!playing && <TimelineBar />}
           {!playing && <PlayToggle />}
           {new URLSearchParams(window.location.search).get('perf') === '1' && <PerfOverlay />}
         </main>

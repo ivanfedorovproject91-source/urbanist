@@ -55,6 +55,7 @@ export interface ServerDeps {
   /** Случайные байты для кодов привязки. */
   randomHex(): string;
   /** Простой счётчик с временем жизни — ограничение частоты. Возвращает новое значение. */
+  sendPhoto?(chatId: string, base64: string): boolean;
   hit(key: string, ttlSeconds: number): number;
 }
 
@@ -76,7 +77,7 @@ export const MAX_BODY_CHARS = 30_000_000;
 export const MAX_UNPACKED_CHARS = MAX_SNAPSHOT_CHARS + 200_000;
 
 /** Действия, не изменяющие таблицу: выполняются без блокировки. */
-export const READ_ONLY_ACTIONS = new Set(['ping', 'top', 'city', 'me', 'myCity', 'proposal', 'news']);
+export const READ_ONLY_ACTIONS = new Set(['photo', 'ping', 'top', 'city', 'me', 'myCity', 'proposal', 'news']);
 
 /** Ключ недели — дата понедельника (UTC): по нему считается «прорыв недели». */
 export function weekKey(ms: number): string {
@@ -502,6 +503,14 @@ export function createServer(deps: ServerDeps) {
     const who = verifyAuth(body.auth, deps.config, deps.crypto, deps.now());
     const accountId = accountOf(who);
     switch (action) {
+        case 'photo': {
+          const image = String(body.image ?? '');
+          if (who.platform !== 'telegram' || !deps.sendPhoto) throw new ApiError('bad_request', 'Отправка фото доступна только в Telegram');
+          if (deps.hit(`photo:${who.id}`, 600) > 10) throw new ApiError('too_often', 'Слишком много фото подряд. Подождите 10 минут.');
+          if (image.length > 6_000_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) throw new ApiError('too_large', 'Фото не подходит для отправки');
+          if (!deps.sendPhoto(who.id.slice(3), image.slice(23))) throw new ApiError('server', 'Telegram не принял фото. Напишите боту /start и повторите.');
+          return { ok: true };
+        }
       case 'me': return me(accountId);
       case 'setName': return { name: ensurePlayer(accountId, who.platform, body.playerName) };
       case 'publish': return publish(accountId, who.platform, body);

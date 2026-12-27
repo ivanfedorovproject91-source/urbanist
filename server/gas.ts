@@ -14,6 +14,7 @@ declare const LockService: any;
 declare const ContentService: any;
 declare const Utilities: any;
 
+declare const UrlFetchApp: { fetch(url: string, options: Record<string, unknown>): { getResponseCode(): number } };
 const FOLDER_PROPERTY = 'CITY_FOLDER_ID';
 
 /** Любая строка пишется как текст: имя вида «=ФОРМУЛА()» не должно стать формулой, а дата — датой. */
@@ -110,6 +111,13 @@ function deps(): ServerDeps {
     now: () => Date.now(),
     uuid: () => Utilities.getUuid(),
     randomHex: () => `${Utilities.getUuid()}${Utilities.getUuid()}`.replace(/-/g, ''),
+    sendPhoto(chatId, base64) {
+      const res = UrlFetchApp.fetch(`https://api.telegram.org/bot${props.getProperty('TELEGRAM_BOT_TOKEN')}/sendDocument`, {
+        method: 'post', muteHttpExceptions: true,
+        payload: { chat_id: chatId, document: Utilities.newBlob(Utilities.base64Decode(base64), 'image/jpeg', 'urbanist.jpg') },
+      });
+      return res.getResponseCode() === 200;
+    },
     hit(key, ttlSeconds) {
       const cache = CacheService.getScriptCache();
       const next = Number(cache.get(`hit:${key}`) || 0) + 1;
@@ -158,6 +166,8 @@ export function doPost(e: any) {
 
 /** Запустите один раз из редактора: создаст листы и попросит нужные разрешения Google. */
 export function setup(): void {
+  // запрашивает разрешение на обращение к Telegram
+  if (typeof UrlFetchApp !== 'undefined') UrlFetchApp.fetch('https://api.telegram.org', { muteHttpExceptions: true });
   const store = sheetStore();
   for (const table of Object.keys(TABLES) as TableName[]) store.all(table);
   const id = store.writeFile('{}');

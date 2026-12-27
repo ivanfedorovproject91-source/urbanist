@@ -98,7 +98,7 @@ function registerAppProtocol() {
 }
 
 function hardenSession() {
-  const allowed = new Set(['clipboard-sanitized-write', 'fullscreen']);
+  const allowed = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock']);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed.has(permission)));
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
 }

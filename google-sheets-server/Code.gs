@@ -2936,7 +2936,7 @@ var UrbanistServer = (() => {
   };
   var MAX_BODY_CHARS = 3e7;
   var MAX_UNPACKED_CHARS = MAX_SNAPSHOT_CHARS + 2e5;
-  var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["ping", "top", "city", "me", "myCity", "proposal", "news"]);
+  var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["photo", "ping", "top", "city", "me", "myCity", "proposal", "news"]);
   function weekKey(ms) {
     const d = new Date(ms);
     d.setUTCHours(0, 0, 0, 0);
@@ -3374,7 +3374,7 @@ var UrbanistServer = (() => {
       return { name };
     }
     function dispatch(body) {
-      var _a, _b;
+      var _a, _b, _c;
       const action = str6(body.action);
       if (action === "ping") return { service: "urbanist-rating", version: 1 };
       if (action === "top") return top(body);
@@ -3383,6 +3383,14 @@ var UrbanistServer = (() => {
       const who = verifyAuth(body.auth, deps2.config, deps2.crypto, deps2.now());
       const accountId = accountOf(who);
       switch (action) {
+        case "photo": {
+          const image = String((_a = body.image) != null ? _a : "");
+          if (who.platform !== "telegram" || !deps2.sendPhoto) throw new ApiError("bad_request", "Отправка фото доступна только в Telegram");
+          if (deps2.hit(`photo:${who.id}`, 600) > 10) throw new ApiError("too_often", "Слишком много фото подряд. Подождите 10 минут.");
+          if (image.length > 6e6 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) throw new ApiError("too_large", "Фото не подходит для отправки");
+          if (!deps2.sendPhoto(who.id.slice(3), image.slice(23))) throw new ApiError("server", "Telegram не принял фото. Напишите боту /start и повторите.");
+          return { ok: true };
+        }
         case "me":
           return me(accountId);
         case "setName":
@@ -3413,7 +3421,7 @@ var UrbanistServer = (() => {
           return linkUse(who, accountId, body);
         case "adSubmit": {
           if (bannedAccounts().has(accountId)) throw new ApiError("banned", "Участие в рейтинге ограничено модератором");
-          return submitAd(adCtx(accountId), accountId, body.image, String((_a = body.cityId) != null ? _a : ""), String((_b = body.objectId) != null ? _b : ""), body.slot);
+          return submitAd(adCtx(accountId), accountId, body.image, String((_b = body.cityId) != null ? _b : ""), String((_c = body.objectId) != null ? _c : ""), body.slot);
         }
         case "adStatus": {
           const hashes = new Set(Array.isArray(body.hashes) ? body.hashes.slice(0, 50).map(str6) : []);
@@ -3538,6 +3546,14 @@ var UrbanistServer = (() => {
       now: () => Date.now(),
       uuid: () => Utilities.getUuid(),
       randomHex: () => `${Utilities.getUuid()}${Utilities.getUuid()}`.replace(/-/g, ""),
+      sendPhoto(chatId, base64) {
+        const res = UrlFetchApp.fetch(`https://api.telegram.org/bot${props.getProperty("TELEGRAM_BOT_TOKEN")}/sendDocument`, {
+          method: "post",
+          muteHttpExceptions: true,
+          payload: { chat_id: chatId, document: Utilities.newBlob(Utilities.base64Decode(base64), "image/jpeg", "urbanist.jpg") }
+        });
+        return res.getResponseCode() === 200;
+      },
       hit(key, ttlSeconds) {
         const cache = CacheService.getScriptCache();
         const next = Number(cache.get(`hit:${key}`) || 0) + 1;
@@ -3585,6 +3601,7 @@ var UrbanistServer = (() => {
     }
   }
   function setup() {
+    if (typeof UrlFetchApp !== "undefined") UrlFetchApp.fetch("https://api.telegram.org", { muteHttpExceptions: true });
     const store = sheetStore();
     for (const table of Object.keys(TABLES)) store.all(table);
     const id = store.writeFile("{}");

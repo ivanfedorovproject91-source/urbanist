@@ -20,7 +20,7 @@ function draftWidthOf(id: string | null): number {
 const renderState = (): RenderState => {
   const s = useEditorStore.getState();
   return {
-    camera: s.camera, showGrid: s.showGrid, greenGround: s.greenGround, selection: s.selection, ghost: s.ghost,
+    camera: s.camera, showGrid: s.showGrid && !s.readOnly, greenGround: s.greenGround, selection: s.selection, ghost: s.ghost,
     draft: s.draft, draftCursor: s.draftCursor,
     draftCurved: s.drawCurved && getFeaturePreset(s.drawPresetId)?.type !== 'powerLine', draftWidth: draftWidthOf(s.drawPresetId),
     draftClosed: draftMinPoints(s.drawPresetId) === 3, labels: s.layers.labels,

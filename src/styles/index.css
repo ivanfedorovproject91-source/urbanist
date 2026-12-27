@@ -47,3 +47,5 @@ input, textarea, select { user-select: text; -webkit-user-select: text; }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #363b41; border-radius: 4px; }
+
+body.photo [data-map-host] { position: fixed; z-index: 100; }

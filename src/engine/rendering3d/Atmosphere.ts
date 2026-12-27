@@ -5,9 +5,9 @@ export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain';
 export type Season = 'summer' | 'autumn' | 'winter' | 'spring';
 const SEASON = { value: 0 }; const SNOW = { value: 0 };
 const SEASON_IDX: Record<Season, number> = { summer: 0, autumn: 1, winter: 2, spring: 3 };
-export interface AtmoSettings { on: boolean; hour: number; auto: boolean; weather: Weather; lite: boolean; autoWeather: boolean; speed: number; season: Season }
+export interface AtmoSettings { on: boolean; hour: number; auto: boolean; weather: Weather; lite: boolean; autoWeather: boolean; speed: number; season: Season; carLights: boolean }
 const KEY = 'urbanist.atmosphere.v2';
-const DEFAULTS: AtmoSettings = { on: false, hour: 19, auto: false, weather: 'clear', autoWeather: false, speed: 0.04, season: 'summer', lite: typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches };
+const DEFAULTS: AtmoSettings = { on: false, hour: 19, auto: false, weather: 'clear', autoWeather: false, speed: 0.04, season: 'summer', carLights: true, lite: typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches };
 export const NIGHT = { value: 0 }; const LIT = { value: 0 }; export const TIME = { value: 0 }; export const CLOCK = { value: 0 };
 export const ANIM = { on: false, active: new Set<object>() }; const WET = { value: 0 };
 const KC = new Map<number, THREE.Color>();
@@ -267,7 +267,9 @@ void main(){
   float md = max(dot(d, uMoon), 0.0);
   col += vec3(0.55, 0.62, 0.8) * pow(md, 40.0) * 0.18 * (1.0 - uDay) + vec3(0.95, 0.96, 1.0) * smoothstep(0.9993, 0.9996, md) * (1.0 - uDay);
   vec3 q = floor(d * 260.0); float s = h3(q);
-  col += vec3(1.0) * step(0.9972, s) * (0.8 + 0.2 * sin(uTime * 0.7 + s * 90.0)) * uStars * smoothstep(0.02, 0.25, h);
+  float sp = length(fwidth(vD / length(vD)));
+  float dot1 = 1.0 - smoothstep(0.6 * sp, 1.5 * sp, length(d - normalize(q + 0.5)));
+  col += vec3(1.0) * step(0.996, s) * dot1 * (0.8 + 0.2 * sin(uTime * 0.7 + s * 90.0)) * uStars * smoothstep(0.02, 0.25, h);
   if (h > 0.0 && uCloud > 0.01) {
     vec2 uv = d.xy / (h + 0.25) * 1.3 + vec2(uTime * 0.006, uTime * 0.0015);
     float c = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.25, fbm(uv * 2.2)) * smoothstep(0.0, 0.18, h);
@@ -433,7 +435,7 @@ export class Atmosphere {
   private lastGlow = 0;
   setLights(l: Array<{ x: number; y: number; z: number; color: number; r: number }>): boolean {
     const t = performance.now(); if (t - this.lastGlow < 700) return false;
-    this.lastGlow = t; this.glow.set(l); return true;
+    this.lastGlow = t; this.glow.set(this.s.carLights ? l : l.filter((x) => !(x as { car?: boolean }).car)); return true;
   }
   setPx(px: number): void { PX.value = px; }
   get active(): boolean { return this.s.on; }
@@ -442,6 +444,7 @@ export class Atmosphere {
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   set(p: Partial<AtmoSettings>): void {
     Object.assign(this.s, p);
+    if (p.carLights !== undefined) this.lastGlow = 0;
     try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* память недоступна */ }
     this.listeners.forEach((f) => f());
     this.onChange();
@@ -456,6 +459,8 @@ export class Atmosphere {
     return this.s.auto || this.w.rain > 0.05 || this.moving || (this.glow.garland && NIGHT.value > 0.05);
   }
 
+  /** фоторежим: дымка почти не мешает смотреть вдаль */
+  photo = false;
   apply(scene: THREE.Scene, cam: THREE.PerspectiveCamera, ground: THREE.Mesh, hemi: THREE.HemisphereLight, sun: THREE.DirectionalLight, dist: number, play: boolean, skyHex: number): void {
     if (this.s.on && !this.ready) this.enable(scene, ground);
     if (!this.s.on && !this.wasOn) return;
@@ -466,7 +471,7 @@ export class Atmosphere {
       // возвращаем обычный вид: фон, туман и цвет земли как были
       this.wasOn = false;
       scene.background = new THREE.Color(skyHex);
-      scene.fog = play ? new THREE.Fog(skyHex, 140, 560) : new THREE.Fog(skyHex, dist * 3, dist * 22);
+      scene.fog = this.photo ? new THREE.Fog(skyHex, 2500, 12000) : play ? new THREE.Fog(skyHex, 140, 560) : new THREE.Fog(skyHex, dist * 3, dist * 22);
       gm.color.copy(this.ground);
     }
     if (!on) {
@@ -516,7 +521,7 @@ export class Atmosphere {
     LIT.value = lit;
     // туман и дымка
     const d = Math.max(60, dist); const vis = play ? w.visP : d * w.visO;
-    this.fog.color.copy(hor).lerp(top, mix(0.15, 0.05, w.fogT)); this.fog.density = 3.0 / vis; scene.fog = this.fog;
+    this.fog.color.copy(hor).lerp(top, mix(0.15, 0.05, w.fogT)); this.fog.density = (this.photo ? 0.45 : 3.0) / vis; scene.fog = this.fog;
     if (SNOW.value) { this.snowC.set(0xc3d0e0).multiplyScalar(mix(0.1, 1, day)); this.fog.color.lerp(this.snowC, 0.45 * w.rain); }
     u.uFogCol.value.copy(this.fog.color); u.uFogH.value = w.fogH; RAINA.value = w.rain; u.uLite.value = this.s.lite ? 1 : 0;
     gm.fog = true; ground.visible = true;

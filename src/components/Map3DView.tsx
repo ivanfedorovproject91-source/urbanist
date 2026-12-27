@@ -1,3 +1,4 @@
+import { PhotoMode } from './PhotoMode';
 import { useEffect, useRef, useState } from 'react';
 import { AtmospherePanel } from '@/components/AtmospherePanel';
 import { PlayOverlay } from '@/components/play/PlayOverlay';
@@ -14,7 +15,7 @@ import { useEditorStore } from '@/stores/editorStore';
 
 const state3d = (): Render3DState => {
   const s = useEditorStore.getState();
-  return { camera: s.camera, azimuth: s.azimuth, tilt: s.tilt, showGrid: s.showGrid, greenGround: s.greenGround, selection: s.selection };
+  return { camera: s.camera, azimuth: s.azimuth, tilt: s.tilt, showGrid: s.showGrid && !s.readOnly, greenGround: s.greenGround, selection: s.selection };
 };
 
 export function Map3DView() {
@@ -99,6 +100,7 @@ export function Map3DView() {
       <div ref={hostRef} data-map-host className="absolute inset-0 cursor-grab touch-none overflow-hidden" />
       {!failed && !playing && <Gizmo3DOverlay gizmo={gizmo} />}
       {!failed && renderer3d && <AtmospherePanel renderer={renderer3d} />}
+      {!failed && !playing && renderer3d && <PhotoMode renderer={renderer3d} />}
       {playing && renderer3d && <PlayOverlay renderer={renderer3d} />}
       {failed && (
         <div className="absolute inset-0 flex items-center justify-center bg-ink-900 p-6 text-center text-ink-300">
