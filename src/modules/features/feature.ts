@@ -226,6 +226,8 @@ export function parseFeature(raw: unknown, projectId: string): FeatureObject | n
     const [min, max] = limitsOf(type, k);
     nums[k] = typeof v === 'number' && Number.isFinite(v) ? (s.fields[k] ? clamp(v, min, max) : clamp(v, HARD[k][0], HARD[k][1])) : base[k];
   }
+  // у машины размеры постоянные
+  if (type === 'modelCar') for (const k of ['length', 'width', 'height'] as const) nums[k] = base[k];
   const now = new Date().toISOString();
   return {
     id: raw.id, projectId, kind: 'feature', type, variant: variant?.id ?? '',

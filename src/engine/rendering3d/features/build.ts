@@ -1,4 +1,5 @@
 /** Построение геометрии объекта окружения по его параметрам. */
+import { modelBox } from './modelBox';
 import * as army from './military';
 import * as country from './dacha';
 import * as stalin from './stalin';
@@ -99,6 +100,8 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   izba,
   dachaPlot,
   duga,
+  modelHouse: modelBox,
+  modelCar: modelBox,
   pripyatPool: zone.pripyatPool,
   pripyatHotel: zone.pripyatHotel,
   pripyatPalace: zone.pripyatPalace,

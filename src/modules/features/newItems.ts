@@ -2,9 +2,10 @@
  * Раздел библиотеки «Новое»: объекты последнего обновления. Они остаются и в своих разделах;
  * после следующего обновления список заменяется новым.
  */
-export const NEW_VERSION = '1.4';
+export const NEW_VERSION = '1.5';
 
 export const NEW_ITEM_IDS: ReadonlySet<string> = new Set([
+  'ft:modelHouse:panel70', 'ft:modelCar:vaz2103',
   'ft:monument:bust',
   'ft:trafficLight:cross4', 'ft:trafficLight:single', 'ft:trafficLight:ped',
   'ft:speedBump',

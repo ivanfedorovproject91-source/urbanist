@@ -7,6 +7,7 @@ import { CheckField, NumberField, ReadOnly, SelectField, TextField, fmtNum } fro
 import { LifecycleSection } from '@/components/LifecycleSection';
 import { specOf, type NumKey } from '@/modules/features/catalog';
 import { WALL_SIDES, type WallSide } from '@/modules/buildings/facade';
+import { LAMP_MODES } from '@/modules/models';
 import { featureArea, featureLength, limitsOf, sanitizeFeaturePatch, shapeOf } from '@/modules/features/feature';
 import { cityModel } from '@/modules/city/model';
 import { useCityStore } from '@/stores/cityStore';
@@ -174,6 +175,14 @@ export function FeatureForm({ id }: { id: string }) {
           options={[{ value: '', label: 'Как задумано в этом виде' }, ...spec.roofs.map((r) => ({ value: r.id, label: r.name }))]}
           onChange={(v) => set({ roof: v }, 'Крыша')}
         />
+      )}
+      {o.type === 'modelCar' && (
+        <label className="block">
+          Фары
+          <select className="mt-1 block w-full rounded bg-ink-800 p-1.5 text-ink-100" value={o.signLight} onChange={(e) => set({ signLight: e.target.value as typeof o.signLight }, 'Фары')}>
+            {LAMP_MODES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </label>
       )}
       {spec.hasColor && <ColorRow label={spec.colorLabel ?? 'Цвет'} value={o.color} onChange={(v) => set({ color: v }, 'Цвет')} />}
       {spec.accentLabel && <ColorRow label={spec.accentLabel} value={o.accent} onChange={(v) => set({ accent: v }, 'Цвет отделки')} />}

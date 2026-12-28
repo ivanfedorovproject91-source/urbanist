@@ -8,7 +8,7 @@ const SEASON_IDX: Record<Season, number> = { summer: 0, autumn: 1, winter: 2, sp
 export interface AtmoSettings { on: boolean; hour: number; auto: boolean; weather: Weather; lite: boolean; autoWeather: boolean; speed: number; season: Season; carLights: boolean }
 const KEY = 'urbanist.atmosphere.v2';
 const DEFAULTS: AtmoSettings = { on: false, hour: 19, auto: false, weather: 'clear', autoWeather: false, speed: 0.04, season: 'summer', carLights: true, lite: typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches };
-export const NIGHT = { value: 0 }; const LIT = { value: 0 }; export const TIME = { value: 0 }; export const CLOCK = { value: 0 };
+export const NIGHT = { value: 0 }; export const LIT = { value: 0 }; export const TIME = { value: 0 }; export const CLOCK = { value: 0 };
 export const ANIM = { on: false, active: new Set<object>() }; const WET = { value: 0 };
 const KC = new Map<number, THREE.Color>();
 const K = (h: number): THREE.Color => { let c = KC.get(h); if (!c) { c = new THREE.Color(h); KC.set(h, c); } return c; };

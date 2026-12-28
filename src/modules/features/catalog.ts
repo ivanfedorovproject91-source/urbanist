@@ -528,6 +528,24 @@ export const FEATURE_SPECS = {
     hasColor: true, colorLabel: 'Цвет панелей', accentLabel: 'Цвет полос', walls: true, signLabel: 'Светодиодная надпись на крыше', ledSign: true, address: true, banner: true,
     note: 'Типовая российская панелька: полосы, остеклённые лоджии, подъезды с козырьками. Этажи, окна и подъезды растут вместе с размерами. Баннеры можно повесить с любой стороны. Декоративный объект: население не считается.',
   }),
+  // ---------- модели домов и машины из файлов ----------
+  modelHouse: spec({
+    name: 'Дом «Флагман»', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Модель',
+    variants: [
+      { id: 'panel70', name: 'Панельный дом 1970-х, 5 этажей «Флагман»', set: { length: 70.5, width: 15, height: 16 } },
+    ],
+    defaults: { length: 70.5, width: 15, height: 16 },
+    fields: { length: f('Длина, м', 10, 500), width: f('Ширина, м', 6, 40), height: height(8, 90) },
+    hasColor: true, colorLabel: 'Цвет стен',
+    note: 'При изменении размеров добавляются или убираются этажи и секции. Декоративный объект: население не считается.',
+  }),
+  modelCar: spec({
+    name: 'Автомобиль «Флагман»', shape: 'point', layer: 'yards', tab: 'transport', variantLabel: 'Модель',
+    variants: [{ id: 'vaz2103', name: 'ВАЗ-2103 «Жигули» «Флагман»' }],
+    defaults: { length: 4.12, width: 1.62, height: 1.44 },
+    fields: {},
+    hasColor: true, colorLabel: 'Цвет кузова',
+  }),
   car: point('Автомобиль', 'yards', 'transport', [4.2, 1.75, 1.5], {}, {
     hasColor: true, variantLabel: 'Кузов',
     variants: [
@@ -841,6 +859,8 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   ...each('garageRow', (v) => `Гаражи ${v.name.toLowerCase()}`),
   preset('kiosk'),
   preset('garageCoop'),
+  ...each('modelHouse'),
+  ...each('modelCar'),
   ...each('car'),
 
   ...each('fence'),

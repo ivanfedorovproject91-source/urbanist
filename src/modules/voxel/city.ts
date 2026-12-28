@@ -19,7 +19,7 @@ import { columnKey } from './world';
 /** Точечные объекты окружения со стенами: сквозь них не пройти. Площадки, стадионы, деревья — проходимы. */
 const SOLID_FEATURES = new Set<FeatureType>([
   'garage', 'garageRow', 'garageCoop', 'rakushka', 'kiosk', 'shop', 'mall', 'fastfood', 'service', 'railStation',
-  'icePalace', 'izba', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
+  'modelHouse', 'modelCar', 'icePalace', 'izba', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
   'bench', 'swing', 'slide', 'rocket', 'carousel', 'climber', 'workout', 'gazebo', 'mushroom', 'laundry', 'carpetRack', 'domino', 'billboard', 'well', 'barrierGate', 'lamp', 'cellTower', 'guyedMast', 'latticeTower', 'shukhov', 'tvTower', 'towerCrane', 'gantryCrane', 'excavator', 'newYearTree', 'kgPavilion', 'refBlock9', 'refStalin3', 'refStripe10', 'zoneWheel', 'duga', 'hockey', 
   'pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneNpp', 'checkpoint', 'blockWall', 'stalinTower', 'dacha', 'military', 'guardTower', 'containers', 'ostankino', 'whiteHouse', 'moscowCity', 'rt64', 'house16', 'monument', 'schoolH',
 ]);

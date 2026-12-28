@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { CityModel } from '@/modules/city/model';
 import { featureBounds, shapeOf } from '@/modules/features/feature';
+import { isModelType, modelLoaded, modelMeshes, onModelsChanged } from '@/modules/models';
 import { specOf } from '@/modules/features/catalog';
 import { nightPatch, nightReady } from './Atmosphere';
 import { forestTreesJob, ForestTracker, type TreeSpot } from '@/modules/features/scatter';
@@ -129,6 +130,13 @@ export class FeatureLayer3D {
       }
       this.onChange();
     });
+    // модель загрузилась — объекты с ней строятся заново вместо временного объёма
+    const off = onModelsChanged(() => {
+      for (const o of this.model.visibleKind('feature')) if (o.kind === 'feature' && isModelType(o.type)) this.enqueue(o.id);
+      this.onChange();
+    });
+    const unsubscribe = this.unsubscribe;
+    this.unsubscribe = () => { off(); unsubscribe(); };
   }
 
   private rebuildAll(): void {
@@ -279,7 +287,7 @@ export class FeatureLayer3D {
     if ((o.type as string) === 'tree') { this.applyTree(o); return; }
     const isForest = o.type === 'forest';
     const origin = originOf(o);
-    const key = isForest ? `forest|${o.id}` : this.key(o);
+    const key = isForest ? `forest|${o.id}` : this.key(o) + (isModelType(o.type) && modelLoaded(o.variant) ? '|model' : '');
     let item = this.items.get(o.id);
     // пересчитываемый лес сохраняет прежние деревья, пока не готов новый расчёт: без мигания
     const keep = isForest && item ? item.trees : [];
@@ -292,7 +300,9 @@ export class FeatureLayer3D {
       }
       shape.users++;
       const group = new THREE.Group();
-      for (const p of shape.parts) {
+      const models = isModelType(o.type) ? modelMeshes(o) : null;
+      if (models) group.add(...models);
+      for (const p of models ? [] : shape.parts) {
         const baseMat = this.materials.get(p.key);
         const tab = specOf(o.type).tab as string;
         const dark = !(['residential', 'public', 'trade'].includes(tab)) || (/^(zone|ref)/.test(o.type) && !o.variant.endsWith('-live'));
