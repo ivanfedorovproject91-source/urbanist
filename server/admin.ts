@@ -2,6 +2,7 @@
  * Админ-панель, новости проекта и модерация картинок рекламных щитов.
  * Всё хранится в отдельных листах таблицы: города и рейтинг игроков эти данные не затрагивают.
  */
+import { cleanCars } from '../src/modules/voxel/carTuning';
 import { RULES_VERSION } from '@/modules/rating/quality';
 import { scoreCity } from '@/modules/rating/score';
 import { parseSnapshot, textHash } from '@/modules/rating/snapshot';
@@ -56,6 +57,12 @@ export const premiumText = (store: Store): string => readSetting(store, 'premium
 export const premiumActive = (p: Row | undefined, nowMs: number): boolean => !!p && Date.parse(str(p.premiumUntil)) > nowMs;
 
 /** Публичные новости: заголовок блока и записи (картинки внутри ответа). */
+export function publicCars(store: Parameters<typeof publicNews>[0]) {
+  let raw: unknown = null;
+  try { raw = JSON.parse(readSetting(store, 'cars', '') || 'null'); } catch { raw = null; }
+  return cleanCars(raw);
+}
+
 export function publicNews(store: Store): { title: string; items: Array<{ id: string; title: string; body: string; image: string; createdAt: string; pinned: boolean }> } {
   const rows = store.all('News').sort((a, b) => (flag(b.pinned) ? 1 : 0) - (flag(a.pinned) ? 1 : 0) || (str(a.createdAt) < str(b.createdAt) ? 1 : -1))  .slice(0, 8);
   return {
@@ -278,6 +285,12 @@ export function runAdmin(ctx: AdminCtx, body: Record<string, unknown>): unknown 
         writeSetting(store, 'premiumText', note); log(ctx, 'settings.premiumText', '', note.slice(0, 80)); changed = true;
       }
       if (!changed) throw new ApiError('bad_request', 'Нечего менять');
+      return { ok: true };
+    }
+    case 'carsGet':
+      return { cars: publicCars(store) };
+    case 'carsSet': {
+      writeSetting(store, 'cars', JSON.stringify(cleanCars(body.cars))); log(ctx, 'settings.cars', '', '');
       return { ok: true };
     }
     case 'log':

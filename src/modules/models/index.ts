@@ -1,4 +1,5 @@
 /** 3D-модели из файлов. Данные лежат в отдельных частях сборки и загружаются, только когда модель стоит на карте. */
+import { plates } from './plate';
 import * as THREE from 'three';
 import { windowGlow } from '@/engine/rendering3d/windowGlow';
 import type { FeatureObject } from '@/types/objects';
@@ -202,7 +203,7 @@ export function modelMeshes(o: FeatureObject): THREE.Mesh[] | null {
     return null;
   }
   const n = HOUSES[id] ? houseRepeats(id, [o.length, o.width, o.height]) : null;
-  return parts.map((part, index) => {
+  const meshes = parts.map((part, index) => {
     let material = part.material;
     if (o.color && part.paint) {
       const key = `${part.material.uuid}|${o.color}`;
@@ -212,9 +213,11 @@ export function modelMeshes(o: FeatureObject): THREE.Mesh[] | null {
     }
     material = lampMaterial(part, o.signLight) ?? material;
     const mesh = new THREE.Mesh(n ? houseGeometry(id, index, part.geometry, n) : part.geometry, material);
+    mesh.userData.lamp = part.lamp;
     if (!n) mesh.scale.set(o.length, o.width, o.height);
     return mesh;
   });
+  return id === 'vaz2103' ? [...meshes, ...plates(o.sign)] : meshes;
 }
 
 export const modelLoaded = (variant: string): boolean => ready.has(variant);

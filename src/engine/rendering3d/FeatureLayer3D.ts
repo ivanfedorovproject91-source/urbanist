@@ -56,6 +56,8 @@ export class FeatureLayer3D {
   private holeMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   private trees: TreeInstances;
   private items = new Map<string, Item>();
+  /** Разметка стоянки рисуется поверх любого покрытия после дорог, но без сильного сдвига глубины, чтобы не проступать сквозь машину. */
+  private markMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   private noGlowCache = new Map<THREE.Material, THREE.Material>();
   /** Копия материала без ночного свечения окон: заброшки, ЧАЭС, промзона. */
   private noGlow(m: THREE.Material): THREE.Material {
@@ -249,6 +251,21 @@ export class FeatureLayer3D {
     if (this.failures++ < 5) console.error(`URBANIST: ошибка при построении деревьев и объектов (${where})`, e);
   }
 
+  groupOf(id: string): THREE.Group | null { return this.items.get(id)?.group ?? null; }
+  /** Возвращает машины на места из конструктора. */
+  resetCars(): void {
+    for (const o of this.model.visibleKind('feature')) if (o.kind === 'feature' && o.type === 'modelCar') this.apply(o);
+  }
+  /** Стволы деревьев рядом (кусты проезжаются насквозь). */
+  treesNear(x: number, y: number, r: number): Array<{ x: number; y: number; r: number }> {
+    const out: Array<{ x: number; y: number; r: number }> = [];
+    for (const it of this.items.values()) {
+      if (it.trees.length === 0 || Math.hypot(it.x - x, it.y - y) > it.radius + r + 5) continue;
+      for (const t of it.trees) if (t.species !== 'bush' && Math.abs(t.x - x) < r && Math.abs(t.y - y) < r) out.push({ x: t.x, y: t.y, r: Math.min(0.45, 0.1 + t.height * 0.012) });
+    }
+    return out;
+  }
+
   setFocus(f: Focus3D): void {
     if (!Number.isFinite(f.x) || !Number.isFinite(f.y) || !Number.isFinite(f.distance)) return;
     this.focus = f;
@@ -308,6 +325,7 @@ export class FeatureLayer3D {
         const dark = !(['residential', 'public', 'trade'].includes(tab)) || (/^(zone|ref)/.test(o.type) && !o.variant.endsWith('-live'));
         const mesh = new THREE.Mesh(p.geometry, dark ? this.noGlow(baseMat) : baseMat);
         if (p.key === 'shadow') mesh.renderOrder = 1;
+        if (o.type === 'parkingMark') { mesh.material = this.markMaterial; mesh.renderOrder = 40; }
         group.add(mesh);
       }
       if (shape.wires) group.add(new THREE.LineSegments(shape.wires, this.wireMaterial));
@@ -327,7 +345,7 @@ export class FeatureLayer3D {
     }
     const shape = this.shapes.get(key)!;
     const point = shapeOf(o) === 'point';
-    item.group!.position.set(origin.x, origin.y, point ? (this.decks?.at(origin.x, origin.y) ?? 0) : 0);
+    item.group!.position.set(origin.x, origin.y, point ? (this.decks?.at(origin.x, origin.y) ?? 0) + (o.type === 'modelCar' ? 0.07 : 0) : 0);
     item.group!.rotation.set(0, 0, point ? (o.rotation * Math.PI) / 180 : 0);
     if (shape.lights.length > 0 || item.lt) {
       item.lt = shape.lights.length > 0 ? { s: shape.lights, x: origin.x, y: origin.y, a: item.group!.rotation.z, dz: item.group!.position.z } : undefined;
@@ -389,7 +407,7 @@ export class FeatureLayer3D {
       const o = this.model.get(id);
       if (!o || o.kind !== 'feature' || shapeOf(o) !== 'point' || !it.group) continue;
       const z = this.decks.at(o.points[0].x, o.points[0].y) ?? 0;
-      if (it.group.position.z !== z) { it.group.position.z = z; if (it.lt) it.lt.dz = z; this.lightsVersion++; }
+      if (it.group.position.z !== z && !it.group.userData.wheels) { it.group.position.z = z; if (it.lt) it.lt.dz = z; this.lightsVersion++; }
     }
   }
 

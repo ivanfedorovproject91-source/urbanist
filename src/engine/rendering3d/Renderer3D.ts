@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { carLamps, turnWheels } from '@/engine/voxel/carFx';
 import { Atmosphere, ANIM, CLOCK } from './Atmosphere';
 import { Drifts } from './Drifts';
 import { gridLines, gridSpec } from '@/engine/grid/grid';
@@ -359,6 +360,23 @@ export class Renderer3D {
     this.refreshOutlines();
     this.dirty = true;
   }
+
+  poseCar(id: string, p: { x: number; y: number; z: number }, yaw: number, pitch: number, roll: number): void {
+    const g = this.features?.groupOf(id);
+    if (!g) return;
+    g.position.set(p.x, p.y, p.z);
+    g.rotation.set(roll, pitch, yaw, 'ZYX');
+  }
+  turnCar(id: string, spin: number, rear: number, steer: number, pitch: number, roll: number): void {
+    const g = this.features?.groupOf(id);
+    if (g) turnWheels(g, spin, rear, steer, pitch, roll);
+  }
+  carLamps(id: string, head: boolean, stop: boolean): void {
+    const g = this.features?.groupOf(id);
+    if (g) carLamps(g, head, stop);
+  }
+  resetCars(): void { this.features?.resetCars(); }
+  treesNear(x: number, y: number, r: number): Array<{ x: number; y: number; r: number }> { return this.features?.treesNear(x, y, r) ?? []; }
 
   /** Положение глаз игрока: yaw — от севера по часовой стрелке, pitch — вверх. */
   setPlayCamera(p: { x: number; y: number; z: number; yaw: number; pitch: number }): void {

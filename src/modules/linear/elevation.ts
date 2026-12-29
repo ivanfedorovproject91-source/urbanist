@@ -106,7 +106,14 @@ export class DeckIndex {
       if (d.st.length < 2) continue;
       if (distanceToPolyline({ x, y }, d.line, d.closed) > d.half + 0.5 + margin) continue;
       const i = nearestStation(d.st, x, y);
-      const h = d.z[i];
+      // между станциями высота меняется плавно, без ступенек
+      let h = d.z[i];
+      for (const j of [i - 1, i + 1]) {
+        const a = d.st[i], b = d.st[j];
+        if (!b) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, t = ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1);
+        if (t > 0 && t <= 1) { h += (d.z[j] - d.z[i]) * t; break; }
+      }
       if (best === null || h > best) best = h;
     }
     return best;

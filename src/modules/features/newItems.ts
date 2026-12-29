@@ -9,6 +9,7 @@ export const NEW_ITEM_IDS: ReadonlySet<string> = new Set([
   'ft:monument:bust',
   'ft:trafficLight:cross4', 'ft:trafficLight:single', 'ft:trafficLight:ped',
   'ft:speedBump',
+  'ft:parkingMark:perp', 'ft:parkingMark:angled', 'ft:parkingMark:parallel', 'ft:parkingMark:disabled',
   'ft:crosswalk:zebra', 'ft:crosswalk:signed', 'ft:crosswalk:raised',
   'ft:townSign:white', 'ft:townSign:blue', 'ft:townSign:stela',
   'ft:roadBoard:green', 'ft:roadBoard:blue',

@@ -445,6 +445,18 @@ export const FEATURE_SPECS = {
   }),
 
   // ---------- обновление 1.4: дорожное оборудование ----------
+  parkingMark: spec({
+    name: 'Разметка стоянки', shape: 'point', layer: 'structures', tab: 'transport', variantLabel: 'Вид',
+    variants: [
+      { id: 'perp', name: 'Разметка стоянки: поперёк' },
+      { id: 'angled', name: 'Разметка стоянки: ёлочкой' },
+      { id: 'parallel', name: 'Разметка стоянки: вдоль бордюра', set: { length: 30, width: 2.5 } },
+      { id: 'disabled', name: 'Разметка стоянки: для инвалидов', set: { length: 7.2 } },
+    ],
+    defaults: { length: 15.6, width: 5, height: 0.1 },
+    fields: { length: f('Длина ряда, м', 3, 200), width: f('Глубина места, м', 2, 8) },
+    note: 'Ставится на дорогу или площадку. Поворот — кнопкой или клавишей R.',
+  }),
   trafficLight: spec({
     name: 'Светофор', shape: 'point', layer: 'structures', tab: 'transport', variantLabel: 'Вид',
     variants: [
@@ -542,8 +554,9 @@ export const FEATURE_SPECS = {
   modelCar: spec({
     name: 'Автомобиль «Флагман»', shape: 'point', layer: 'yards', tab: 'transport', variantLabel: 'Модель',
     variants: [{ id: 'vaz2103', name: 'ВАЗ-2103 «Жигули» «Флагман»' }],
-    defaults: { length: 4.12, width: 1.62, height: 1.44 },
+    defaults: { length: 4.12, width: 1.62, height: 1.44, sign: 'А000АА78' },
     fields: {},
+    signLabel: 'Госномер (буква, 3 цифры, 2 буквы, регион): А123ВС78',
     hasColor: true, colorLabel: 'Цвет кузова',
   }),
   car: point('Автомобиль', 'yards', 'transport', [4.2, 1.75, 1.5], {}, {
@@ -925,6 +938,7 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   preset('railStation'),
   preset('trafficLight', 'cross4'), preset('trafficLight', 'single'), preset('trafficLight', 'ped'),
   preset('speedBump'),
+  ...each('parkingMark'),
   ...each('crosswalk'),
   ...each('townSign'),
   ...each('roadBoard'),

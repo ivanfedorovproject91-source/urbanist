@@ -163,6 +163,13 @@ function diamonds(p: Pen, x0: number, x1: number, z0: number, z1: number, color:
  * Те же секции и столбы, что у линейного забора, поэтому вид совпадает.
  */
 export function fenceRun(pen: Pen, a: Vec2, b: Vec2, kind: string, H: number, color: number, r: () => number, detailed = true): void {
+  const was = pen.uvShift;
+  pen.uvShift = 16;
+  drawRun(pen, a, b, kind, H, color, r, detailed);
+  pen.uvShift = was;
+}
+
+function drawRun(pen: Pen, a: Vec2, b: Vec2, kind: string, H: number, color: number, r: () => number, detailed: boolean): void {
   const k = FENCE_SECTION[kind] ? kind : 'picket';
   const { stations, spans } = spansOf([a, b], FENCE_SECTION[k]);
   for (const sp of spans) {

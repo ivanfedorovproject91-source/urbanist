@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminCall, checkAdmin, compressImage, type NewsItem } from '@/modules/rating/admin';
 
-type Tab = 'overview' | 'cities' | 'players' | 'ads' | 'news' | 'log';
-const TABS: Array<[Tab, string]> = [['overview', 'Обзор'], ['cities', 'Рейтинг'], ['players', 'Игроки'], ['ads', 'Щиты'], ['news', 'Новости'], ['log', 'Журнал']];
+type Tab = 'overview' | 'cities' | 'players' | 'ads' | 'news' | 'cars' | 'log';
+const TABS: Array<[Tab, string]> = [['overview', 'Обзор'], ['cities', 'Рейтинг'], ['players', 'Игроки'], ['ads', 'Щиты'], ['news', 'Новости'], ['cars', 'Машины'], ['log', 'Журнал']];
+import { CAR_DEFAULTS, CAR_FIELDS, type CarTuning } from '@/modules/voxel/carTuning';
+
 const btn = 'rounded border border-ink-600 px-2.5 py-1 text-[12px] hover:bg-ink-700 disabled:text-ink-500';
 
 /** Кнопка входа: появляется только у владельца, когда игра открыта через Telegram. */
@@ -45,6 +47,7 @@ function AdminPanel({ onClose }: { onClose: () => void }) {
           {tab === 'players' && <Players />}
           {tab === 'ads' && <Ads />}
           {tab === 'news' && <News />}
+          {tab === 'cars' && <Cars />}
           {tab === 'log' && <Log />}
         </div>
       </div>
@@ -244,4 +247,33 @@ function Log() {
   if (error) return <Err e={error} />;
   if (!data) return <Load />;
   return <ul className="space-y-1 text-[12px] text-ink-300">{data.log.map((l, i) => <li key={i}>{new Date(l.at).toLocaleString('ru-RU')} · <b>{l.action}</b> · {l.target} {l.detail}</li>)}{data.log.length === 0 && <li>Журнал пуст.</li>}</ul>;
+}
+
+function Cars() {
+  const { data, error, reload } = useData<{ cars: Record<string, CarTuning> }>('carsGet');
+  const [cars, setCars] = useState<Record<string, CarTuning> | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { if (data) setCars(data.cars); }, [data]);
+  const save = (next: Record<string, CarTuning>): void => { void adminCall('carsSet', { cars: next }).then(() => { setMsg('Сохранено'); reload(); }).catch((e: Error) => setMsg(e.message)); };
+  if (!cars) return <p>{error || 'Загрузка…'}</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      {Object.entries(cars).map(([id, car]) => (
+        <fieldset key={id} className="flex flex-col gap-1">
+          <legend>{id === 'vaz2103' ? 'ВАЗ-2103 «Флагман»' : id}</legend>
+          {Object.entries(CAR_FIELDS).map(([k, [label, min, max]]) => (
+            <label key={k} className="flex justify-between gap-2 text-[12px]">
+              {label}
+              <input type="number" step="any" min={min} max={max} className="w-24 rounded border border-ink-600 bg-ink-800 px-1" value={car[k as keyof CarTuning]} onChange={(e) => setCars({ ...cars, [id]: { ...car, [k]: Number(e.target.value) } })} />
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <div className="flex gap-1.5">
+        <button className={btn} onClick={() => save(cars)}>Сохранить</button>
+        <button className={btn} onClick={() => save(CAR_DEFAULTS)}>Вернуть стандартные</button>
+        <span className="text-[12px]">{msg}</span>
+      </div>
+    </div>
+  );
 }

@@ -78,7 +78,7 @@ export function FeatureForm({ id }: { id: string }) {
               <input type="color" value={o.signLightColor || '#ff3b2f'} onChange={(e) => set({ signLightColor: e.target.value }, 'Цвет светодиодов')} />
               <button type="button" className="rounded bg-ink-800 px-2 py-1" onClick={() => set({ signLightColor: '' }, 'Цвет светодиодов')}>Красный</button>
             </label>
-          ) : (<>
+          ) : o.type === 'modelCar' ? null : (<>
           <label className="mt-2 block text-[12px] text-ink-400">Подсветка вывески ночью
             <select className="mt-1 block w-full rounded bg-ink-800 p-1.5 text-ink-100" value={o.signLight} onChange={(e) => set({ signLight: e.target.value }, 'Подсветка')}>
               <option value="">Без подсветки</option>

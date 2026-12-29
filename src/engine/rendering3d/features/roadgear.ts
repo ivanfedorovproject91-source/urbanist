@@ -146,3 +146,19 @@ export function roadBoard(p: Pen, o: FeatureObject): void {
   p.box(-(w / 2 - 0.14), -0.026, H - h + 0.1, e, 0.006, h - 0.2, WHITE); p.box(w / 2 - 0.14, -0.026, H - h + 0.1, e, 0.006, h - 0.2, WHITE);
   p.sign(0, -0.04, H - h / 2, w - 0.6, h * 0.55, text, '#ffffff');
 }
+
+/** Разметка стоянки: места идут вдоль length, глубина места — width. */
+export function parkingMark(p: Pen, o: FeatureObject): void {
+  const L = o.length, D = o.width, v = o.variant, W = 0xe8e8e2;
+  p.uvShift = 16;
+  const line = (x0: number, y0: number, x1: number, y1: number, w = 0.1, c = W): void => {
+    const d = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (-(y1 - y0) / d) * (w / 2), ny = ((x1 - x0) / d) * (w / 2);
+    p.quad([x0 - nx, y0 - ny, 0.066], [x1 - nx, y1 - ny, 0.066], [x1 + nx, y1 + ny, 0.066], [x0 + nx, y0 + ny, 0.066], c);
+  };
+  const step = v === 'parallel' ? 6 : v === 'disabled' ? 3.6 : 2.6;
+  const lean = v === 'angled' ? D * 0.6 : 0;
+  const n = Math.max(1, Math.floor((L - lean) / step)), x0 = -L / 2;
+  for (let i = 0; i <= n; i++) line(x0 + i * step, -D / 2, x0 + i * step + lean, D / 2);
+  line(x0 + lean, D / 2, x0 + n * step + lean, D / 2);
+  if (v === 'disabled') for (let i = 0; i < n; i++) p.quad([x0 + i * step + 0.3, -D / 2 + 0.4, 0.063], [x0 + (i + 1) * step - 0.3, -D / 2 + 0.4, 0.063], [x0 + (i + 1) * step - 0.3, D / 2 - 0.4, 0.063], [x0 + i * step + 0.3, D / 2 - 0.4, 0.063], 0x2f62b0);
+}

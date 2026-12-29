@@ -15,7 +15,7 @@ const TABS = ['all', 'residential', 'public', 'industrial', 'transport', 'trade'
 type Tab = (typeof TABS)[number];
 
 /** Дорожное оборудование: показывается в разделе «Дороги». */
-const ROAD_GEAR: ReadonlySet<string> = new Set(['roadSign', 'billboard', 'manhole', 'trafficLight', 'speedBump', 'crosswalk', 'townSign', 'roadBoard']);
+const ROAD_GEAR: ReadonlySet<string> = new Set(['roadSign', 'billboard', 'manhole', 'trafficLight', 'speedBump', 'crosswalk', 'townSign', 'roadBoard', 'parkingMark']);
 /** Ворота и КПП — в разделе «Заборы», где бы они ни были описаны. */
 const isGate = (p: FeaturePreset): boolean => p.type === 'gate' || p.type === 'barrierGate' || p.type === 'checkpoint' || (p.type === 'military' && p.variant === 'gate');
 
@@ -82,7 +82,7 @@ export function LibraryPanel() {
     let base: Entry[];
     if (tab === 'areas') base = areas;
     else if (tab === 'new') base = features((p) => NEW_ITEM_IDS.has(p.id));
-    else if (tab === 'roads') base = [...roads, ...features((p) => ROAD_GEAR.has(p.type))];
+    else if (tab === 'roads') base = [...roads, ...features((p) => ROAD_GEAR.has(p.type) && p.type !== 'parkingMark'), ...features((p) => p.type === 'parkingMark')];
     else if (tab === 'rail') base = rails;
     else if (tab === 'mine') base = user.map(building);
     else if (tab === 'nature' || tab === 'yard' || tab === 'fences' || tab === 'towers' || tab === 'trade' || tab === 'sport' || tab === 'surfaces') base = features((p) => (p.tab === tab || (tab === 'fences' && isGate(p))) && !(tab !== 'fences' && isGate(p)) && !ROAD_GEAR.has(p.type));

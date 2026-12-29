@@ -950,6 +950,22 @@ var UrbanistServer = (() => {
       note: "Длинный машинный зал, реакторный блок, красно-белая труба (в два с лишним раза выше здания), галереи, резервуары и открытое распредустройство."
     }),
     // ---------- обновление 1.4: дорожное оборудование ----------
+    parkingMark: spec2({
+      name: "Разметка стоянки",
+      shape: "point",
+      layer: "structures",
+      tab: "transport",
+      variantLabel: "Вид",
+      variants: [
+        { id: "perp", name: "Разметка стоянки: поперёк" },
+        { id: "angled", name: "Разметка стоянки: ёлочкой" },
+        { id: "parallel", name: "Разметка стоянки: вдоль бордюра", set: { length: 30, width: 2.5 } },
+        { id: "disabled", name: "Разметка стоянки: для инвалидов", set: { length: 7.2 } }
+      ],
+      defaults: { length: 15.6, width: 5, height: 0.1 },
+      fields: { length: f("Длина ряда, м", 3, 200), width: f("Глубина места, м", 2, 8) },
+      note: "Ставится на дорогу или площадку. Поворот — кнопкой или клавишей R."
+    }),
     trafficLight: spec2({
       name: "Светофор",
       shape: "point",
@@ -1110,8 +1126,9 @@ var UrbanistServer = (() => {
       tab: "transport",
       variantLabel: "Модель",
       variants: [{ id: "vaz2103", name: "ВАЗ-2103 «Жигули» «Флагман»" }],
-      defaults: { length: 4.12, width: 1.62, height: 1.44 },
+      defaults: { length: 4.12, width: 1.62, height: 1.44, sign: "А000АА78" },
       fields: {},
+      signLabel: "Госномер (буква, 3 цифры, 2 буквы, регион): А123ВС78",
       hasColor: true,
       colorLabel: "Цвет кузова"
     }),
@@ -1573,6 +1590,7 @@ var UrbanistServer = (() => {
     preset("trafficLight", "single"),
     preset("trafficLight", "ped"),
     preset("speedBump"),
+    ...each("parkingMark"),
     ...each("crosswalk"),
     ...each("townSign"),
     ...each("roadBoard"),
@@ -2330,7 +2348,8 @@ var UrbanistServer = (() => {
   function scoreCity(all, year2 = (/* @__PURE__ */ new Date()).getFullYear()) {
     var _a, _b, _c;
     const objects = all.filter((o) => standing(o, year2));
-    const buildings = objects.filter((o) => o.kind === "building").sort((a, b) => b.floors * b.floorHeight - a.floors * a.floorHeight || (a.id < b.id ? -1 : 1));
+    const models = objects.flatMap((o) => o.kind === "feature" && o.type === "modelHouse" ? [{ ...o, kind: "building", category: "residential", templateId: "panel-5", center: o.points[0], floors: Math.max(1, Math.round(o.height / 3.2)), floorHeight: o.height / Math.max(1, Math.round(o.height / 3.2)), residents: null }] : []);
+    const buildings = objects.filter((o) => o.kind === "building").concat(models).sort((a, b) => b.floors * b.floorHeight - a.floors * a.floorHeight || (a.id < b.id ? -1 : 1));
     const taken = new Footprints();
     let volume = 0;
     let counted = 0;
@@ -2392,7 +2411,7 @@ var UrbanistServer = (() => {
         if (once(`rail:${axisKey(o.points)}`)) railKm += linearLength(o) / 1e3;
       } else if (o.kind === "district") districts.push(o.points);
       else if (o.kind === "enterprise") enterprises.push(o.points);
-      else if (o.kind === "feature") {
+      else if (o.kind === "feature" && o.type !== "modelHouse") {
         const shape = shapeOf(o);
         if (!once(`f:${o.type}:${axisKey(o.points)}`)) continue;
         const layer = specOf(o.type).layer;
@@ -2491,6 +2510,35 @@ var UrbanistServer = (() => {
       achievements,
       capped
     };
+  }
+
+  // src/modules/voxel/carTuning.ts
+  var CAR_DEFAULTS = { vaz2103: { max: 42, reverse: 7, accel: 4.2, brake: 10, grip: 8.5, base: 2.42, steer: 0.68, softness: 1, offSpeed: 0.75, offGrip: 0.65, handGrip: 0.35 } };
+  var CAR_FIELDS = {
+    max: ["Максимальная скорость, м/с (42 ≈ 150 км/ч)", 5, 90],
+    reverse: ["Задний ход, м/с", 2, 20],
+    accel: ["Разгон, м/с²", 1, 15],
+    brake: ["Торможение, м/с²", 2, 20],
+    grip: ["Сцепление на дороге", 2, 20],
+    steer: ["Угол руля, рад", 0.2, 0.9],
+    softness: ["Мягкость подвески", 0, 3],
+    offSpeed: ["Скорость вне дороги, доля", 0.2, 1],
+    offGrip: ["Сцепление вне дороги, доля", 0.1, 1],
+    handGrip: ["Ручник: остаток сцепления (меньше — сильнее занос)", 0.02, 0.6]
+  };
+  function cleanCars(raw) {
+    var _a;
+    const out = {};
+    for (const [id, base] of Object.entries(CAR_DEFAULTS)) {
+      const src = (_a = raw == null ? void 0 : raw[id]) != null ? _a : {};
+      const car = { ...base };
+      for (const [k, [, min, max]] of Object.entries(CAR_FIELDS)) {
+        const v = src[k];
+        if (typeof v === "number" && Number.isFinite(v)) car[k] = Math.max(min, Math.min(max, v));
+      }
+      out[id] = car;
+    }
+    return out;
   }
 
   // src/modules/rating/base64.ts
@@ -2615,6 +2663,15 @@ var UrbanistServer = (() => {
   var DEFAULT_PREMIUM_TEXT = "Спасибо, что поддерживаете проект! У вас активен премиум: ваш город выделен золотом в рейтинге и виден всем игрокам.";
   var premiumText = (store) => readSetting(store, "premiumText", DEFAULT_PREMIUM_TEXT) || DEFAULT_PREMIUM_TEXT;
   var premiumActive = (p, nowMs) => !!p && Date.parse(str5(p.premiumUntil)) > nowMs;
+  function publicCars(store) {
+    let raw = null;
+    try {
+      raw = JSON.parse(readSetting(store, "cars", "") || "null");
+    } catch {
+      raw = null;
+    }
+    return cleanCars(raw);
+  }
   function publicNews(store) {
     const rows = store.all("News").sort((a, b) => (flag(b.pinned) ? 1 : 0) - (flag(a.pinned) ? 1 : 0) || (str5(a.createdAt) < str5(b.createdAt) ? 1 : -1)).slice(0, 8);
     return {
@@ -2929,6 +2986,13 @@ var UrbanistServer = (() => {
         if (!changed) throw new ApiError("bad_request", "Нечего менять");
         return { ok: true };
       }
+      case "carsGet":
+        return { cars: publicCars(store) };
+      case "carsSet": {
+        writeSetting(store, "cars", JSON.stringify(cleanCars(body.cars)));
+        log(ctx, "settings.cars", "", "");
+        return { ok: true };
+      }
       case "log":
         return { log: store.all("AdminLog").sort((a, b) => str5(a.at) < str5(b.at) ? 1 : -1).slice(0, 100).map((r) => ({ at: str5(r.at), action: str5(r.action), target: str5(r.target), detail: str5(r.detail) })) };
       default:
@@ -2967,7 +3031,7 @@ var UrbanistServer = (() => {
   };
   var MAX_BODY_CHARS = 3e7;
   var MAX_UNPACKED_CHARS = MAX_SNAPSHOT_CHARS + 2e5;
-  var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["photo", "ping", "top", "city", "me", "myCity", "proposal", "news"]);
+  var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set(["photo", "ping", "top", "city", "me", "myCity", "proposal", "news", "cars"]);
   function weekKey(ms) {
     const d = new Date(ms);
     d.setUTCHours(0, 0, 0, 0);
@@ -3410,6 +3474,7 @@ var UrbanistServer = (() => {
       if (action === "ping") return { service: "urbanist-rating", version: 1 };
       if (action === "top") return top(body);
       if (action === "city") return city(body);
+      if (action === "cars") return { cars: publicCars(store) };
       if (action === "news") return publicNews(store);
       const who = verifyAuth(body.auth, deps2.config, deps2.crypto, deps2.now());
       const accountId = accountOf(who);

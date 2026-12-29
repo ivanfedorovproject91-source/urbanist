@@ -13,6 +13,8 @@ import { HOTBAR_SIZE, usePlayStore } from '@/stores/playStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useSyncExternalStore } from 'react';
 
+import { DriveHud } from '@/components/play/DriveHud';
+
 const glass = 'border border-white/20 bg-black/45 backdrop-blur-sm';
 const isTouch = (): boolean => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
@@ -114,6 +116,8 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
   const [locked, setLocked] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [info, setInfo] = useState('');
+  const [driving, setDriving] = useState(false);
+  const [, setNearCar] = useState<{ x: number; y: number } | null>(null);
   const touch = useMemo(isTouch, []);
   const store = usePlayStore;
   const saveFailed = useSyncExternalStore(voxelSession.subscribe, () => voxelSession.saveFailed);
@@ -135,6 +139,8 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
     ctl.current = c;
     c.attach();
     const poll = setInterval(() => {
+      setDriving(!!c.drive);
+      setNearCar(c.carButton);
       const p = c.player;
       setInfo(`X ${p.x.toFixed(1)}  Y ${p.y.toFixed(1)}  Высота ${p.z.toFixed(1)} м${p.flying ? ' · полёт' : ''}`);
     }, 250);
@@ -160,7 +166,7 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
   return (
     <div className="absolute inset-0 z-20 select-none">
       <div ref={surface} className="absolute inset-0 touch-none" style={{ cursor: locked ? 'none' : 'crosshair' }} />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+      <div style={{ display: driving ? 'none' : undefined }} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <div className="h-[2px] w-5 bg-white/80 mix-blend-difference" />
         <div className="absolute left-1/2 top-1/2 h-5 w-[2px] -translate-x-1/2 -translate-y-1/2 bg-white/80 mix-blend-difference" />
       </div>
@@ -172,14 +178,14 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
         <button className={`pointer-events-auto h-9 w-9 rounded-lg text-white ${glass}`} aria-label="Вернуться в конструктор" title="Вернуться в конструктор" onClick={() => store.getState().exit()}>✕</button>
       </div>
 
-      {!touch && !locked && !inventory && (
+      {!driving && !touch && !locked && !inventory && (
         <div className="pointer-events-none absolute left-1/2 top-[18%] -translate-x-1/2 rounded bg-black/55 px-3 py-1.5 text-center text-[12px] text-white">
           Нажмите, чтобы управлять мышью · WASD — ходьба · Пробел — прыжок (дважды — полёт) · ЛКМ — сломать · ПКМ — поставить · E — инвентарь
         </div>
       )}
       {toast && <div className="pointer-events-none absolute left-1/2 top-[26%] max-w-[90%] -translate-x-1/2 rounded bg-black/70 px-3 py-1.5 text-center text-white">{toast}</div>}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-1" style={{ paddingBottom: 'var(--app-inset-bottom)' }}>
+      <div style={{ display: driving ? 'none' : undefined }} data-hotbar=""><div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-1" style={{ paddingBottom: 'var(--app-inset-bottom)' }}>
         {!hudHidden && <div className="rounded bg-black/40 px-2 py-0.5 text-[12px] text-white">{heldName}</div>}
         <div className="flex items-end gap-1">
           {!hudHidden && (
@@ -200,7 +206,9 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
         </div>
       </div>
 
-      {touch && (
+      </div>
+
+      {touch && !driving && (
         <>
           <div className="pointer-events-none absolute bottom-20 left-3"><Joystick onChange={(x, y) => ctl.current?.setJoystick(x, y)} /></div>
           <div className="pointer-events-none absolute bottom-20 right-3 flex flex-col items-center gap-2">
@@ -211,6 +219,7 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
           <div className="pointer-events-none absolute right-3 top-14 rounded bg-black/40 px-2 py-1 text-[11px] text-white/80">Касание — поставить · удержание — сломать</div>
         </>
       )}
+      {ctl.current && <DriveHud c={ctl.current} />}
       {inventory && <Inventory onClose={() => store.getState().setInventory(false)} />}
     </div>
   );

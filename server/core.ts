@@ -7,7 +7,7 @@ import {
 } from '@/modules/rating/snapshot';
 import { likeMultiplier, RULES_VERSION } from '@/modules/rating/quality';
 import { scoreCity } from '@/modules/rating/score';
-import { moderateSnapshotAds, premiumActive, premiumText, publicNews, runAdmin, submitAd, type AdminCtx } from './admin';
+import { moderateSnapshotAds, premiumActive, premiumText, publicCars, publicNews, runAdmin, submitAd, type AdminCtx } from './admin';
 import {
   SORTS, type AccessRequest, type CityResponse, type LeaderRow, type MeResponse, type Platform, type ProposalInfo,
   type PublishResponse, type RequestStatus, type SortKey, type TopResponse,
@@ -77,7 +77,7 @@ export const MAX_BODY_CHARS = 30_000_000;
 export const MAX_UNPACKED_CHARS = MAX_SNAPSHOT_CHARS + 200_000;
 
 /** Действия, не изменяющие таблицу: выполняются без блокировки. */
-export const READ_ONLY_ACTIONS = new Set(['photo', 'ping', 'top', 'city', 'me', 'myCity', 'proposal', 'news']);
+export const READ_ONLY_ACTIONS = new Set(['photo', 'ping', 'top', 'city', 'me', 'myCity', 'proposal', 'news', 'cars']);
 
 /** Ключ недели — дата понедельника (UTC): по нему считается «прорыв недели». */
 export function weekKey(ms: number): string {
@@ -498,6 +498,7 @@ export function createServer(deps: ServerDeps) {
     if (action === 'ping') return { service: 'urbanist-rating', version: 1 };
     if (action === 'top') return top(body);
     if (action === 'city') return city(body);
+    if (action === 'cars') return { cars: publicCars(store) };
     if (action === 'news') return publicNews(store);
 
     const who = verifyAuth(body.auth, deps.config, deps.crypto, deps.now());

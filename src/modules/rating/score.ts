@@ -122,10 +122,12 @@ const round1 = (v: number): number => Math.round(v * 10) / 10;
 
 export function scoreCity(all: CityObject[], year: number = new Date().getFullYear()): CityScore {
   const objects = all.filter((o) => standing(o, year));
+  // дома-модели («Флагман») приносят баллы как обычные жилые пятиэтажки
+  const models = objects.flatMap((o) => (o.kind === 'feature' && o.type === 'modelHouse' ? [{ ...o, kind: 'building', category: 'residential', templateId: 'panel-5', center: o.points[0], floors: Math.max(1, Math.round(o.height / 3.2)), floorHeight: o.height / Math.max(1, Math.round(o.height / 3.2)), residents: null } as unknown as BuildingObject] : []));
   const buildings = objects
     .filter((o): o is BuildingObject => o.kind === 'building')
     // высокие здания учитываются первыми; порядок не зависит от порядка записей
-    .sort((a, b) => b.floors * b.floorHeight - a.floors * a.floorHeight || (a.id < b.id ? -1 : 1));
+    .concat(models).sort((a, b) => b.floors * b.floorHeight - a.floors * a.floorHeight || (a.id < b.id ? -1 : 1));
 
   const taken = new Footprints();
   let volume = 0;
@@ -193,7 +195,7 @@ export function scoreCity(all: CityObject[], year: number = new Date().getFullYe
       if (once(`rail:${axisKey(o.points)}`)) railKm += linearLength(o) / 1000;
     } else if (o.kind === 'district') districts.push(o.points);
     else if (o.kind === 'enterprise') enterprises.push(o.points);
-    else if (o.kind === 'feature') {
+    else if (o.kind === 'feature' && o.type !== 'modelHouse') {
       const shape = shapeOf(o);
       if (!once(`f:${o.type}:${axisKey(o.points)}`)) continue;
       const layer = specOf(o.type).layer;

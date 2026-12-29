@@ -64,6 +64,7 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   monument,
   trafficLight: gear.trafficLight,
   speedBump: gear.speedBump,
+  parkingMark: gear.parkingMark,
   crosswalk: gear.crosswalk,
   townSign: gear.townSign,
   roadBoard: gear.roadBoard,

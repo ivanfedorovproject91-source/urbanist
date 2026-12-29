@@ -37,6 +37,8 @@ export class Pen {
     return [this.ox + v[0] * this.c - v[1] * this.s, this.oy + v[0] * this.s + v[1] * this.c, this.oz + v[2]];
   }
 
+  /** Целый сдвиг UV: картинка та же, но ночные «окна» на таких деталях не загораются. */
+  uvShift = 0;
   tri(a: P3, b: P3, c: P3, color: number, k: MaterialKey = 'solid', ua?: [number, number], ub?: [number, number], uc?: [number, number]): void {
     this.scene.mesh.tri(k, this.p(a), this.p(b), this.p(c), color, ua, ub, uc);
   }
@@ -53,7 +55,7 @@ export class Pen {
   }
 
   quad(a: P3, b: P3, c: P3, d: P3, color: number, k: MaterialKey = 'solid', uv = { u0: 0, v0: 0, u1: 1, v1: 1 }): void {
-    this.scene.mesh.quad(k, this.p(a), this.p(b), this.p(c), this.p(d), color, uv);
+    this.scene.mesh.quad(k, this.p(a), this.p(b), this.p(c), this.p(d), color, this.uvShift ? { u0: uv.u0 + this.uvShift, v0: uv.v0, u1: uv.u1 + this.uvShift, v1: uv.v1 } : uv);
   }
 
   /** Параллелепипед: центр основания (cx, cy, z), размеры lx × ly × h. */

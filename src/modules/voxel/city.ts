@@ -27,7 +27,7 @@ const SOLID_FEATURES = new Set<FeatureType>([
 /** Площадные и линейные объекты без собственной поверхности на земле — под ними копать можно. */
 const DIGGABLE = new Set<FeatureType>(['forest', 'fence', 'powerLine', 'utilityLine', 'lampLine', 'pipeRack', 'heatPipe', 'conveyor', 'craneTrestle', 'radioCenter']);
 
-export interface CitySolid extends RectGeom { height: number; name: string }
+export interface CitySolid extends RectGeom { height: number; name: string; pole?: boolean }
 
 export function solidOf(o: CityObject): CitySolid | null {
   if (o.kind === 'building') return { center: o.center, length: o.length, width: o.width, rotation: o.rotation, height: totalHeight(o), name: o.name };
@@ -53,6 +53,8 @@ const WALL_LINES = new Set<FeatureType>(['fence']);
 const WALL_THICKNESS = 0.5;
 
 export class CityColliders {
+  /** Машины, на которых уже ездили: где они стоят сейчас. */
+  readonly moved = new Map<string, CitySolid>();
   private covered = new Map<number, string | null>();
   readonly decks: DeckIndex;
   private unsubscribe: () => void;
@@ -68,10 +70,10 @@ export class CityColliders {
   destroy(): void { this.unsubscribe(); }
 
   /** Твёрдые объекты рядом с точкой. */
-  solidsNear(x: number, y: number, radius: number): CitySolid[] {
+  solidsNear(x: number, y: number, radius: number, skip?: string): CitySolid[] {
     const out: CitySolid[] = [];
     for (const o of this.model.query({ minX: x - radius, maxX: x + radius, minY: y - radius, maxY: y + radius })) {
-      if (!this.model.isVisible(o)) continue;
+      if (!this.model.isVisible(o) || this.moved.has(o.id)) continue;
       if (o.kind === 'feature' && WALL_LINES.has(o.type)) {
         // забор — набор тонких стенок по звеньям ломаной
         for (let i = 0; i + 1 < o.points.length; i++) {
@@ -83,8 +85,9 @@ export class CityColliders {
         continue;
       }
       const s = solidOf(o);
-      if (s) out.push(s);
+      if (s) out.push(o.kind === 'feature' && o.type === 'lamp' ? { ...s, pole: true } : s);
     }
+    for (const [id, s] of this.moved) if (id !== skip && Math.hypot(s.center.x - x, s.center.y - y) < radius + s.length) out.push(s);
     return out;
   }
 

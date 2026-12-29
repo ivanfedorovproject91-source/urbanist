@@ -9,6 +9,10 @@ import { findSpawn, PLAYER, stepPlayer, type Player } from '@/modules/voxel/phys
 import { targetBoxes, linksAt } from '@/modules/voxel/shapes';
 import type { VoxelWorld } from '@/modules/voxel/world';
 
+import { cityModel } from '@/modules/city/model';
+import { useEditorStore } from '@/stores/editorStore';
+import { loadCarTuning, Drive, findCar, type Pose } from './drive';
+
 export interface PlayHooks {
   /** Идентификатор блока в руке. */
   heldBlock(): string | null;
@@ -34,6 +38,11 @@ export class PlayController {
   pitch = 0;
   paused = false;
   locked = false;
+  drive: Drive | null = null;
+  readonly pad = { gas: false, brake: false, left: false, right: false, hand: false, wheel: 0 };
+  private readonly guest = useEditorStore.getState().readOnly;
+  carButton: { x: number; y: number } | null = null;
+  private parked = new Map<string, Pose>();
   private keys = new Set<string>();
   private joy = { x: 0, y: 0 };
   private jumpHeld = false;
@@ -81,6 +90,7 @@ export class PlayController {
     document.addEventListener('pointerlockerror', this.onLockError);
     // в приложении для Windows первый заход в режим уже считается жестом пользователя: пробуем захватить мышь сразу
     if (/Electron/i.test(navigator.userAgent)) this.hoverLook = true;
+    loadCarTuning();
     this.renderer.enterPlay();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
@@ -103,7 +113,36 @@ export class PlayController {
     if (this.lockFailTimer) clearTimeout(this.lockFailTimer);
     this.clearGesture();
     if (document.pointerLockElement === s) document.exitPointerLock();
+    this.stopDrive();
+    this.renderer.resetCars();
     this.renderer.exitPlay();
+  }
+
+  startDrive(): void {
+    const car = findCar(this.player.x, this.player.y, this.parked);
+    if (!car) return;
+    this.releaseAll();
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.drive = new Drive(car, this.parked);
+    this.renderer.setHighlight(null);
+  }
+  stopDrive(): void {
+    const d = this.drive;
+    if (!d) return;
+    const p = d.pose;
+    this.renderer.carLamps(d.car.id, false, false);
+    this.parked.set(d.car.id, { ...p });
+    this.releaseAll();
+    this.drive = null;
+    this.yaw = p.h;
+    // в своём городе машина остаётся там, где вышли; в гостях чужой город не меняется
+    if (!this.guest) {
+      const rotation = (((270 - (p.h * 180) / Math.PI) % 360) + 360) % 360;
+      this.parked.delete(d.car.id);
+      this.colliders.moved.delete(d.car.id);
+      cityModel.update([[d.car.id, { points: [{ x: p.x, y: p.y }], rotation, signLight: d.lights ? 'backlight' : '' }]], 'Перемещение машины');
+    }
+    Object.assign(this.player, { x: p.x - Math.cos(p.h) * 2, y: p.y + Math.sin(p.h) * 2, z: p.z + 0.1, vz: 0, flying: false });
   }
 
   // ---- вызовы от экранных кнопок ----
@@ -120,6 +159,7 @@ export class PlayController {
     if (on) { this.releaseAll(); if (document.pointerLockElement) document.exitPointerLock(); }
   }
   lookBy(dx: number, dy: number, sens: number): void {
+    if (this.drive) { this.drive.look(dx * sens, dy * sens); return; }
     this.yaw += dx * sens;
     this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - dy * sens));
   }
@@ -130,6 +170,7 @@ export class PlayController {
 
   private releaseAll = (): void => {
     this.keys.clear();
+    Object.assign(this.pad, { gas: false, brake: false, left: false, right: false, hand: false, wheel: 0 });
     this.jumpHeld = false;
     this.downHeld = false;
     this.breaking = false;
@@ -159,6 +200,13 @@ export class PlayController {
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
     if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) this.hooks.toggleInventory(); return; }
     if (this.paused) return;
+    if (this.drive && e.code === 'KeyF' && e.repeat) return;
+    if (this.drive && !e.repeat) {
+      if (e.code === 'KeyL') { this.drive.lights = !this.drive.lights; return; }
+      if (e.code === 'KeyV') { this.drive.camera = (this.drive.camera + 1) % 4; return; }
+      if (e.code === 'Escape' || e.code === 'KeyF') { this.stopDrive(); return; }
+    }
+    if (!this.drive && e.code === 'KeyF' && !e.repeat && findCar(this.player.x, this.player.y, this.parked)) { this.startDrive(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const now = performance.now();
     if (e.code === 'Space') {
@@ -178,7 +226,7 @@ export class PlayController {
       if (!e.repeat && now - this.lastForward < 280) this.runLatch = true;
       if (!e.repeat) this.lastForward = now;
     }
-    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) {
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'KeyC', 'KeyB', 'ShiftLeft'].includes(e.code)) {
       e.preventDefault();
       this.keys.add(e.code);
     }
@@ -193,7 +241,7 @@ export class PlayController {
   // ---- мышь и касания ----
   private onDown = (e: PointerEvent): void => {
     if (this.paused) return;
-    if (e.pointerType === 'mouse' && !this.locked) {
+    if (e.pointerType === 'mouse' && !this.locked && !this.drive) {
       // первый щелчок захватывает мышь; если браузер не даёт (внутри чужого окна) — работает жестами, как на телефоне
       try { void Promise.resolve(this.surface.requestPointerLock()).catch(() => { this.hoverLook = true; }); } catch { this.hoverLook = true; }
       // если захват не наступил за короткое время — камера всё равно слушается мыши без нажатия
@@ -206,14 +254,14 @@ export class PlayController {
     if (this.gesture) return;
     try { this.surface.setPointerCapture(e.pointerId); } catch { /* не критично */ }
     const g: Gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, breaking: false, hold: null };
-    g.hold = setTimeout(() => { if (this.gesture === g && !g.moved) { g.breaking = true; this.breaking = true; this.lastBreak = 0; } }, HOLD_MS);
+    if (!this.drive) g.hold = setTimeout(() => { if (this.gesture === g && !g.moved) { g.breaking = true; this.breaking = true; this.lastBreak = 0; } }, HOLD_MS);
     this.gesture = g;
   };
 
   private onMove = (e: PointerEvent): void => {
     if (this.paused) return;
     if (this.locked && e.pointerType === 'mouse') { this.lookBy(e.movementX, e.movementY, MOUSE_SENS); return; }
-    if (this.hoverLook && e.pointerType === 'mouse') { this.lookBy(e.movementX, e.movementY, MOUSE_SENS); return; }
+    if (this.hoverLook && !this.drive && e.pointerType === 'mouse') { this.lookBy(e.movementX, e.movementY, MOUSE_SENS); return; }
     const g = this.gesture;
     if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.x; const dy = e.clientY - g.y;
@@ -229,7 +277,7 @@ export class PlayController {
     if (!g || g.id !== e.pointerId) return;
     const quick = performance.now() - g.t < HOLD_MS + 60;
     this.clearGesture();
-    if (e.type === 'pointerup' && !g.moved && !g.breaking && quick) this.doUse();
+    if (e.type === 'pointerup' && !g.moved && !g.breaking && quick && !this.drive) this.doUse();
   };
 
   private onWheel = (e: WheelEvent): void => {
@@ -272,6 +320,19 @@ export class PlayController {
     this.raf = requestAnimationFrame(this.frame);
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
+    if (this.drive) {
+      const k = this.keys, b = this.pad, d = this.drive;
+      d.back = k.has('KeyC');
+      const on = (a: string, z: string, t: boolean): number => (t || k.has(a) || k.has(z) ? 1 : 0);
+      if (!this.paused) d.step(Math.min(0.05, dt), on('KeyW', 'ArrowUp', b.gas || k.has('KeyB')), on('KeyS', 'ArrowDown', b.brake || k.has('KeyB') || this.downHeld || k.has('ShiftLeft')), b.wheel || on('KeyD', 'ArrowRight', b.right) - on('KeyA', 'ArrowLeft', b.left), b.hand || this.jumpHeld, { r: this.renderer, city: this.colliders, world: this.world });
+      d.show(this.renderer);
+      this.renderer.setPlayCamera(d.view(dt));
+      return;
+    }
+    for (const [id, p] of this.parked) this.renderer.poseCar(id, p, -Math.PI / 2 - p.h, 0, 0);
+    const car = findCar(this.player.x, this.player.y, this.parked);
+    const at = car && (this.parked.get(car.id) ?? car.points[0]);
+    this.carButton = at ? this.renderer.project(at.x, at.y, 1.9) : null;
     if (!this.paused) {
       const k = this.keys;
       let f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - this.joy.y;
