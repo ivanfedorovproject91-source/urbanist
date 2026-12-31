@@ -1,4 +1,5 @@
 /** Время суток и погода: небо, солнце, луна, звёзды, облака, туман, дождь, ночные окна. Не входит в сохранения. */
+import { street } from '@/modules/traffic/shared';
 import * as THREE from 'three';
 
 export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain';
@@ -63,6 +64,7 @@ class GlowLayer {
   set(lights: Array<{ x: number; y: number; z: number; color: number; r: number }>): void {
     for (const o of [this.halos, this.pools]) if (o) { this.group.remove(o); o.geometry.dispose(); }
     this.halos = null; this.pools = null;
+    street.lamps = lights;
     const list = lights.slice(0, 4000); const n = list.length; this.garland = list.some((l) => l.r < 1); if (n === 0) return;
     const pos = new Float32Array(n * 3); const col = new Float32Array(n * 3); const size = new Float32Array(n);
     const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.poolMat, n);

@@ -18,7 +18,7 @@ const FILES: Record<string, () => Promise<{ default: Raw }>> = {
  */
 interface Axis { from: number; to: number; n: number; min: number }
 const HOUSES: Record<string, { size: [number, number, number]; axes: [Axis, Axis, Axis] }> = {
-  panel70: { size: [112, 15, 16], axes: [{ from: 0.13, to: 0.2535, n: 6, min: 0 }, { from: 0.235, to: 0.42, n: 1, min: 0 }, { from: 0.244, to: 0.3995, n: 4, min: 1 }] },
+  panel70: { size: [112, 15, 16], axes: [{ from: 0.12, to: 0.2435, n: 6, min: 0 }, { from: 0.235, to: 0.42, n: 1, min: 0 }, { from: 0.244, to: 0.3995, n: 4, min: 1 }] },
 };
 /** Первый «этаж» в разрезке по высоте — тот, что остаётся внизу (цоколь и первый этаж). */
 const unit = (a: Axis): number => a.to - a.from;

@@ -11,6 +11,8 @@ import type { VoxelWorld } from '@/modules/voxel/world';
 
 import { cityModel } from '@/modules/city/model';
 import { useEditorStore } from '@/stores/editorStore';
+import { street } from '@/modules/traffic/shared';
+import { pushFromCars } from '@/modules/traffic/solid';
 import { loadCarTuning, Drive, findCar, type Pose } from './drive';
 
 export interface PlayHooks {
@@ -97,6 +99,8 @@ export class PlayController {
   }
 
   detach(): void {
+    street.actor = null;
+    street.push = null;
     cancelAnimationFrame(this.raf);
     const s = this.surface;
     s.removeEventListener('pointerdown', this.onDown);
@@ -195,6 +199,13 @@ export class PlayController {
     this.breaking = false;
   }
 
+  /** Удар кулаком (пешком). */
+  punch(): void {
+    const now = performance.now();
+    if (this.drive || this.paused || (street.punch && now - street.punch.t < 350)) return;
+    street.punch = { t: now, x: this.player.x, y: this.player.y, yaw: this.yaw, done: false };
+  }
+
   // ---- клавиатура ----
   private onKey = (e: KeyboardEvent): void => {
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
@@ -208,6 +219,7 @@ export class PlayController {
     }
     if (!this.drive && e.code === 'KeyF' && !e.repeat && findCar(this.player.x, this.player.y, this.parked)) { this.startDrive(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'KeyC' && !this.drive) { e.preventDefault(); if (!e.repeat) this.punch(); return; }
     const now = performance.now();
     if (e.code === 'Space') {
       e.preventDefault();
@@ -325,6 +337,9 @@ export class PlayController {
       d.back = k.has('KeyC');
       const on = (a: string, z: string, t: boolean): number => (t || k.has(a) || k.has(z) ? 1 : 0);
       if (!this.paused) d.step(Math.min(0.05, dt), on('KeyW', 'ArrowUp', b.gas || k.has('KeyB')), on('KeyS', 'ArrowDown', b.brake || k.has('KeyB') || this.downHeld || k.has('ShiftLeft')), b.wheel || on('KeyD', 'ArrowRight', b.right) - on('KeyA', 'ArrowLeft', b.left), b.hand || this.jumpHeld, { r: this.renderer, city: this.colliders, world: this.world });
+      if (street.push) { d.impact(street.push.x, street.push.y, street.push.damp); street.push = null; }
+      const q = d.pose, vel = d.velocity;
+      street.actor = { car: true, x: q.x, y: q.y, z: q.z, yaw: Math.PI / 2 - q.h, vx: vel.x, vy: vel.y };
       d.show(this.renderer);
       this.renderer.setPlayCamera(d.view(dt));
       return;
@@ -346,6 +361,10 @@ export class PlayController {
         jump: this.jumpHeld, down: this.downHeld,
         run: (k.has('ControlLeft') || this.runLatch || Math.hypot(this.joy.x, this.joy.y) > 0.95) && f > 0,
       }, dt);
+      // сквозь машины не пройти
+      if (street.push) { this.player.x += street.push.x; this.player.y += street.push.y; street.push = null; }
+      pushFromCars(this.player);
+      street.actor = { car: false, x: this.player.x, y: this.player.y, z: this.player.z, yaw: 0, vx: 0, vy: 0 };
     }
     this.renderer.setPlayCamera({ x: this.player.x, y: this.player.y, z: this.player.z + this.eyeHeight, yaw: this.yaw, pitch: this.pitch });
     this.retarget();

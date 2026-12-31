@@ -1,3 +1,4 @@
+import { LifeSection } from './LifeSection';
 import { useEffect, useRef, useState } from 'react';
 import type { Renderer3D } from '@/engine/rendering3d/Renderer3D';
 import type { Season, Weather } from '@/engine/rendering3d/Atmosphere';
@@ -85,13 +86,14 @@ export function AtmospherePanel({ renderer }: { renderer: Renderer3D }) {
               {weatherList(s.season === 'winter').map(([w, n]) => <button key={w} className={btn(s.weather === w)} onClick={() => a.set({ weather: w })}>{n}</button>)}
             </div>
           </div>
+          <LifeSection />
         </div>
       )}
       {toast && <div className="mb-2 rounded-lg bg-black/75 px-3 py-1.5 text-[13px]">{toast}</div>}
       {open && <div className="mb-1 text-[11px] text-white/60">Клавиши: T время · Y погода · U сезон · G вкл/выкл · [ ] час</div>}
       <button
         className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-black/20 text-[18px] leading-none text-white/80 backdrop-blur-sm"
-        title="Свет и погода" aria-label="Свет и погода" onClick={() => setOpen(!open)}
+        title="Свет, погода и жизнь города" aria-label="Свет, погода и жизнь города" onClick={() => setOpen(!open)}
       >
         <span className={s.on ? '' : 'opacity-60'}>{s.on && !isDayHour(s.hour) ? '🌙' : '☀'}</span>
       </button>

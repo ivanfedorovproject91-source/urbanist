@@ -119,6 +119,10 @@ export class Drive {
   }
   get pose(): Pose { return this.p; }
 
+  get velocity(): { x: number; y: number } { return { x: this.vx, y: this.vy }; }
+  /** Толчок от столкновения. */
+  impact(dx: number, dy: number, damp: number): void { this.p.x += dx; this.p.y += dy; this.vx *= damp; this.vy *= damp; }
+
   look(dx: number, dy: number): void {
     this.ox += dx;
     this.oy = Math.max(-1.3, Math.min(0.15, this.oy - dy));

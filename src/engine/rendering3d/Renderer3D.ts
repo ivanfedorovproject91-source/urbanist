@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { Pedestrians3D } from './Pedestrians3D';
+import { Traffic3D } from './Traffic3D';
+import { FistArm } from './FistArm';
+import { updateLampLight } from './lampLight';
+import { street } from '@/modules/traffic/shared';
 import { carLamps, turnWheels } from '@/engine/voxel/carFx';
 import { Atmosphere, ANIM, CLOCK } from './Atmosphere';
 import { Drifts } from './Drifts';
@@ -87,6 +92,10 @@ export class Renderer3D {
   private towerFx: TowerFx3D | null = null;
   /** Высота эстакад в точке: объекты ставятся на полотно, курсор попадает в него. */
   readonly decks = new DeckIndex(() => this.model.visibleKind('road').filter((r): r is import('@/types/objects').RoadObject => r.kind === 'road'));
+  private pedestrians: Pedestrians3D | null = null;
+  private traffic: Traffic3D | null = null;
+  private fist: FistArm | null = null;
+  private viewDir = new THREE.Vector3();
   private voxels: VoxelLayer | null = null;
   private play = false;
   private highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.85 }));
@@ -218,6 +227,12 @@ export class Renderer3D {
     this.voxels = new VoxelLayer(voxelWorld, Math.min(8, r.capabilities.getMaxAnisotropy()));
     this.voxels.onChange = () => { this.dirty = true; };
     this.scene.add(this.voxels.group);
+    this.pedestrians = new Pedestrians3D(this.model);
+    this.scene.add(this.pedestrians.group);
+    this.traffic = new Traffic3D(this.model);
+    this.scene.add(this.traffic.group);
+    this.fist = new FistArm();
+    this.scene.add(this.fist.group);
     this.highlight.visible = false;
     this.highlight.renderOrder = 5;
     this.scene.add(this.highlight);
@@ -242,6 +257,10 @@ export class Renderer3D {
       try { this.plates?.update({ x: this.state.camera.center.x, y: this.state.camera.center.y }); } catch (e) { console.error('URBANIST: plates', e); }
       try { if (this.signals && this.signals.count > 0 && this.signals.update(performance.now() / 1000)) this.dirty = true; } catch (e) { console.error('URBANIST: signals', e); }
       try { if (this.voxels?.step()) this.dirty = true; } catch (e) { console.error('URBANIST: voxels', e); }
+      try { if (this.pedestrians?.update(performance.now(), this.play ? this.camera.position : this.state.camera.center, this.play ? 0 : this.distance, this.atmo.get())) this.dirty = true; } catch (e) { console.error('URBANIST: pedestrians', e); }
+      try { if (this.traffic?.update(performance.now(), this.play ? this.camera.position : this.state.camera.center, this.play ? 0 : this.distance, this.atmo.get(), this.play && this.camera.position.z < 2.6 ? this.camera.position : null)) this.dirty = true; } catch (e) { console.error('URBANIST: traffic', e); }
+      { const f = this.camera.getWorldDirection(this.viewDir); const at = this.play ? this.camera.position : this.state.camera.center; street.view = { x: at.x, y: at.y, fx: f.x, fy: f.y, play: !!this.play, distance: this.distance }; const a = this.atmo.get(); updateLampLight(at, a.on && (a.hour >= 19 || a.hour < 7)); }
+      if (this.fist?.update(this.camera, !!this.play)) this.dirty = true;
       if (this.play) this.dirty = true;
       if (this.atmo.tick(performance.now())) this.dirty = true;
       CLOCK.value = performance.now() / 1000;
@@ -366,6 +385,7 @@ export class Renderer3D {
     if (!g) return;
     g.position.set(p.x, p.y, p.z);
     g.rotation.set(roll, pitch, yaw, 'ZYX');
+    street.userCars.set(id, { x: p.x, y: p.y, yaw });
   }
   turnCar(id: string, spin: number, rear: number, steer: number, pitch: number, roll: number): void {
     const g = this.features?.groupOf(id);
@@ -375,7 +395,7 @@ export class Renderer3D {
     const g = this.features?.groupOf(id);
     if (g) carLamps(g, head, stop);
   }
-  resetCars(): void { this.features?.resetCars(); }
+  resetCars(): void { street.userCars.clear(); this.features?.resetCars(); }
   treesNear(x: number, y: number, r: number): Array<{ x: number; y: number; r: number }> { return this.features?.treesNear(x, y, r) ?? []; }
 
   /** Положение глаз игрока: yaw — от севера по часовой стрелке, pitch — вверх. */
@@ -541,6 +561,8 @@ export class Renderer3D {
     this.plates?.destroy();
     this.towerFx?.destroy();
     this.drifts.dispose();
+    this.pedestrians?.destroy();
+    this.traffic?.destroy();
     this.voxels?.destroy();
     this.highlight.geometry.dispose();
     (this.highlight.material as THREE.Material).dispose();

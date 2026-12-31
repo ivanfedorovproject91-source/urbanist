@@ -219,6 +219,9 @@ export function PlayOverlay({ renderer }: { renderer: Renderer3D }) {
           <div className="pointer-events-none absolute right-3 top-14 rounded bg-black/40 px-2 py-1 text-[11px] text-white/80">Касание — поставить · удержание — сломать</div>
         </>
       )}
+      {!driving && (
+        <button className={`pointer-events-auto absolute h-10 w-10 rounded-full text-lg text-white opacity-50 grayscale ${touch ? 'bottom-20 right-20' : 'bottom-24 right-4'} ${glass}`} aria-label="Удар (C)" title="Удар (C)" onPointerDown={(e) => { e.stopPropagation(); ctl.current?.punch(); }}>👊</button>
+      )}
       {ctl.current && <DriveHud c={ctl.current} />}
       {inventory && <Inventory onClose={() => store.getState().setInventory(false)} />}
     </div>
