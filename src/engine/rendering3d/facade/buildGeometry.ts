@@ -660,7 +660,7 @@ function archRoof(c: Ctx, base: number, rise: number): void {
       const a = side * A;
       const p0 = P(a, side > 0 ? b0 : b1, side > 0 ? z0 : z1);
       const p1 = P(a, side > 0 ? b1 : b0, side > 0 ? z1 : z0);
-      c.m.tri(c.wall, P(a, 0, base), p0, p1, shade(c.color, -0.06), [0, 0], [1, 0.5], [0.5, 1]);
+      c.m.tri(c.wall, P(a, 0, base), p1, p0, shade(c.color, -0.06), [0, 0], [1, 0.5], [0.5, 1]);
     }
   }
 }

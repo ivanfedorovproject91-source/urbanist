@@ -322,7 +322,7 @@ export class FeatureLayer3D {
       for (const p of models ? [] : shape.parts) {
         const baseMat = this.materials.get(p.key);
         const tab = specOf(o.type).tab as string;
-        const dark = !(['residential', 'public', 'trade'].includes(tab)) || (/^(zone|ref)/.test(o.type) && !o.variant.endsWith('-live'));
+        const dark = !(['residential', 'public', 'trade'].includes(tab)) || (/^(zone|ref)/.test(o.type) && o.type !== 'refSeries' && !o.variant.endsWith('-live'));
         const mesh = new THREE.Mesh(p.geometry, dark ? this.noGlow(baseMat) : baseMat);
         if (p.key === 'shadow') mesh.renderOrder = 1;
         if (o.type === 'parkingMark') { mesh.material = this.markMaterial; mesh.renderOrder = 40; }

@@ -541,6 +541,26 @@ export const FEATURE_SPECS = {
     note: 'Типовая российская панелька: полосы, остеклённые лоджии, подъезды с козырьками. Этажи, окна и подъезды растут вместе с размерами. Баннеры можно повесить с любой стороны. Декоративный объект: население не считается.',
   }),
   // ---------- модели домов и машины из файлов ----------
+  refSeries: spec({
+      name: 'Дома по референсам',
+      shape: 'point',
+      layer: 'yards',
+      tab: 'residential',
+      variantLabel: 'Дом',
+      variants: [
+        { id: 'book', name: 'Дом-книга', set: { length: 110, width: 34, height: 60, beach: 0 } },
+        { id: 'ship', name: 'Дом-корабль', set: { length: 120, width: 18, height: 48, beach: 4 } },
+      ],
+      defaults: { length: 120, width: 18, height: 48, sign: '' },
+      fields: { length: f('Длина, м', 20, 400), width: f('Ширина, м', 10, 60), height: height(12, 200), beach: f('Подъезды дома-корабля (0 — убрать)', 0, 8) },
+      signLabel: 'Вывеска (дом-книга)',
+      hasColor: true,
+      colorLabel: 'Цвет стен',
+      accentLabel: 'Цвет огней',
+      walls: true,
+      note: 'При растягивании добавляются этажи и окна. Приносит баллы в рейтинге как жилой дом.',
+    }),
+
   modelHouse: spec({
     name: 'Дом «Флагман»', shape: 'point', layer: 'yards', tab: 'residential', variantLabel: 'Модель',
     variants: [
@@ -795,7 +815,7 @@ export type FeatureType = keyof typeof FEATURE_SPECS;
 export const ZONE_TYPES: readonly FeatureType[] = ['pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneWheel', 'zoneNpp', 'duga'];
 
 // праздничная подсветка высотных ориентиров: режим (tiers), цвет (accent), скорость (spacing), яркость (density)
-for (const t of ['ostankino', 'moscowCity', 'stalinTower'] as const) {
+for (const t of ['ostankino', 'moscowCity', 'stalinTower', 'refSeries'] as const) {
   const s = FEATURE_SPECS[t];
   s.defaults = { ...s.defaults, spacing: 1, density: 0.7, tiers: 1 };
   s.fields = { ...s.fields, spacing: f('Скорость подсветки', 0.3, 4), density: f('Яркость подсветки', 0.1, 1) };
@@ -872,6 +892,7 @@ export const FEATURE_PRESETS: FeaturePreset[] = [
   ...each('garageRow', (v) => `Гаражи ${v.name.toLowerCase()}`),
   preset('kiosk'),
   preset('garageCoop'),
+  ...each('refSeries'),
   ...each('modelHouse'),
   ...each('modelCar'),
   ...each('car'),

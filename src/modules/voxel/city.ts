@@ -20,14 +20,44 @@ import { columnKey } from './world';
 const SOLID_FEATURES = new Set<FeatureType>([
   'garage', 'garageRow', 'garageCoop', 'rakushka', 'kiosk', 'shop', 'mall', 'fastfood', 'service', 'railStation',
   'modelHouse', 'modelCar', 'icePalace', 'izba', 'chimney', 'coolingTower', 'waterTower', 'silo', 'tank', 'car', 'dumpTruck', 'trash',
-  'bench', 'swing', 'slide', 'rocket', 'carousel', 'climber', 'workout', 'gazebo', 'mushroom', 'laundry', 'carpetRack', 'domino', 'billboard', 'well', 'barrierGate', 'lamp', 'cellTower', 'guyedMast', 'latticeTower', 'shukhov', 'tvTower', 'towerCrane', 'gantryCrane', 'excavator', 'newYearTree', 'kgPavilion', 'refBlock9', 'refStalin3', 'refStripe10', 'zoneWheel', 'duga', 'hockey', 
+  'bench', 'swing', 'slide', 'rocket', 'carousel', 'climber', 'workout', 'gazebo', 'mushroom', 'laundry', 'carpetRack', 'domino', 'billboard', 'well', 'barrierGate', 'lamp', 'cellTower', 'guyedMast', 'latticeTower', 'shukhov', 'tvTower', 'towerCrane', 'gantryCrane', 'excavator', 'newYearTree', 'kgPavilion', 'refBlock9', 'refStalin3', 'refStripe10', 'refSeries', 'zoneWheel', 'duga', 'hockey', 
   'pripyatPool', 'pripyatHotel', 'pripyatPalace', 'zoneHouse1', 'zoneSlab', 'zoneRuin', 'zoneNpp', 'checkpoint', 'blockWall', 'stalinTower', 'dacha', 'military', 'guardTower', 'containers', 'ostankino', 'whiteHouse', 'moscowCity', 'rt64', 'house16', 'monument', 'schoolH',
 ]);
 
 /** Площадные и линейные объекты без собственной поверхности на земле — под ними копать можно. */
 const DIGGABLE = new Set<FeatureType>(['forest', 'fence', 'powerLine', 'utilityLine', 'lampLine', 'pipeRack', 'heatPipe', 'conveyor', 'craneTrestle', 'radioCenter']);
 
-export interface CitySolid extends RectGeom { height: number; name: string; pole?: boolean }
+export interface CitySolid extends RectGeom { height: number; name: string; pole?: boolean; bottom?: number }
+
+/** Разрезает дом с проходами: стены по бокам от проёма и верхняя часть над ним. Размеры совпадают с моделями. */
+export function withPassages(o: CityObject, s: CitySolid): CitySolid[] {
+  if (o.kind !== 'feature' || o.type !== 'refSeries') return [s];
+  const L = s.length;
+  let holes: [number, number][] = [];
+  let top = 0;
+  if (o.variant === 'ship') {
+    const n = Math.max(6, Math.round(L / 4.4)), step = (L - 1) / n;
+    const nb = o.height < 17 ? Math.max(1, Math.floor((o.height - 5) / 3.4)) : 3;
+    top = nb * 3.4 + 0.1;
+    holes = [0.25, 0.73].map((f) => { const x = -L / 2 + 0.5 + step * Math.round(n * f); return [x, x + step * 2]; });
+  } else if (o.variant === 'arch') {
+    top = 11;
+    holes = [[L / 2 - 13, L / 2 - 4]];
+  } else return [s];
+  const a = (s.rotation * Math.PI) / 180;
+  const part = (x0: number, x1: number, bottom?: number): CitySolid => {
+    const x = (x0 + x1) / 2;
+    return { ...s, center: { x: s.center.x + x * Math.cos(a), y: s.center.y + x * Math.sin(a) }, length: x1 - x0, bottom };
+  };
+  const out: CitySolid[] = [];
+  let from = -L / 2;
+  for (const [x0, x1] of holes) {
+    out.push(part(from, x0), part(x0, x1, top));
+    from = x1;
+  }
+  out.push(part(from, L / 2));
+  return out;
+}
 
 export function solidOf(o: CityObject): CitySolid | null {
   if (o.kind === 'building') return { center: o.center, length: o.length, width: o.width, rotation: o.rotation, height: totalHeight(o), name: o.name };
@@ -85,7 +115,7 @@ export class CityColliders {
         continue;
       }
       const s = solidOf(o);
-      if (s) out.push(o.kind === 'feature' && o.type === 'lamp' ? { ...s, pole: true } : s);
+      if (s) out.push(...(o.kind === 'feature' && o.type === 'lamp' ? [{ ...s, pole: true }] : withPassages(o, s)));
     }
     for (const [id, s] of this.moved) if (id !== skip && Math.hypot(s.center.x - x, s.center.y - y) < radius + s.length) out.push(s);
     return out;

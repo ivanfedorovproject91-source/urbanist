@@ -1104,6 +1104,25 @@ var UrbanistServer = (() => {
       note: "Типовая российская панелька: полосы, остеклённые лоджии, подъезды с козырьками. Этажи, окна и подъезды растут вместе с размерами. Баннеры можно повесить с любой стороны. Декоративный объект: население не считается."
     }),
     // ---------- модели домов и машины из файлов ----------
+    refSeries: spec2({
+      name: "Дома по референсам",
+      shape: "point",
+      layer: "yards",
+      tab: "residential",
+      variantLabel: "Дом",
+      variants: [
+        { id: "book", name: "Дом-книга", set: { length: 110, width: 34, height: 60, beach: 0 } },
+        { id: "ship", name: "Дом-корабль", set: { length: 120, width: 18, height: 48, beach: 4 } }
+      ],
+      defaults: { length: 120, width: 18, height: 48, sign: "" },
+      fields: { length: f("Длина, м", 20, 400), width: f("Ширина, м", 10, 60), height: height(12, 200), beach: f("Подъезды дома-корабля (0 — убрать)", 0, 8) },
+      signLabel: "Вывеска (дом-книга)",
+      hasColor: true,
+      colorLabel: "Цвет стен",
+      accentLabel: "Цвет огней",
+      walls: true,
+      note: "При растягивании добавляются этажи и окна. Приносит баллы в рейтинге как жилой дом."
+    }),
     modelHouse: spec2({
       name: "Дом «Флагман»",
       shape: "point",
@@ -1464,7 +1483,7 @@ var UrbanistServer = (() => {
       note: "Поставьте рядом с путями: платформа сама встанет вдоль них. Название появляется на табличках по всей длине."
     })
   };
-  for (const t of ["ostankino", "moscowCity", "stalinTower"]) {
+  for (const t of ["ostankino", "moscowCity", "stalinTower", "refSeries"]) {
     const s2 = FEATURE_SPECS[t];
     s2.defaults = { ...s2.defaults, spacing: 1, density: 0.7, tiers: 1 };
     s2.fields = { ...s2.fields, spacing: f("Скорость подсветки", 0.3, 4), density: f("Яркость подсветки", 0.1, 1) };
@@ -1526,6 +1545,7 @@ var UrbanistServer = (() => {
     ...each("garageRow", (v) => `Гаражи ${v.name.toLowerCase()}`),
     preset("kiosk"),
     preset("garageCoop"),
+    ...each("refSeries"),
     ...each("modelHouse"),
     ...each("modelCar"),
     ...each("car"),
@@ -2172,7 +2192,7 @@ var UrbanistServer = (() => {
   }
 
   // src/modules/rating/quality.ts
-  var RULES_VERSION = 3;
+  var RULES_VERSION = 4;
   var QUALITY = {
     /** Здания до этой отметки приносят баллы полностью, дальше — вдвое и вчетверо меньше. */
     saturationFull: 200,
@@ -2348,7 +2368,7 @@ var UrbanistServer = (() => {
   function scoreCity(all, year2 = (/* @__PURE__ */ new Date()).getFullYear()) {
     var _a, _b, _c;
     const objects = all.filter((o) => standing(o, year2));
-    const models = objects.flatMap((o) => o.kind === "feature" && o.type === "modelHouse" ? [{ ...o, kind: "building", category: "residential", templateId: "panel-5", center: o.points[0], floors: Math.max(1, Math.round(o.height / 3.2)), floorHeight: o.height / Math.max(1, Math.round(o.height / 3.2)), residents: null }] : []);
+    const models = objects.flatMap((o) => o.kind === "feature" && (o.type === "modelHouse" || o.type === "refSeries") ? [{ ...o, kind: "building", category: "residential", templateId: "panel-5", center: o.points[0], floors: Math.max(1, Math.round(o.height / 3.2)), floorHeight: o.height / Math.max(1, Math.round(o.height / 3.2)), residents: null }] : []);
     const buildings = objects.filter((o) => o.kind === "building").concat(models).sort((a, b) => b.floors * b.floorHeight - a.floors * a.floorHeight || (a.id < b.id ? -1 : 1));
     const taken = new Footprints();
     let volume = 0;
@@ -2411,7 +2431,7 @@ var UrbanistServer = (() => {
         if (once(`rail:${axisKey(o.points)}`)) railKm += linearLength(o) / 1e3;
       } else if (o.kind === "district") districts.push(o.points);
       else if (o.kind === "enterprise") enterprises.push(o.points);
-      else if (o.kind === "feature" && o.type !== "modelHouse") {
+      else if (o.kind === "feature" && o.type !== "modelHouse" && o.type !== "refSeries") {
         const shape = shapeOf(o);
         if (!once(`f:${o.type}:${axisKey(o.points)}`)) continue;
         const layer = specOf(o.type).layer;

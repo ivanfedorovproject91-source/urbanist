@@ -126,12 +126,13 @@ export function buildConveyor(pen: Pen, o: FeatureObject, axis: Vec2[]): void {
     for (const y of [-half, half]) {
       truss(p, [0, y, z0], [L, y, z1], 1, Math.round(L / 2), 0.16, STEEL_DARK);
       const q = (x: number, z: number): P3 => [x, y, z];
-      p.quad(q(0, z0 + 1), q(L, z1 + 1), q(L, z1 + h + 1), q(0, z0 + h + 1), shade(WALL, y > 0 ? -0.05 : 0.02), 'metal', { u0: 0, v0: 0, u1: L / 3, v1: 1 });
+      const face = (a: P3, b: P3, c: P3, d: P3): [P3, P3, P3, P3] => (y > 0 ? [b, a, d, c] : [a, b, c, d]);
+      p.quad(...face(q(0, z0 + 1), q(L, z1 + 1), q(L, z1 + h + 1), q(0, z0 + h + 1)), shade(WALL, y > 0 ? -0.05 : 0.02), 'metal', { u0: 0, v0: 0, u1: L / 3, v1: 1 });
       // ленточное остекление
       const yy = y + Math.sign(y) * 0.03;
       for (let x = 0.8; x + 0.9 < L; x += 2.4) {
         const zz = z0 + ((z1 - z0) * x) / L;
-        p.quad([x, yy, zz + 2.1], [x + 0.9, yy, zz + 2.1 + ((z1 - z0) * 0.9) / L], [x + 0.9, yy, zz + 2.8 + ((z1 - z0) * 0.9) / L], [x, yy, zz + 2.8], 0x39444c);
+        p.quad(...face([x, yy, zz + 2.1], [x + 0.9, yy, zz + 2.1 + ((z1 - z0) * 0.9) / L], [x + 0.9, yy, zz + 2.8 + ((z1 - z0) * 0.9) / L], [x, yy, zz + 2.8]), 0x39444c);
       }
     }
     p.quad([0, -half - 0.2, z0 + h + 1], [L, -half - 0.2, z1 + h + 1], [L, 0, z1 + h + 1.5], [0, 0, z0 + h + 1.5], 0x6d767c, 'roofSheet', { u0: 0, v0: 0, u1: L / 3, v1: 1 });

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { CityModel } from '@/modules/city/model';
 import { buildFeature } from './features/build';
-import { emittersFromPositions, emittersOfBuilding, emittersOfFeature, fxOfBuilding, fxOfFeature, type Emitter, type FxSettings } from '@/modules/features/fx';
+import { emittersFromPositions, bookEmitters, emittersOfBuilding, emittersOfFeature, fxOfBuilding, fxOfFeature, type Emitter, type FxSettings } from '@/modules/features/fx';
 import type { CityObject } from '@/types/objects';
 import type { Vec2 } from '@/types/project';
 import { ANIM, CLOCK, NIGHT } from './Atmosphere';
@@ -94,7 +94,7 @@ export class TowerFx3D {
     if (o.kind === 'feature') {
       fx = fxOfFeature(o); if (!fx) return;
       // огни берутся с настоящей геометрии модели: на уступах, крышах и площадках, а не в воздухе
-      try { em = emittersFromPositions([...buildFeature(o).mesh.buckets.values()].map((b) => b.pos), o.height); } catch { em = []; }
+      try { em = o.type === 'refSeries' && o.variant === 'book' ? bookEmitters(o.length, o.width, o.height) : emittersFromPositions([...buildFeature(o).mesh.buckets.values()].map((b) => b.pos), o.height); } catch { em = []; }
       if (em.length === 0) em = emittersOfFeature(o);
       at = o.points[0]; rot = o.rotation; size = o.type === 'ostankino' ? 1.6 : 1.2;
     }

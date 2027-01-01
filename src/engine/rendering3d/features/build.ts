@@ -33,6 +33,7 @@ import * as gear from './roadgear';
 import * as fuel from './fuel';
 import * as kiosk from './kiosk';
 import * as refHouses from './refHouses';
+import { refSeries } from './seriesHouses';
 import { specOf } from '@/modules/features/catalog';
 
 type PointBuilder = (pen: Pen, o: FeatureObject) => void;
@@ -68,6 +69,7 @@ const POINT: Partial<Record<FeatureType, PointBuilder>> = {
   crosswalk: gear.crosswalk,
   townSign: gear.townSign,
   roadBoard: gear.roadBoard,
+  refSeries,
   refBlock9: refHouses.refBlock9,
   refStalin3: refHouses.refStalin3,
   refStripe10: refHouses.refStripe10,

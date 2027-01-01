@@ -104,7 +104,7 @@ function walkAxis(w: PhysicsWorld, p: Player, axis: 0 | 1, amount: number, canSt
 
 /** Круг игрока против повёрнутого прямоугольника объекта города: выталкивание по кратчайшему пути. */
 export function pushOutOfSolid(p: { x: number; y: number; z: number }, s: CitySolid): boolean {
-  if (p.z >= s.height - 0.05 || p.z + PLAYER.height <= 0) return false;
+  if (p.z >= s.height - 0.05 || p.z + PLAYER.height <= (s.bottom ?? 0)) return false;
   const l = worldToLocal(s, { x: p.x, y: p.y });
   const hl = s.length / 2; const hw = s.width / 2; const r = PLAYER.half;
   const cx = Math.max(-hl, Math.min(hl, l.x));
@@ -190,7 +190,7 @@ export function stepPlayer(w: PhysicsWorld, p: Player, input: MoveInput, dt: num
 export function findSpawn(w: PhysicsWorld, x: number, y: number, z = 0): Player {
   let h = z;
   for (let n = 0; n < 700; n++) {
-    const solid = w.solids(x, y, 3).find((s) => h < s.height - 0.05 && overSolid(s, x, y));
+    const solid = w.solids(x, y, 3).find((s) => h < s.height - 0.05 && h >= (s.bottom ?? 0) && overSolid(s, x, y));
     if (solid) { h = solid.height; continue; }
     if (!hitsBlocks(w, x, y, h)) break;
     h = Math.floor(h + 1);

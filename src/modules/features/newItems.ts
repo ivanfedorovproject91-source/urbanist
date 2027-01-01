@@ -15,5 +15,5 @@ export const NEW_ITEM_IDS: ReadonlySet<string> = new Set([
   'ft:roadBoard:green', 'ft:roadBoard:blue',
   'ft:roadSign:bump', 'ft:roadSign:bump520', 'ft:roadSign:settlement', 'ft:roadSign:crossing',
   'ft:gasStationPro:modern', 'ft:gasStationPro:compact', 'ft:shawarmaTent', 'ft:shawarmaTent:small',
-  'ft:refBlock9:live', 'ft:refBlock9:ruin', 'ft:refStalin3:live', 'ft:refStalin3:ruin', 'ft:refStripe10:live', 'ft:refStripe10:ruin',
+  'ft:refSeries:book', 'ft:refSeries:ship', 'ft:refBlock9:live', 'ft:refBlock9:ruin', 'ft:refStalin3:live', 'ft:refStalin3:ruin', 'ft:refStripe10:live', 'ft:refStripe10:ruin',
 ]);

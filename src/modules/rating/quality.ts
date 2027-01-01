@@ -7,7 +7,7 @@ import { centerline, linearLength } from '@/modules/linear/linear';
 import type { BuildingObject, CityObject } from '@/types/objects';
 
 /** Версия правил подсчёта: города, посчитанные по прежним правилам, пересчитываются администратором. */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 export const QUALITY = {
   /** Здания до этой отметки приносят баллы полностью, дальше — вдвое и вчетверо меньше. */

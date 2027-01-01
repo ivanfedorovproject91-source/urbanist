@@ -12,7 +12,7 @@ export const FX_MODES = [
   { id: 6, name: 'Авиационные огни (красные)', color: '#ff2a1a' },
 ] as const;
 
-export const FX_TYPES = new Set(['ostankino', 'moscowCity', 'stalinTower']);
+export const FX_TYPES = new Set(['ostankino', 'moscowCity', 'stalinTower', 'refSeries']);
 export const fxDefaultColor = (mode: number): string => FX_MODES.find((m) => m.id === mode)?.color ?? '#ffffff';
 
 export interface Emitter { x: number; y: number; z: number; /** Положение по высоте объекта, 0..1: по нему строятся бегущие огни, радуга и триколор. */ h: number }
@@ -99,6 +99,25 @@ export function emittersFromPositions(buckets: Iterable<ArrayLike<number>>, heig
 }
 
 /** Огни здания-прямоугольника: по углам крыши (с небольшим выносом) и по рёбрам вниз. */
+/** Дом-книга: много огней, каждый на поверхности стены крыла (спереди, сзади) и на торцах. */
+export function bookEmitters(length: number, width: number, height: number): Emitter[] {
+  const out: Emitter[] = [];
+  const a = (17 * Math.PI) / 180, half = length * 0.35, d = Math.min(16, width * 0.45);
+  for (const k of [-1, 1]) {
+    const cx = (k * half * Math.cos(a)) / 2, cy = width * 0.2 - (half * Math.sin(a)) / 2;
+    const put = (u: number, v: number, z: number): void => {
+      const t = -k * a;
+      out.push({ x: cx + u * Math.cos(t) - v * Math.sin(t), y: cy + u * Math.sin(t) + v * Math.cos(t), z, h: z / height });
+    };
+    for (let j = 0; j < 5; j++) {
+      const z = 13 + ((height - 14) * j) / 4;
+      for (let i = 0; i < 5; i++) for (const s of [-1, 1]) put(half * (-0.4 + 0.2 * i), s * (d / 2 + 0.45), z);
+      put(k * (half / 2 + 0.6), 0, z);
+    }
+  }
+  return out;
+}
+
 export function emittersOfFeature(o: FeatureObject): Emitter[] {
   return cornerEmitters(o.length * 0.9, o.width * 0.9, o.height);
 }
